@@ -5,12 +5,12 @@
 Put a sheep's skin on your Android app
 
 ## 致谢
-[@Houvven](https://github.com/Houvven)
+[@Lortunate](https://github.com/Lortunate)
 
 
 ## 留言
 
-> Houvven:
+> Lortunate:
 >>
 >> 这个软件从第一个版本发布到现在应该有一年多了，具体哪天发布的我已经忘记了，也懒得去看。
 >>
