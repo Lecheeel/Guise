@@ -2,6 +2,7 @@ buildscript {
     dependencies {
         constraints {
             // Use patched versions of AGP's transitive dependencies on the build classpath.
+            add("classpath", "com.google.guava:guava:33.8.0-jre")
             add("classpath", "org.bouncycastle:bcpkix-jdk18on:1.87")
             add("classpath", "org.bouncycastle:bcprov-jdk18on:1.87")
             add("classpath", "org.apache.commons:commons-lang3:3.22.0")
@@ -19,4 +20,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.kotlin.parcelize) apply false
     alias(libs.plugins.compose.compiler) apply false
+}
+
+val androidToolConstraints = buildscript.configurations["classpath"].dependencyConstraints
+subprojects {
+    // AGP resolves the Lint tool separately from the buildscript classpath.
+    configurations.matching { it.name == "androidLintTool" }.configureEach {
+        dependencyConstraints.addAll(androidToolConstraints)
+    }
 }
