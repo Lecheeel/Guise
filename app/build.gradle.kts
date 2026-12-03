@@ -22,7 +22,7 @@ require(releaseAbis == null || (releaseAbis.isNotEmpty() && releaseAbis.all {
 })) { "releaseAbis must contain only x86, arm64-v8a, or armeabi-v7a" }
 
 android {
-    namespace = "com.houvven.guise"
+    namespace = "io.github.lecheeel.guise"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }

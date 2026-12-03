@@ -4,6 +4,7 @@ Usage: python script/verify_module_apk.py path/to/app.apk
 """
 
 import argparse
+import re
 import struct
 import zipfile
 from pathlib import Path
@@ -59,29 +60,44 @@ def dex_classes(data):
         yield types[class_index], (None if super_index == 0xFFFFFFFF else types[super_index]), names
 
 
+LEGACY_TYPES = ("Lde/robv/android/xposed/", "Lcom/highcapable/yukihookapi/", "Lio/github/houvven/lservice/")
+LEGACY_MANIFEST_NAMES = ("xposedmodule", "xposedminversion", "xposeddescription", "xposedscope")
+
+
+def manifest_has(manifest, value):
+    return any(value.encode(encoding) in manifest for encoding in ("utf-8", "utf-16le"))
+
+
 def verify(path):
     with zipfile.ZipFile(path) as apk:
+        manifest = apk.read("AndroidManifest.xml")
+        names = apk.namelist()
         entries = apk.read("META-INF/xposed/java_init.list").decode().splitlines()
-        assert entries == ["com.houvven.guise.hook.HookEntry"], entries
+        assert len(entries) == 1 and re.fullmatch(r"[\w$]+(?:\.[\w$]+)*", entries[0]), entries
         properties = dict(line.split("=", 1) for line in apk.read("META-INF/xposed/module.prop").decode().splitlines() if "=" in line)
         assert properties["minApiVersion"] == properties["targetApiVersion"] == "102"
         assert properties["staticScope"] == "false"
         assert properties["autoHotReload"] == "false"
         classes = {}
-        for name in apk.namelist():
+        for name in names:
             if name.startswith("classes") and name.endswith(".dex"):
-                classes.update((name, (parent, methods)) for name, parent, methods in dex_classes(apk.read(name)))
-        entry = classes["Lcom/houvven/guise/hook/HookEntry;"]
+                dex = apk.read(name)
+                assert not any(prefix.encode() in dex for prefix in LEGACY_TYPES), "Legacy Xposed reference in DEX"
+                classes.update((name, (parent, methods)) for name, parent, methods in dex_classes(dex))
+        descriptor = "L" + entries[0].replace(".", "/") + ";"
+        entry = classes[descriptor]
         assert entry[0] == "Lio/github/libxposed/api/XposedModule;", entry
         assert "<init>" in entry[1] and "onPackageReady" in entry[1], entry
-        forbidden = ("Lio/github/libxposed/api/", "Lde/robv/android/xposed/", "Lcom/highcapable/yukihookapi/", "Lio/github/houvven/lservice/")
-        assert not any(name.startswith(forbidden) for name in classes), "Framework API or legacy implementation was bundled"
-        assert not any("manager.apk" in name or "mmkv" in name.lower() for name in apk.namelist())
-        print(f"PASS {path}: API 102 metadata, entry constructor/callback retained, framework API excluded, legacy bridge absent")
+        assert not any(name.startswith("Lio/github/libxposed/api/") for name in classes), "Framework API was bundled"
+        assert not any(manifest_has(manifest, name) for name in LEGACY_MANIFEST_NAMES), "Legacy module manifest metadata"
+        assert "assets/xposed_init" not in names, "Legacy Xposed entry list"
+        assert not any("manager.apk" in name or "mmkv" in name.lower() for name in names)
+        print(f"PASS {path}: API 102 entry {entries[0]}, constructor/callback retained, framework API excluded, legacy bridge absent")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path, nargs="+")
-    for path in parser.parse_args().apk:
+    args = parser.parse_args()
+    for path in args.apk:
         verify(path)

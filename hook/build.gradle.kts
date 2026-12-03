@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.houvven.guise.hook"
+    namespace = "io.github.lecheeel.guise.hook"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }

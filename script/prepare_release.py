@@ -46,7 +46,7 @@ def inspect_apk(path, abi, version, code, fingerprint, tools):
         require(re.search(rf"Verified using {scheme} scheme.*: true", signature), f"Missing {scheme} signature")
     subprocess.run([tool(tools, "zipalign"), "-c", "-P", "16", "4", str(path)], check=True)
     badging = subprocess.check_output([tool(tools, "aapt2"), "dump", "badging", str(path)], text=True)
-    require("package: name='com.houvven.guise'" in badging, "Unexpected application ID")
+    require("package: name='io.github.lecheeel.guise'" in badging, "Unexpected application ID")
     require(f"versionName='{version}'" in badging and f"versionCode='{code}'" in badging, "Version mismatch")
     require(re.search(r"(?:minSdkVersion|sdkVersion):'26'", badging), "Unexpected minimum SDK")
     require("targetSdkVersion:'37'" in badging, "Unexpected target SDK")
@@ -132,8 +132,8 @@ def main():
 
 - APK 最低 Android 8.0；还需要支持 libxposed API 102 和远程配置的框架，框架自身可能有更高的系统要求。
 - 批准作用域请求后，重启目标应用使配置生效。
-- 本版本使用新签名；若与已安装版本签名不同，需先备份配置、卸载旧版后安装。
-- 已通过编译、Lint、签名、ABI、对齐和模块打包静态检查；尚未进行真机或模拟器运行测试。
+- 正式包名为 `io.github.lecheeel.guise`。Android 会将旧包名的版本和当前版本视为独立应用，已有配置留在旧包中，需在新应用中重新配置和启用模块。
+- 发布流程检查编译、Lint、签名、ABI、对齐及模块打包。
 
 签名证书 SHA-256：`{fingerprint}`
 """
