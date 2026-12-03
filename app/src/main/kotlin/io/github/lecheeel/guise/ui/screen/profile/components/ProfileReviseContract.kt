@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.ui.screen.profile.components
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.lecheeel.guise.R
@@ -22,7 +23,7 @@ typealias Profiles = HookProfiles
 sealed class ProfileReviseContract
 
 class ProfileReviseHeader(
-    val title: @Composable () -> String
+    @StringRes val title: Int,
 ) : ProfileReviseContract()
 
 sealed class ProfileReviseEditor : ProfileReviseContract() {
@@ -87,7 +88,7 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
 
 
 private val PropertiesReviseItems = listOf(
-    ProfileReviseHeader { stringResource(id = R.string.system_properties) },
+    ProfileReviseHeader(R.string.system_properties),
     // Brand
     ProfileReviseEditor.Text(
         label = { stringResource(id = R.string.brand) },
@@ -145,7 +146,7 @@ private val PropertiesReviseItems = listOf(
 
 
 private val PackageInfoReviseItems = listOf(
-    ProfileReviseHeader { stringResource(id = R.string.app_info) },
+    ProfileReviseHeader(R.string.app_info),
     // App Version Name
     ProfileReviseEditor.Text(
         label = { stringResource(id = R.string.version_name) },
@@ -162,7 +163,7 @@ private val PackageInfoReviseItems = listOf(
 )
 
 private val ResourceConfigReviseItems = listOf(
-    ProfileReviseHeader { stringResource(id = R.string.resource_configuration) },
+    ProfileReviseHeader(R.string.resource_configuration),
     ProfileReviseEditor.Enum(
         label = { stringResource(id = R.string.language) },
         value = { language },
@@ -200,7 +201,7 @@ private val ResourceConfigReviseItems = listOf(
 )
 
 private val LocationReviseItems = listOf(
-    ProfileReviseHeader { stringResource(id = R.string.location) },
+    ProfileReviseHeader(R.string.location),
     ProfileReviseEditor.TextNumber(
         label = { stringResource(id = R.string.longitude) },
         value = { longitude },
@@ -232,7 +233,7 @@ private val LocationReviseItems = listOf(
 )
 
 private val BaseStationReviseItems = listOf(
-    ProfileReviseHeader { stringResource(id = R.string.base_station) },
+    ProfileReviseHeader(R.string.base_station),
     ProfileReviseEditor.TextNumber(
         label = { "Cid" },
         value = { cid },
@@ -254,7 +255,7 @@ private val BaseStationReviseItems = listOf(
 )
 
 private val NetworkReviseItems = listOf(
-    ProfileReviseHeader { stringResource(id = R.string.network_info) },
+    ProfileReviseHeader(R.string.network_info),
     ProfileReviseEditor.TextNumber(
         label = { stringResource(id = R.string.network_type) },
         value = { networkType },
@@ -296,7 +297,7 @@ private val NetworkReviseItems = listOf(
 )
 
 private val IdentityReviseItems = listOf(
-    ProfileReviseHeader { stringResource(id = R.string.identity) },
+    ProfileReviseHeader(R.string.identity),
     ProfileReviseEditor.Text(
         label = { stringResource(id = R.string.ssaid) },
         value = { ssaid },

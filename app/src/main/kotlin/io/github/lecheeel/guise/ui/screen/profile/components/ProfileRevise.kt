@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -24,6 +26,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -32,17 +35,21 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.ProfilesPlaceholderRepo
+import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.util.app.App
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,18 +72,20 @@ fun ProfileRevise(
             item(key = "group-$index") {
                 HorizontalDivider()
                 ListItem(
-                    content = { Text(heading.title(), style = MaterialTheme.typography.titleMedium) },
+                    content = { Text(stringResource(heading.title), style = MaterialTheme.typography.titleMedium) },
                     supportingContent = {
                         if (count > 0) Text(stringResource(R.string.settings_fields_configured, count))
                     },
                     trailingContent = {
                         Icon(if (expanded == index) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
                     },
-                    modifier = Modifier.clickable { expanded = if (expanded == index) null else index }
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth().clickable { expanded = if (expanded == index) null else index }
                 )
             }
             if (expanded == index) {
                 items(editors) { editor -> EditorRow(editor, state, profile) }
+                if (heading.title == R.string.location) item(key = "portal-location") { PortalLocationLink() }
             }
         }
     }
@@ -100,6 +109,27 @@ fun ProfileRevise(
         ProfileReviseEditor.None -> Unit
     }
     SideEffect { ProfilesPlaceholderRepo.update(app) }
+}
+
+@Composable
+private fun PortalLocationLink() {
+    val uriHandler = LocalUriHandler.current
+    val snackbar = LocalSnackBarHostState.current
+    val scope = rememberCoroutineScope()
+    val unavailable = stringResource(R.string.profile_portal_unavailable)
+    ListItem(
+        content = { Text(stringResource(R.string.profile_portal_title)) },
+        supportingContent = { Text(stringResource(R.string.profile_portal_detail)) },
+        trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth().clickable {
+            try {
+                uriHandler.openUri("https://github.com/Lecheeel/Portal")
+            } catch (_: IllegalArgumentException) {
+                scope.launch { snackbar.showSnackbar(unavailable) }
+            }
+        },
+    )
 }
 
 @Composable

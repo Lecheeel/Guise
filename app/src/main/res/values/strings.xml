@@ -81,6 +81,9 @@
     <string name="profile_timezone">Time zone</string>
     <string name="profile_hide_wifi">Hide Wi-Fi location info</string>
     <string name="profile_hide_cell">Hide cell location info</string>
+    <string name="profile_portal_title">Open Portal</string>
+    <string name="profile_portal_detail">Use Portal for route playback, advanced location simulation, and GNSS controls.</string>
+    <string name="profile_portal_unavailable">No browser is available to open Portal.</string>
     <string name="profile_sim_operator">SIM operator (MCC and MNC)</string>
     <string name="profile_wifi_ssid">Wi-Fi name (SSID)</string>
     <string name="profile_wifi_bssid">Wi-Fi BSSID</string>
