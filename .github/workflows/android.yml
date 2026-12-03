@@ -47,8 +47,7 @@ jobs:
       - name: Build debug and unsigned release APKs, and run Lint
         run: bash ./gradlew :app:assembleDebug :app:assembleRelease :app:lintDebug --console=plain
 
-      - name: Verify API 102 module packaging
-        run: >-
-          python3 script/verify_module_apk.py
-          app/build/outputs/apk/debug/app-debug.apk
-          app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Verify API 102 module packaging and Debug API isolation
+        run: |
+          python3 script/verify_module_apk.py --variant debug app/build/outputs/apk/debug/app-debug.apk
+          python3 script/verify_module_apk.py --variant release app/build/outputs/apk/release/app-release-unsigned.apk

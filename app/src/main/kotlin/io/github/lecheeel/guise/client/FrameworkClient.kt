@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -13,7 +14,13 @@ object FrameworkClient {
     private val messages = Channel<Int>(Channel.BUFFERED)
     val events = messages.receiveAsFlow()
 
-    fun setScope(profiles: HookProfiles) {
+    @Synchronized
+    fun saveProfile(store: ModuleStore.Hooker, profiles: HookProfiles) {
+        store.set(profiles)
+        setScope(profiles)
+    }
+
+    private fun setScope(profiles: HookProfiles) {
         val packageName = requireNotNull(profiles.packageName)
         val service = ModuleStatus.service
         if (service == null) {

@@ -69,15 +69,6 @@ data class HookProfiles(
         @JvmStatic
         val Empty = HookProfiles()
 
-        @JvmStatic
-        val Debug = HookProfiles(
-            properties = PropertiesProfile(
-                brand = "Xiaomi",
-                model = "M2105K81C",
-                characteristics = "tablet"
-            )
-        )
-
         fun fromJsonStr(json: String): HookProfiles {
             return runCatching { Json.decodeFromString(serializer(), json) }.getOrDefault(Empty)
         }

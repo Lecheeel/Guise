@@ -36,7 +36,7 @@ def tool(directory, name):
 
 
 def inspect_apk(path, abi, version, code, fingerprint, tools):
-    verify(path)
+    verify(path, variant="release")
     signature = subprocess.check_output([
         tool(tools, "apksigner"), "verify", "--verbose", "--print-certs", str(path)
     ], text=True)

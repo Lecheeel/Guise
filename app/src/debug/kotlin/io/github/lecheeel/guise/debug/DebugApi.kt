@@ -1,0 +1,148 @@
+package io.github.lecheeel.guise.debug
+
+import io.github.lecheeel.guise.BuildConfig
+import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.data.domain.ProfileSuggest
+import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
+import io.github.lecheeel.guise.data.repository.profile.MobileNetworkTypeRepo
+import io.github.lecheeel.guise.data.repository.profile.NetworkType
+import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
+import io.github.lecheeel.guise.hook.ModuleStatus
+import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.util.app.App
+import io.github.lecheeel.guise.util.app.AppScanner
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
+import org.koin.core.context.GlobalContext
+
+private val packageNamePattern = Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)*")
+
+@Serializable
+internal data class DebugRequest(
+    val method: String,
+    val packageName: String? = null,
+    val profile: HookProfiles? = null,
+    val kind: String? = null,
+    val query: String? = null,
+    val offset: Int = 0,
+    val limit: Int = 50,
+) {
+    fun targetPackage(): String {
+        require(packageName != null && packageNamePattern.matches(packageName)) { "A valid packageName is required" }
+        return packageName
+    }
+}
+
+internal object DebugApi {
+    private val store: ModuleStore.Hooker get() = GlobalContext.get().get()
+    private val apps: AppScanner get() = GlobalContext.get().get()
+
+    fun execute(request: DebugRequest): JsonElement = when (request.method) {
+        "status" -> status()
+        "apps.list" -> listApps(request)
+        "apps.get" -> requireNotNull(apps.getAppAsUser(request.targetPackage())) { "Package is not in the app list" }.toJson()
+        "profiles.list" -> request.page(store.configuredPackages.sorted(), ::JsonPrimitive)
+        "profiles.get" -> readProfile(request.targetPackage())
+        "profiles.put" -> {
+            val profile = requireNotNull(request.profile) { "A profile object is required" }
+            require(profile.isAvailable) { "Use profiles.clear to remove a profile" }
+            saveProfile(request.targetPackage(), profile)
+        }
+        "profiles.clear" -> saveProfile(request.targetPackage(), HookProfiles.Empty)
+        "profiles.options" -> request.page(options(request.kind), ::optionJson)
+        "scope.list" -> ModuleStatus.service?.let { request.page(it.scope.sorted(), ::JsonPrimitive) } ?: JsonNull
+        else -> throw IllegalArgumentException("Unknown method: ${request.method}")
+    }
+
+    private fun status() = buildJsonObject {
+        put("apiVersion", 1)
+        put("applicationId", BuildConfig.APPLICATION_ID)
+        put("versionName", BuildConfig.VERSION_NAME)
+        put("moduleActive", ModuleStatus.isModuleActive)
+        put("framework", ModuleStatus.service?.let { service ->
+            buildJsonObject {
+                put("name", service.frameworkName)
+                put("version", service.frameworkVersion)
+                put("apiVersion", service.apiVersion)
+            }
+        } ?: JsonNull)
+    }
+
+    private fun listApps(request: DebugRequest): JsonElement {
+        val mode = when (request.kind) {
+            null, "all" -> AppScanner.ScanMode.ALL
+            "user" -> AppScanner.ScanMode.USER
+            "system" -> AppScanner.ScanMode.SYSTEM
+            else -> throw IllegalArgumentException("Use all, user, or system for kind")
+        }
+        val query = request.query.orEmpty()
+        val matches = runBlocking { apps.scanAppsAsUser(mode) }
+            .filter { it.name.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true) }
+            .sortedBy { it.packageName }
+        return request.page(matches) { it.toJson() }
+    }
+
+    private fun readProfile(packageName: String) = buildJsonObject {
+        val profile = store.get(packageName)
+        put("packageName", packageName)
+        put("configured", profile.isAvailable)
+        put("profile", Json.encodeToJsonElement(profile))
+    }
+
+    private fun saveProfile(packageName: String, profile: HookProfiles): JsonElement {
+        require(packageName !in setOf("android", "com.android.phone", BuildConfig.APPLICATION_ID)) { "Package cannot be configured" }
+        if (profile.isAvailable) {
+            require(apps.getAppAsUser(packageName) != null) { "Package is not in the app list" }
+        }
+        FrameworkClient.saveProfile(store, profile.copy(packageName = packageName))
+        return readProfile(packageName)
+    }
+
+    private fun options(kind: String?): List<ProfileSuggest<*>> {
+        val choices: ProfilesSuggestRepo_Enum by lazy { GlobalContext.get().get() }
+        return when (kind) {
+            "characteristics" -> choices.characteristics
+            "language" -> choices.language
+            "boolean" -> choices.boolean
+            "network" -> GlobalContext.get().get<NetworkType>().get()
+            "mobile-network" -> MobileNetworkTypeRepo.get()
+            "android-id" -> AndroidIdRandomRepo.generate(6).toList()
+            else -> throw IllegalArgumentException("Unknown editor option kind")
+        }
+    }
+
+    private fun optionJson(option: ProfileSuggest<*>) = buildJsonObject {
+        put("label", option.label)
+        put("value", when (val value = option.value) {
+            is Boolean -> JsonPrimitive(value)
+            is Number -> JsonPrimitive(value)
+            else -> JsonPrimitive(value.toString())
+        })
+    }
+
+    private fun App.toJson() = buildJsonObject {
+        put("name", name)
+        put("packageName", packageName)
+        put("versionName", versionName)
+        put("versionCode", versionCode)
+        put("system", isSystemApp)
+    }
+
+    private fun <T> DebugRequest.page(items: List<T>, encode: (T) -> JsonElement) = buildJsonObject {
+        require(offset >= 0 && limit in 1..100) { "Use offset >= 0 and limit between 1 and 100" }
+        val from = offset.coerceAtMost(items.size)
+        val to = from + minOf(limit, items.size - from)
+        put("total", items.size)
+        put("nextOffset", if (to < items.size) JsonPrimitive(to) else JsonNull)
+        put("items", buildJsonArray { items.subList(from, to).forEach { add(encode(it)) } })
+    }
+}

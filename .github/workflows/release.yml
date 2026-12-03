@@ -112,7 +112,7 @@ jobs:
             -alias "$SIGNING_KEY_ALIAS" -storepass:env SIGNING_STORE_PASSWORD \
             -file build/signing-certificate.pem
 
-      - name: Verify signatures, ABI, alignment, version and R8 output
+      - name: Verify signatures, ABI, alignment, version, R8 and Debug API isolation
         run: >-
           python3 script/prepare_release.py --build-tools "$ANDROID_HOME/build-tools/36.0.0"
           --certificate build/signing-certificate.pem

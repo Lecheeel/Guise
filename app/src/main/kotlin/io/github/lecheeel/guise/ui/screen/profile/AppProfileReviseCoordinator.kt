@@ -40,10 +40,7 @@ class AppProfileReviseCoordinator(
         val profiles = reviseState.profilesState.value
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    moduleStore.set(profiles)
-                    FrameworkClient.setScope(profiles)
-                }
+                runCatching { FrameworkClient.saveProfile(moduleStore, profiles) }
             }
             context.showToast(if (result.isSuccess) R.string.profile_saved else R.string.profile_save_failed)
         }
