@@ -50,6 +50,12 @@ data class HookProfiles(
     val ssaid: String? = null,
 
     val timezone: String? = null,
+    val simOperatorName: String? = null,
+    val simCountryIso: String? = null,
+    val simPresent: Boolean? = null,
+    val networkOperator: String? = null,
+    val networkOperatorName: String? = null,
+    val networkCountryIso: String? = null,
 ) : Profile {
 
     val mcc = simOperator?.takeIf { it.length >= 5 }?.take(3)

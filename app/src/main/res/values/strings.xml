@@ -85,6 +85,13 @@
     <string name="profile_portal_detail">Use Portal for route playback, advanced location simulation, and GNSS controls.</string>
     <string name="profile_portal_unavailable">No browser is available to open Portal.</string>
     <string name="profile_sim_operator">SIM operator (MCC and MNC)</string>
+    <string name="profile_carrier_title">SIM and carrier</string>
+    <string name="profile_sim_present">SIM card present and ready</string>
+    <string name="profile_sim_country">SIM country or region</string>
+    <string name="profile_sim_name">SIM carrier name</string>
+    <string name="profile_network_country">Network country or region</string>
+    <string name="profile_network_operator">Network operator (MCC and MNC)</string>
+    <string name="profile_network_name">Network operator name</string>
     <string name="profile_wifi_ssid">Wi-Fi name (SSID)</string>
     <string name="profile_wifi_bssid">Wi-Fi BSSID</string>
     <string name="profile_wifi_mac">Wi-Fi MAC address</string>

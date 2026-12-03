@@ -30,6 +30,7 @@ class HookEntry : XposedModule() {
             { SettingsSecureHooker(runtime, profiles).install() },
             { TimezoneHooker(runtime, profiles).install() },
             { NetworkHooker(runtime, profiles).install() },
+            { CarrierHooker(runtime, profiles).install() },
             { WifiHooker(runtime, profiles).install() },
         ).forEach { install ->
             runCatching(install).onFailure { runtime.warn("Hook installation failed", it) }

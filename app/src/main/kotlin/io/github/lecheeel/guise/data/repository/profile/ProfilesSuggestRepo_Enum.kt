@@ -37,6 +37,15 @@ class ProfilesSuggestRepo_Enum(context: Context) {
         TimeZone.getAvailableIDs().sorted().map { ProfileSuggest(it, it) }
     }
 
+    val carrierCountries by lazy {
+        val locale = context.resources.configuration.locales[0]
+        val collator = Collator.getInstance(locale)
+        Locale.getISOCountries().map { code ->
+            val country = Locale.Builder().setRegion(code).build().getDisplayCountry(locale)
+            ProfileSuggest("$country ($code)", code.lowercase(Locale.ROOT))
+        }.sortedWith { first, second -> collator.compare(first.label, second.label) }
+    }
+
     /**
      * A list of ProfileSuggest objects representing boolean options.
      * The options are generated from the context's resources.

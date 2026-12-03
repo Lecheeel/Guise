@@ -11,9 +11,6 @@ internal class NetworkHooker(private val runtime: HookRuntime, private val profi
         profile.mobileNetType?.let { type ->
             listOf("getNetworkType", "getDataNetworkType").forEach { name -> runtime.replace("android.telephony.TelephonyManager", name) { type } }
         }
-        profile.simOperator?.let { operator ->
-            listOf("getSimOperator", "getNetworkOperator").forEach { name -> runtime.replace("android.telephony.TelephonyManager", name) { operator } }
-        }
         profile.networkType?.let { transport ->
             if (transport == -1) {
                 listOf("getActiveNetwork", "getActiveNetworkInfo", "getNetworkInfo").forEach { name ->

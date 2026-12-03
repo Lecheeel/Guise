@@ -271,12 +271,6 @@ private val NetworkReviseItems = listOf(
         suggestRepo = MobileNetworkTypeRepo
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(R.string.profile_sim_operator) },
-        value = { simOperator },
-        onValueChange = { copy(simOperator = it) },
-        validator = { it == null || (it.length in 5..6 && it.all(Char::isDigit)) }
-    ),
-    ProfileReviseEditor.Text(
         label = { stringResource(R.string.profile_wifi_ssid) },
         value = { wifiSsid },
         onValueChange = { copy(wifiSsid = it) },
@@ -296,6 +290,55 @@ private val NetworkReviseItems = listOf(
     )
 )
 
+private fun isOperatorCode(value: String?) =
+    value == null || (value.length in 5..6 && value.all { it in '0'..'9' })
+
+private val CarrierReviseItems = listOf(
+    ProfileReviseHeader(R.string.profile_carrier_title),
+    ProfileReviseEditor.BooleanEnum(
+        label = { stringResource(R.string.profile_sim_present) },
+        value = { simPresent },
+        onValueClear = { copy(simPresent = null) },
+        onSelectedChange = { copy(simPresent = it.value) },
+    ),
+    ProfileReviseEditor.Enum(
+        label = { stringResource(R.string.profile_sim_country) },
+        value = { simCountryIso },
+        onValueClear = { copy(simCountryIso = null) },
+        onSelectedChange = { copy(simCountryIso = it.value) },
+        options = { carrierCountries },
+    ),
+    ProfileReviseEditor.Text(
+        label = { stringResource(R.string.profile_sim_operator) },
+        value = { simOperator },
+        onValueChange = { copy(simOperator = it) },
+        validator = ::isOperatorCode,
+    ),
+    ProfileReviseEditor.Text(
+        label = { stringResource(R.string.profile_sim_name) },
+        value = { simOperatorName },
+        onValueChange = { copy(simOperatorName = it) },
+    ),
+    ProfileReviseEditor.Enum(
+        label = { stringResource(R.string.profile_network_country) },
+        value = { networkCountryIso },
+        onValueClear = { copy(networkCountryIso = null) },
+        onSelectedChange = { copy(networkCountryIso = it.value) },
+        options = { carrierCountries },
+    ),
+    ProfileReviseEditor.Text(
+        label = { stringResource(R.string.profile_network_operator) },
+        value = { networkOperator },
+        onValueChange = { copy(networkOperator = it) },
+        validator = ::isOperatorCode,
+    ),
+    ProfileReviseEditor.Text(
+        label = { stringResource(R.string.profile_network_name) },
+        value = { networkOperatorName },
+        onValueChange = { copy(networkOperatorName = it) },
+    ),
+)
+
 private val IdentityReviseItems = listOf(
     ProfileReviseHeader(R.string.identity),
     ProfileReviseEditor.Text(
@@ -309,6 +352,7 @@ private val IdentityReviseItems = listOf(
 val ProfilesReviseItemsDef = listOf(
     PropertiesReviseItems,
     NetworkReviseItems,
+    CarrierReviseItems,
     LocationReviseItems,
     BaseStationReviseItems,
     PackageInfoReviseItems,
