@@ -1,0 +1,156 @@
+package io.github.lecheeel.guise.data.environment
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.location.GnssMeasurementsEvent
+import android.location.GnssStatus
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.Bundle
+import androidx.core.location.LocationCompat
+import androidx.core.location.LocationManagerCompat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
+
+@SuppressLint("MissingPermission")
+internal class PositionCapture(private val context: Context) {
+    private val handler = Handler(Looper.getMainLooper())
+
+    suspend fun fix(): EnvironmentReading<GpsFix> = read { manager ->
+        val started = SystemClock.elapsedRealtimeNanos()
+        val location = CompletableDeferred<Location?>()
+        val listener = object : LocationListener {
+            override fun onLocationChanged(value: Location) { location.complete(value) }
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) { location.complete(null) }
+            @Suppress("OVERRIDE_DEPRECATION")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+        }
+        manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, listener, handler.looper)
+        val fix = try {
+            withTimeoutOrNull(CAPTURE_MILLIS) { location.await() }
+        } finally {
+            manager.removeUpdates(listener)
+        }
+        if (fix == null) EnvironmentReading(
+            if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) ReadingStatus.TIMED_OUT else ReadingStatus.DISABLED,
+        )
+        else EnvironmentReading(
+            if (fix.elapsedRealtimeNanos >= started) ReadingStatus.CAPTURED else ReadingStatus.CACHED,
+            GpsFix(
+                fix.latitude, fix.longitude,
+                fix.accuracy.takeIf { fix.hasAccuracy() && it.isFinite() },
+                fix.altitude.takeIf { fix.hasAltitude() && it.isFinite() },
+                fix.speed.takeIf { fix.hasSpeed() && it.isFinite() },
+                fix.bearing.takeIf { fix.hasBearing() && it.isFinite() },
+                fix.time, fix.elapsedRealtimeNanos, LocationCompat.isMock(fix),
+            ),
+        )
+    }
+
+    suspend fun satellites(): EnvironmentReading<List<SatelliteObservation>> = read { manager ->
+        val frame = CompletableDeferred<List<SatelliteObservation>>()
+        val callback = object : GnssStatus.Callback() {
+            override fun onSatelliteStatusChanged(status: GnssStatus) {
+                if (status.satelliteCount == 0 || frame.isCompleted) return
+                frame.complete(List(status.satelliteCount.coerceAtMost(MAX_SIGNALS)) { index ->
+                    SatelliteObservation(
+                        status.getConstellationType(index),
+                        status.getSvid(index),
+                        status.getCn0DbHz(index).takeIf { it.isFinite() },
+                        status.getElevationDegrees(index).takeIf { it.isFinite() },
+                        status.getAzimuthDegrees(index).takeIf { it.isFinite() },
+                        status.usedInFix(index),
+                        if (status.hasCarrierFrequencyHz(index)) status.getCarrierFrequencyHz(index).takeIf { it.isFinite() } else null,
+                    )
+                })
+            }
+        }
+        if (!manager.registerGnssStatusCallback(callback, handler)) return@read EnvironmentReading(ReadingStatus.UNSUPPORTED)
+        try {
+            withTimeoutOrNull(CAPTURE_MILLIS) { frame.await() }
+                ?.let { EnvironmentReading(ReadingStatus.CAPTURED, it) }
+                ?: EnvironmentReading(ReadingStatus.TIMED_OUT)
+        } finally {
+            manager.unregisterGnssStatusCallback(callback)
+        }
+    }
+
+    suspend fun measurements(): EnvironmentReading<GnssEpoch> = read { manager ->
+        val epoch = CompletableDeferred<GnssEpoch>()
+        val unavailable = CompletableDeferred<ReadingStatus>()
+        val callback = object : GnssMeasurementsEvent.Callback() {
+            override fun onGnssMeasurementsReceived(event: GnssMeasurementsEvent) {
+                if (event.measurements.isEmpty() || epoch.isCompleted) return
+                val clock = event.clock
+                epoch.complete(GnssEpoch(
+                    clock.timeNanos,
+                    if (clock.hasFullBiasNanos()) clock.fullBiasNanos else null,
+                    if (clock.hasBiasNanos()) clock.biasNanos.takeIf { it.isFinite() } else null,
+                    clock.hardwareClockDiscontinuityCount,
+                    event.measurements.take(MAX_SIGNALS).map { measurement ->
+                        GnssSignalObservation(
+                            measurement.constellationType,
+                            measurement.svid,
+                            measurement.state,
+                            measurement.timeOffsetNanos.takeIf { it.isFinite() },
+                            measurement.receivedSvTimeNanos,
+                            measurement.receivedSvTimeUncertaintyNanos,
+                            measurement.cn0DbHz.takeIf { it.isFinite() },
+                            measurement.pseudorangeRateMetersPerSecond.takeIf { it.isFinite() },
+                            if (measurement.hasCarrierFrequencyHz()) measurement.carrierFrequencyHz.takeIf { it.isFinite() } else null,
+                        )
+                    },
+                ))
+            }
+
+            @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+            override fun onStatusChanged(status: Int) {
+                when (status) {
+                    STATUS_NOT_SUPPORTED -> unavailable.complete(ReadingStatus.UNSUPPORTED)
+                    STATUS_LOCATION_DISABLED -> unavailable.complete(ReadingStatus.DISABLED)
+                }
+            }
+        }
+        if (!LocationManagerCompat.registerGnssMeasurementsCallback(manager, callback, handler)) {
+            return@read EnvironmentReading(ReadingStatus.UNSUPPORTED)
+        }
+        try {
+            withTimeoutOrNull(CAPTURE_MILLIS) {
+                select {
+                    epoch.onAwait { EnvironmentReading(ReadingStatus.CAPTURED, it) }
+                    unavailable.onAwait { EnvironmentReading(it) }
+                }
+            } ?: EnvironmentReading(ReadingStatus.TIMED_OUT)
+        } finally {
+            LocationManagerCompat.unregisterGnssMeasurementsCallback(manager, callback)
+        }
+    }
+
+    private suspend fun <T> read(block: suspend (LocationManager) -> EnvironmentReading<T>): EnvironmentReading<T> =
+        captureReading {
+            if (!context.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                return@captureReading EnvironmentReading(ReadingStatus.PERMISSION_REQUIRED)
+            }
+            val manager = context.getSystemService(LocationManager::class.java)
+                ?: return@captureReading EnvironmentReading(ReadingStatus.UNSUPPORTED)
+            if (LocationManager.GPS_PROVIDER !in manager.allProviders) {
+                return@captureReading EnvironmentReading(ReadingStatus.UNSUPPORTED)
+            }
+            if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                return@captureReading EnvironmentReading(ReadingStatus.DISABLED)
+            }
+            block(manager)
+        }
+
+    private companion object {
+        const val CAPTURE_MILLIS = 15_000L
+        const val MAX_SIGNALS = 192
+    }
+}
