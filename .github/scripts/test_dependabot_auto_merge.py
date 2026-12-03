@@ -103,20 +103,24 @@ class AutomationTests(unittest.TestCase):
         }
         self.commits = [{"author": {"login": "dependabot[bot]"},
                          "commit": {"verification": {"verified": True}}}]
-        self.protection = {"required_status_checks": {"strict": True, "checks": [
-            {"context": "build", "app_id": 15368}
-        ]}}
+        self.build_rule = {"type": "required_status_checks", "parameters": {
+            "strict_required_status_checks_policy": True,
+            "required_status_checks": [{"context": "build", "integration_id": 15368}],
+        }}
 
-    def run_policy(self, protection=None, auto_merge=True):
+    def run_policy(self, rules=None, auto_merge=True):
         def api(path):
             if path.endswith("/pulls/1"):
                 return self.pull
-            if path.endswith("/protection"):
-                return self.protection if protection is None else protection
             return {"allow_auto_merge": auto_merge}
 
         def paginated(path):
-            return self.commits if path.endswith("/commits") else FILES
+            if path.endswith("/commits"):
+                return self.commits
+            if path.endswith("/files"):
+                return FILES
+            self.assertEqual(path, "repos/owner/repo/rules/branches/main")
+            return [self.build_rule] if rules is None else rules
 
         with patch.object(policy, "api", side_effect=api), \
              patch.object(policy, "paginated", side_effect=paginated), \
@@ -133,12 +137,16 @@ class AutomationTests(unittest.TestCase):
         ))
 
     def test_refuses_missing_or_untrusted_build_gate(self):
-        for protection in [{}, {"required_status_checks": {"strict": False, "checks": []}},
-                           {"required_status_checks": {"strict": True, "checks": [
-                               {"context": "build", "app_id": -1}
-                           ]}}]:
-            with self.subTest(protection=protection), self.assertRaises(RuntimeError):
-                self.run_policy(protection=protection)
+        for overrides in [
+            {"strict_required_status_checks_policy": False},
+            {"required_status_checks": [{"context": "build", "integration_id": -1}]},
+            {"required_status_checks": [{"context": "other", "integration_id": 15368}]},
+        ]:
+            rule = {**self.build_rule, "parameters": {**self.build_rule["parameters"], **overrides}}
+            with self.subTest(rule=rule), self.assertRaises(RuntimeError):
+                self.run_policy(rules=[rule])
+        with self.assertRaises(RuntimeError):
+            self.run_policy(rules=[])
         with self.assertRaises(RuntimeError):
             self.run_policy(auto_merge=False)
 
