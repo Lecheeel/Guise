@@ -8,6 +8,7 @@ import io.github.lecheeel.guise.data.repository.profile.MobileNetworkTypeRepo
 import io.github.lecheeel.guise.data.repository.profile.NetworkType
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
 import io.github.lecheeel.guise.hook.ModuleStatus
+import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.util.app.App
@@ -31,6 +32,7 @@ internal data class DebugRequest(
     val method: String,
     val packageName: String? = null,
     val profile: HookProfiles? = null,
+    val scope: AppScope? = null,
     val kind: String? = null,
     val query: String? = null,
     val offset: Int = 0,
@@ -59,6 +61,26 @@ internal object DebugApi {
         }
         "profiles.clear" -> saveProfile(request.targetPackage(), HookProfiles.Empty)
         "profiles.options" -> request.page(options(request.kind), ::optionJson)
+        "settings.get" -> settings()
+        "settings.profile.put" -> {
+            store.setDefaultProfile(requireNotNull(request.profile) { "A profile object is required" })
+            settings()
+        }
+        "settings.scope.put" -> {
+            val scope = requireNotNull(request.scope) { "A scope object is required" }
+            require((scope.allowlist.orEmpty() + scope.blocklist).all { packageNamePattern.matches(it) && AppScope.supports(it) }) {
+                "Scope lists must contain eligible Android packages"
+            }
+            store.setAppScope(scope)
+            settings()
+        }
+        "settings.effective" -> effective(request.targetPackage())
+        "scope.request" -> {
+            val packageName = request.targetPackage()
+            require(store.isEnabled(packageName)) { "Package has no active profile in the current app scope" }
+            FrameworkClient.requestScope(setOf(packageName))
+            effective(packageName)
+        }
         "scope.list" -> ModuleStatus.service?.let { request.page(it.scope.sorted(), ::JsonPrimitive) } ?: JsonNull
         else -> throw IllegalArgumentException("Unknown method: ${request.method}")
     }
@@ -99,12 +121,27 @@ internal object DebugApi {
     }
 
     private fun saveProfile(packageName: String, profile: HookProfiles): JsonElement {
-        require(packageName !in setOf("android", "com.android.phone", BuildConfig.APPLICATION_ID)) { "Package cannot be configured" }
+        require(AppScope.supports(packageName)) { "Package cannot be configured" }
         if (profile.isAvailable) {
             require(apps.getAppAsUser(packageName) != null) { "Package is not in the app list" }
         }
         FrameworkClient.saveProfile(store, profile.copy(packageName = packageName))
         return readProfile(packageName)
+    }
+
+    private fun settings() = buildJsonObject {
+        val configuration = store.configuration.value
+        put("profile", Json.encodeToJsonElement(configuration.profile))
+        put("scope", Json.encodeToJsonElement(configuration.scope.copy(allowlist = configuration.allowedPackages)))
+        put("overrideCount", configuration.overrides.size)
+    }
+
+    private fun effective(packageName: String) = buildJsonObject {
+        val configuration = store.configuration.value
+        put("packageName", packageName)
+        put("matches", configuration.matches(packageName))
+        put("approved", ModuleStatus.service?.let { JsonPrimitive(packageName in it.scope) } ?: JsonNull)
+        put("profile", Json.encodeToJsonElement(configuration.effectiveProfile(packageName)))
     }
 
     private fun options(kind: String?): List<ProfileSuggest<*>> {
@@ -116,6 +153,7 @@ internal object DebugApi {
             "network" -> GlobalContext.get().get<NetworkType>().get()
             "mobile-network" -> MobileNetworkTypeRepo.get()
             "android-id" -> AndroidIdRandomRepo.generate(6).toList()
+            "timezone" -> choices.timezones
             else -> throw IllegalArgumentException("Unknown editor option kind")
         }
     }

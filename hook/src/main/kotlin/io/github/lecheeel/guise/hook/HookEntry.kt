@@ -3,6 +3,7 @@ package io.github.lecheeel.guise.hook
 import android.util.Log
 import io.github.lecheeel.guise.hook.hooker.*
 import io.github.lecheeel.guise.hook.hooker.location.*
+import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import io.github.libxposed.api.XposedModule
@@ -10,7 +11,8 @@ import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 
 class HookEntry : XposedModule() {
     override fun onPackageReady(param: PackageReadyParam) {
-        if (!param.isFirstPackage || param.packageName in setOf("android", "com.android.phone", moduleApplicationInfo.packageName)) return
+        if (!param.isFirstPackage || !AppScope.supports(param.packageName) ||
+            param.packageName == moduleApplicationInfo.packageName) return
         val profiles = runCatching {
             SharedPreferenceModuleStore.Hooked(getRemotePreferences(SharedPreferenceModuleStore.NAME)).get(param.packageName)
         }.getOrElse {

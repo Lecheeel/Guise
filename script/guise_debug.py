@@ -14,8 +14,10 @@ from pathlib import Path
 
 AUTHORITY = "io.github.lecheeel.guise.debug.api"
 APP_ACTIONS = ("apps.launch", "apps.restart", "apps.stop", "apps.details", "apps.clear-data")
-PACKAGE_METHODS = ("apps.get", "profiles.get", "profiles.put", "profiles.clear", *APP_ACTIONS)
+PACKAGE_METHODS = ("apps.get", "profiles.get", "profiles.put", "profiles.clear", "settings.effective",
+                   "scope.request", *APP_ACTIONS)
 LIST_METHODS = ("apps.list", "profiles.list", "profiles.options", "scope.list")
+SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put")
 
 
 def find_adb():
@@ -99,9 +101,10 @@ def main():
     parser.add_argument("-s", "--serial", help="USB serial or wireless IP:port from adb devices")
     parser.add_argument("--user", type=int, default=0, help="Android user ID (default: 0)")
     parser.add_argument("--root", action="store_true", help="run apps.clear-data via su on a rooted test device")
-    parser.add_argument("method", choices=("status", *PACKAGE_METHODS, *LIST_METHODS))
+    parser.add_argument("method", choices=("status", *PACKAGE_METHODS, *LIST_METHODS, *SETTINGS_METHODS))
     parser.add_argument("package", nargs="?", help="target Android package name")
-    parser.add_argument("--profile", type=Path, help="UTF-8 JSON profile file for profiles.put")
+    parser.add_argument("--profile", type=Path, help="UTF-8 JSON file for profiles.put or settings.profile.put")
+    parser.add_argument("--scope", type=Path, help="UTF-8 JSON scope file for settings.scope.put")
     parser.add_argument("--kind", help="app list filter or profile option type")
     parser.add_argument("--query", help="app label or package substring for apps.list")
     parser.add_argument("--offset", type=int, help="list offset (default: 0)")
@@ -111,8 +114,10 @@ def main():
         parser.error("--root applies to apps.clear-data")
     if (args.method in PACKAGE_METHODS) != bool(args.package):
         parser.error(f"Specify a package only for {', '.join(PACKAGE_METHODS)}")
-    if (args.method == "profiles.put") != bool(args.profile):
-        parser.error("Specify --profile for profiles.put")
+    if (args.method in ("profiles.put", "settings.profile.put")) != bool(args.profile):
+        parser.error("Specify --profile for profiles.put or settings.profile.put")
+    if (args.method == "settings.scope.put") != bool(args.scope):
+        parser.error("Specify --scope for settings.scope.put")
     if args.kind is not None and args.method not in ("apps.list", "profiles.options"):
         parser.error("--kind applies to apps.list and profiles.options")
     if args.method == "profiles.options" and args.kind is None:
@@ -130,6 +135,8 @@ def main():
     try:
         if args.profile:
             request["profile"] = json.loads(args.profile.read_text(encoding="utf-8-sig"))
+        if args.scope:
+            request["scope"] = json.loads(args.scope.read_text(encoding="utf-8-sig"))
         response = call(args.adb, args.serial, args.user, request, root=args.root)
     except (OSError, subprocess.TimeoutExpired, ValueError) as error:
         print(f"Guise Debug: {error}", file=sys.stderr)

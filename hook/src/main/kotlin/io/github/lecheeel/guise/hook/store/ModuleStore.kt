@@ -1,10 +1,11 @@
 package io.github.lecheeel.guise.hook.store
 
+import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
+import kotlinx.coroutines.flow.StateFlow
 
 abstract class ModuleStore {
-
-    protected open val name: String = "guise.hook.profiles"
 
     abstract fun get(packageName: String): HookProfiles
     abstract fun isEnabled(packageName: String): Boolean
@@ -15,7 +16,10 @@ abstract class ModuleStore {
 
     abstract class Hooker : ModuleStore() {
 
+        abstract val configuration: StateFlow<ModuleConfiguration>
         abstract val configuredPackages: Set<String>
         abstract fun set(profiles: HookProfiles)
+        abstract fun setDefaultProfile(profile: HookProfiles)
+        abstract fun setAppScope(scope: AppScope)
     }
 }

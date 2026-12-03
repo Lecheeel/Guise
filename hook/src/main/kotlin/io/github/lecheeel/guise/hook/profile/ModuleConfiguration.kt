@@ -1,0 +1,47 @@
+package io.github.lecheeel.guise.hook.profile
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class ScopeMode {
+    @SerialName("allowlist") ALLOWLIST,
+    @SerialName("blocklist") BLOCKLIST,
+}
+
+@Serializable
+data class AppScope(
+    val mode: ScopeMode = ScopeMode.ALLOWLIST,
+    val allowlist: Set<String>? = null,
+    val blocklist: Set<String> = emptySet(),
+) {
+    companion object {
+        fun supports(packageName: String): Boolean = packageName !in excludedPackages
+
+        private val excludedPackages = setOf(
+            "android", "system", "com.android.phone", "io.github.lecheeel.guise", "io.github.lecheeel.guise.debug"
+        )
+    }
+}
+
+@Serializable
+data class ModuleConfiguration(
+    val profile: HookProfiles = HookProfiles.Empty,
+    val scope: AppScope = AppScope(),
+    val overrides: Map<String, HookProfiles> = emptyMap(),
+) {
+    // With no explicit allowlist, old per-app profiles retain their original scope.
+    val allowedPackages: Set<String> get() = scope.allowlist ?: overrides.keys
+
+    fun matches(packageName: String): Boolean = AppScope.supports(packageName) && when (scope.mode) {
+        ScopeMode.ALLOWLIST -> packageName in allowedPackages
+        ScopeMode.BLOCKLIST -> packageName !in scope.blocklist
+    }
+
+    fun overrideFor(packageName: String): HookProfiles =
+        (overrides[packageName] ?: HookProfiles.Empty).copy(packageName = packageName)
+
+    fun effectiveProfile(packageName: String): HookProfiles =
+        (if (matches(packageName)) overrides[packageName] ?: profile else HookProfiles.Empty)
+            .copy(packageName = packageName)
+}
