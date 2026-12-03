@@ -6,6 +6,7 @@ import io.github.lecheeel.guise.util.app.App
 import io.github.lecheeel.guise.util.app.AppScanner
 import io.github.lecheeel.guise.util.app.AppSortComparator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -19,19 +20,25 @@ class AppsStore(
     private val _sysAppsState = MutableStateFlow(AppState())
     val userAppState = _userAppsState.asStateFlow()
     val sysAppState = _sysAppsState.asStateFlow()
+    private var refreshJob: Job? = null
 
-    init {
-        viewModelScope.launch(Dispatchers.Default) { loadApp(Member.USER) }
-        viewModelScope.launch(Dispatchers.Default) { loadApp(Member.SYSTEM) }
+    fun refresh() {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch(Dispatchers.Default) {
+            launch { loadApp(Member.USER) }
+            launch { loadApp(Member.SYSTEM) }
+        }
     }
 
-    suspend fun loadApp(member: Member) {
+    private suspend fun loadApp(member: Member) {
         val stateFlow = member.stateFlow
-        stateFlow.reLoad()
-        appScanner.scanAppsAsUser(member.scanMode)
-            .sortedWith(AppSortComparator.AppNameLocaleComparator)
-            .let { apps -> stateFlow.update { it.copy(apps = apps) } }
-        stateFlow.doneLoading()
+        stateFlow.update { it.copy(isLoading = true) }
+        try {
+            val apps = appScanner.scanAppsAsUser(member.scanMode).sortedWith(AppSortComparator.AppNameLocaleComparator)
+            stateFlow.update { it.copy(apps = apps) }
+        } finally {
+            stateFlow.update { it.copy(isLoading = false) }
+        }
     }
 
     private val Member.stateFlow: MutableStateFlow<AppState>
@@ -42,14 +49,8 @@ class AppsStore(
 
     data class AppState(
         val apps: List<App> = emptyList(),
-        val isLoading: Boolean = false,
-    ) {
-        fun filter(query: String): List<App> {
-            return if (query.isBlank()) apps else apps.filter { app ->
-                app.name.contains(query, true)
-            }
-        }
-    }
+        val isLoading: Boolean = true,
+    )
 
     enum class Member(val scanMode: AppScanner.ScanMode) {
         USER(
@@ -60,9 +61,4 @@ class AppsStore(
         );
     }
 
-    private fun MutableStateFlow<AppState>.reLoad() =
-        update { state -> state.copy(isLoading = true, apps = emptyList()) }
-
-    private fun MutableStateFlow<AppState>.doneLoading() =
-        update { state -> state.copy(isLoading = false) }
 }

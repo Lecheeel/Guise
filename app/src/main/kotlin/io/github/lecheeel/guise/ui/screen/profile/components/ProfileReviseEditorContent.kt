@@ -32,7 +32,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,23 +61,20 @@ private fun BasicTextReviseEditor(
     placeholder: String,
     suggestRepo: ProfilesSuggestRepo?,
     validator: (String) -> Boolean = { true },
-    keyboardType: KeyboardType = KeyboardType.Text
+    keyboardType: KeyboardType = KeyboardType.Text,
+    multiline: Boolean = false,
 ) {
     val focusRequester = remember { FocusRequester() }
-    var staging by remember { mutableStateOf(value) }
-    val onStagingValueChange: (String) -> Unit = {
-        when {
-            it.isBlank() -> staging = null
-            validator(it) -> staging = it
-        }
-    }
+    var staging by remember { mutableStateOf(value.orEmpty()) }
+    val valid = staging.isBlank() || validator(staging)
+    val onStagingValueChange: (String) -> Unit = { staging = it }
     val trailingIcon = @Composable {
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AnimatedVisibility(visible = !staging.isNullOrBlank()) {
-                IconButton(onClick = { staging = null }) {
-                    Icon(Icons.Filled.Clear, contentDescription = null)
+            AnimatedVisibility(visible = staging.isNotBlank()) {
+                IconButton(onClick = { staging = "" }) {
+                    Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.settings_reset_value, label))
                 }
             }
         }
@@ -90,19 +86,22 @@ private fun BasicTextReviseEditor(
     )
 
     TextField(
-        value = staging ?: "",
+        value = staging,
         onValueChange = onStagingValueChange,
         modifier = Modifier
             .fillMaxWidth()
             .focusRequester(focusRequester),
         placeholder = { Text(text = placeholder) },
         trailingIcon = trailingIcon,
+        singleLine = !multiline,
+        isError = !valid,
+        supportingText = { if (!valid) Text(stringResource(R.string.profile_invalid_value)) },
         keyboardOptions = KeyboardOptions(
-            imeAction = ImeAction.Done,
+            imeAction = if (multiline) ImeAction.Default else ImeAction.Done,
             keyboardType = keyboardType
         ),
         keyboardActions = KeyboardActions(
-            onDone = { onDone.invoke(staging) },
+            onDone = { if (valid) onDone(staging.takeIf { it.isNotBlank() }) },
         ),
         shape = MaterialTheme.shapes.medium,
         colors = TextFieldDefaults.colors(
@@ -113,7 +112,8 @@ private fun BasicTextReviseEditor(
     )
 
     Button(
-        onClick = { onDone.invoke(staging) },
+        onClick = { onDone(staging.takeIf { it.isNotBlank() }) },
+        enabled = valid,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
@@ -122,7 +122,7 @@ private fun BasicTextReviseEditor(
         Text(text = stringResource(id = R.string.confirm))
     }
 
-    SideEffect {
+    LaunchedEffect(focusRequester) {
         focusRequester.requestFocus()
     }
 
@@ -158,7 +158,7 @@ private fun BasicTextReviseEditor(
                     .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surface),
             ) {
-                items(suggests) { SuggestItem(suggest = it, currentValue = staging ?: "") }
+                items(suggests) { SuggestItem(suggest = it, currentValue = staging) }
             }
             FilledIconButton(
                 onClick = { suggests = getter.invoke() },
@@ -170,7 +170,7 @@ private fun BasicTextReviseEditor(
     }
 
     @Composable
-    fun ProfilesSuggestRepo.Local<*>.Content(query: String) {
+    fun ProfilesSuggestRepo.Local<*>.Content() {
         val suggests = remember { get() }
         val state = rememberLazyListState()
         LazyColumn(
@@ -183,7 +183,7 @@ private fun BasicTextReviseEditor(
             items(suggests) {
                 SuggestItem(
                     suggest = it,
-                    currentValue = staging ?: ""
+                    currentValue = staging
                 )
             }
         }
@@ -197,7 +197,7 @@ private fun BasicTextReviseEditor(
 
     when (suggestRepo) {
         is ProfilesSuggestRepo.Random<*> -> suggestRepo.Content()
-        is ProfilesSuggestRepo.Local<*> -> suggestRepo.Content(query = staging ?: "")
+        is ProfilesSuggestRepo.Local<*> -> suggestRepo.Content()
         else -> Unit
     }
 }
@@ -213,7 +213,8 @@ fun ProfileReviseEditor.Text.EditorContent(
         label = label.invoke(),
         placeholder = placeholder,
         suggestRepo = suggestRepo,
-        validator = validator
+        validator = validator,
+        multiline = multiline
     )
 }
 
@@ -228,7 +229,7 @@ fun <T : Number> ProfileReviseEditor.TextNumber<T>.EditorContent(state: ProfileR
         placeholder = placeholder,
         suggestRepo = suggestRepo,
         validator = { validator.invoke(stringToNumber(it)) },
-        keyboardType = KeyboardType.Number
+        keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number
     )
 }
 
@@ -263,7 +264,7 @@ fun <T> ProfileReviseEditor.Enum<T>.EditorContent(
         contentPadding = PaddingValues(vertical = 5.dp)
     ) {
         items(
-            items = options.filter { it.label.contains(query.trim()) },
+            items = options.filter { it.label.contains(query.trim(), ignoreCase = true) },
             contentType = { it.value },
             key = { it.value.toString() }
         ) {

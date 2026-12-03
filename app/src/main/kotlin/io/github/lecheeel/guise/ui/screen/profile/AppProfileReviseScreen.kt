@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,6 +20,7 @@ import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -64,7 +64,8 @@ fun AppProfileReviseScreen(
         ProfileRevise(
             app = app,
             state = reviseState,
-            modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
+            description = stringResource(R.string.overrides_detail),
+            modifier = Modifier.padding(innerPadding)
         )
     }
 }
@@ -83,7 +84,7 @@ private fun AppProfileReviseTopBar(
     val dynamicActions = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = actions.onClearAll) {
-                Icon(Icons.Outlined.ClearAll, contentDescription = null)
+                Icon(Icons.Outlined.ClearAll, contentDescription = stringResource(R.string.settings_reset_all))
             }
         }
     }
@@ -95,7 +96,7 @@ private fun AppProfileReviseTopBar(
             modifier = Modifier.wrapContentSize(Alignment.TopStart),
         ) {
             IconButton(onClick = { isExpanded = true }) {
-                Icon(imageVector = Icons.Outlined.MoreVert, contentDescription = null)
+                Icon(imageVector = Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.settings_app_actions))
             }
             DropdownMenu(
                 expanded = isExpanded,
@@ -156,8 +157,8 @@ private fun AppProfileReviseTopBar(
         navigationIcon = { ArrowBackButton() },
         actions = {
             AnimatedVisibility(visible = profiles.isAvailable) { dynamicActions.invoke() }
-            IconButton(onClick = actions.onSave) {
-                Icon(Icons.Outlined.Save, contentDescription = null)
+            TextButton(onClick = actions.onSave) {
+                Text(stringResource(R.string.settings_save))
             }
             menu.invoke()
         },

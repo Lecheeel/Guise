@@ -54,10 +54,10 @@ object ProfilesPlaceholderRepo {
      * This function updates the profiles with the version code and version name from the app.
      * @param app An App object from which the version code and version name are taken.
      */
-    fun update(app: App) {
+    fun update(app: App?) {
         profiles = profiles.copy(
-            versionCode = app.versionCode.toInt(),
-            versionName = app.versionName
+            versionCode = app?.versionCode?.toInt(),
+            versionName = app?.versionName
         )
     }
 }

@@ -5,6 +5,7 @@ import android.icu.text.Collator
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * This class represents a repository for storing and retrieving options for revising profiles.
@@ -30,6 +31,10 @@ class ProfilesSuggestRepo_Enum(context: Context) {
         ProfileSuggest(it.displayName, it.toString())
     }.sortedWith { o1, o2 ->
         Collator.getInstance().compare(o1.label, o2.label)
+    }
+
+    val timezones by lazy {
+        TimeZone.getAvailableIDs().sorted().map { ProfileSuggest(it, it) }
     }
 
     /**

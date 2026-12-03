@@ -4,10 +4,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ramcosta.composedestinations.annotation.Destination
+import com.ramcosta.composedestinations.annotation.RootGraph
+
+@Destination<RootGraph>
+@Composable
+fun HomeRoute() {
+    AppOverrides(rememberHomeCoordinator())
+}
 
 @Composable
-fun HomeRoute(
-    coordinator: HomeCoordinator = rememberHomeCoordinator()
+private fun AppOverrides(
+    coordinator: HomeCoordinator
 ) {
     // State observing and declarations
     val uiState by coordinator.screenStateFlow.collectAsStateWithLifecycle(HomeState())

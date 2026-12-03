@@ -1,88 +1,105 @@
 package io.github.lecheeel.guise.ui.screen.launch
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PageSize
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import io.github.lecheeel.guise.R
-import io.github.lecheeel.guise.hook.ModuleStatus
-import io.github.lecheeel.guise.ui.screen.launch.home.HomeRoute
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
+import com.ramcosta.composedestinations.generated.destinations.AppScopeRouteDestination
+import com.ramcosta.composedestinations.generated.destinations.DefaultProfileRouteDestination
+import com.ramcosta.composedestinations.generated.destinations.HomeRouteDestination
+import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.hook.ModuleStatus
+import io.github.lecheeel.guise.hook.profile.ScopeMode
+import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.util.navigateDirection
+import org.koin.compose.koinInject
 
-private enum class MainBottomBarNavDestination(
-    val icon: ImageVector,
-    @StringRes val label: Int
-) {
-    Home(icon = Icons.Filled.Home, label = R.string.home);
-
-    companion object {
-        val start = Home
-    }
-}
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Destination<RootGraph>(start = true)
 @Composable
 fun MainScreen() {
-    val moduleActive by ModuleStatus.active.collectAsStateWithLifecycle()
-    var currentDestination by rememberSaveable {
-        mutableStateOf(MainBottomBarNavDestination.start)
-    }
+    val store = koinInject<ModuleStore.Hooker>()
+    val config by store.configuration.collectAsStateWithLifecycle()
+    val active by ModuleStatus.active.collectAsStateWithLifecycle()
+    val nav = LocalNavHostController.current
 
-    val bottomBar: @Composable () -> Unit = {
-        if (moduleActive) {
-            GuiseAppBottomBar(currentDestination.name) {
-                currentDestination = MainBottomBarNavDestination.valueOf(it)
-            }
-        }
-    }
-
-    Scaffold(
-        bottomBar = bottomBar
-    ) { innerPaddings ->
-
-        val pagerState = rememberPagerState { MainBottomBarNavDestination.entries.size }
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.padding(bottom = innerPaddings.calculateBottomPadding()),
-            pageSize = PageSize.Fill
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
+        Column(
+            modifier = Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            when (currentDestination) {
-                MainBottomBarNavDestination.Home -> HomeRoute()
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        stringResource(if (active) R.string.settings_module_active else R.string.module_inactive),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        stringResource(if (active) R.string.settings_module_active_detail else R.string.module_inactive_desc),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+            Column {
+                SettingLink(
+                    Icons.Outlined.Tune,
+                    stringResource(R.string.settings_profile),
+                    stringResource(if (config.profile.isAvailable) R.string.settings_profile_configured else R.string.settings_profile_empty)
+                ) { nav.navigateDirection(DefaultProfileRouteDestination) }
+                val scopeSummary = if (config.scope.mode == ScopeMode.ALLOWLIST) {
+                    stringResource(R.string.scope_allow_summary, config.allowedPackages.size)
+                } else {
+                    stringResource(R.string.scope_block_summary, config.scope.blocklist.size)
+                }
+                SettingLink(Icons.Outlined.Settings, stringResource(R.string.settings_scope), scopeSummary) {
+                    nav.navigateDirection(AppScopeRouteDestination)
+                }
+                SettingLink(
+                    Icons.Outlined.Apps, stringResource(R.string.settings_overrides),
+                    stringResource(R.string.overrides_summary, config.overrides.size)
+                ) { nav.navigateDirection(HomeRouteDestination) }
             }
         }
     }
-
 }
 
 @Composable
-private fun GuiseAppBottomBar(currentDestination: String, onDestinationChange: (String) -> Unit) {
-
-    NavigationBar {
-        MainBottomBarNavDestination.entries.forEach { destination ->
-            NavigationBarItem(
-                selected = currentDestination == destination.name,
-                onClick = { onDestinationChange(destination.name) },
-                icon = { Icon(destination.icon, contentDescription = null) },
-                label = { Text(stringResource(destination.label)) }
-            )
-        }
-    }
+private fun SettingLink(icon: ImageVector, title: String, detail: String, open: () -> Unit) {
+    ListItem(
+        content = { Text(title) },
+        supportingContent = { Text(detail) },
+        leadingContent = { Icon(icon, contentDescription = null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = open)
+    )
 }

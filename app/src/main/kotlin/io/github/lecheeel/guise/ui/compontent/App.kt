@@ -19,11 +19,14 @@ fun AppListItem(
     app: App,
     modifier: Modifier = Modifier,
     onClick: (App) -> Unit = {},
-    colors: ListItemColors = ListItemDefaults.colors()
+    colors: ListItemColors = ListItemDefaults.colors(),
+    detail: String? = null,
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     ListItem(
         content = { Text(text = app.name) },
-        supportingContent = { if (app.name != app.packageName) Text(text = app.packageName) },
+        supportingContent = { Text(text = detail ?: app.packageName) },
+        trailingContent = trailing,
         leadingContent = {
             Image(
                 bitmap = app.icon,
