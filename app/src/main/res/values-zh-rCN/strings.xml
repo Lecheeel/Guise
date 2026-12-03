@@ -35,6 +35,7 @@
     <string name="settings_module_active">模块已激活</string>
     <string name="settings_module_active_detail">保存更改后，重启目标应用即可应用新设置。</string>
     <string name="settings_profile">伪装设置</string>
+    <string name="settings_tab">伪装</string>
     <string name="settings_profile_configured">已配置通用参数</string>
     <string name="settings_profile_empty">默认使用系统值</string>
     <string name="settings_profile_detail">通用参数用于范围内的应用。单应用覆盖可为某个应用单独设置一套参数。</string>
