@@ -56,7 +56,7 @@ internal suspend fun captureWifi(context: Context): EnvironmentReading<List<Wifi
             ?.takeUnless { it == "02:00:00:00:00:00" || it == "00:00:00:00:00:00" }
             ?: return@mapNotNull null
         WifiObservation(
-            result.SSID?.takeUnless { it.isBlank() || it == WifiManager.UNKNOWN_SSID },
+            result.SSID?.takeUnless { it.isBlank() || it.equals("<unknown ssid>", ignoreCase = true) },
             bssid, result.frequency, result.level, result.capabilities, result.timestamp,
         )
     }.distinctBy { it.bssid }.take(128).toList()

@@ -28,6 +28,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Suppress("DEPRECATION")
 internal class CellularCapture(private val context: Context) {
     suspend fun carriers(): EnvironmentReading<List<CarrierObservation>> = captureReading {
+        if (!context.hasPermission(Manifest.permission.READ_PHONE_STATE)) {
+            return@captureReading EnvironmentReading(ReadingStatus.PERMISSION_REQUIRED)
+        }
         val radios = radios()
         if (radios.isEmpty()) return@captureReading EnvironmentReading(ReadingStatus.UNSUPPORTED)
         val observations = radios.map { (id, slot, manager) ->
