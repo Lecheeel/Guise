@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.ui.screen.profile.components
 
+import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -125,7 +126,7 @@ private fun PortalLocationLink() {
         modifier = Modifier.fillMaxWidth().clickable {
             try {
                 uriHandler.openUri("https://github.com/Lecheeel/Portal")
-            } catch (_: IllegalArgumentException) {
+            } catch (_: ActivityNotFoundException) {
                 scope.launch { snackbar.showSnackbar(unavailable) }
             }
         },
