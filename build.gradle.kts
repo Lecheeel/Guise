@@ -1,4 +1,17 @@
-// Top-level build file where you can add configuration options common to all sub-projects/modules.
+buildscript {
+    dependencies {
+        constraints {
+            // Use patched versions of AGP's transitive dependencies on the build classpath.
+            add("classpath", "org.bouncycastle:bcpkix-jdk18on:1.87")
+            add("classpath", "org.bouncycastle:bcprov-jdk18on:1.87")
+            add("classpath", "org.apache.commons:commons-lang3:3.22.0")
+            add("classpath", "org.apache.httpcomponents:httpclient:4.5.14")
+            add("classpath", "org.bitbucket.b_c:jose4j:0.9.7")
+            add("classpath", "org.jdom:jdom2:2.0.6.1")
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false

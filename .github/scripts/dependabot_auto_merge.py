@@ -115,11 +115,15 @@ def main():
         return
     # Do not enable auto-merge without a real, strict build gate.
     repository = api(f"repos/{repo}")
-    protection = api(f"repos/{repo}/branches/main/protection")
-    checks = protection.get("required_status_checks") or {}
-    if not repository.get("allow_auto_merge") or not checks.get("strict") or not any(
-        check.get("context") == "build" and check.get("app_id") == 15368
-        for check in checks.get("checks", [])
+    rules = paginated(f"repos/{repo}/rules/branches/main")
+    if not repository.get("allow_auto_merge") or not any(
+        rule.get("type") == "required_status_checks"
+        and rule["parameters"].get("strict_required_status_checks_policy") is True
+        and any(
+            check.get("context") == "build" and check.get("integration_id") == 15368
+            for check in rule["parameters"].get("required_status_checks", [])
+        )
+        for rule in rules
     ):
         raise RuntimeError("Auto-merge requires the protected GitHub Actions build check")
     gh("pr", "merge", str(number), "--repo", repo, "--auto", "--squash",
