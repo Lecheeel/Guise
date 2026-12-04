@@ -1,0 +1,21 @@
+Guise device catalog
+
+Public source: Google Play supported devices
+https://storage.googleapis.com/play_public/supported_devices.csv
+
+Source snapshot: 2026-12-03
+SHA-256: ca6452657b09ce40b23aead090aedd479ee9c41691afbac4c02a7592f9a6aca5
+
+The bundled catalog indexes the four factual identification fields from the
+source: retail branding, marketing name, device codename, and model. Guise
+removes exact duplicate rows and uses the model when a marketing name is empty.
+The retail branding column is a search label. The source does not provide the
+Android Build.BRAND or Build.MANUFACTURER properties.
+
+For a matching local device, Guise reads the runtime Build values. For the
+selected Pixel models, the manufacturer value is documented in AOSP makefiles:
+https://android.googlesource.com/device/google/raviole/+/refs/heads/android14-qpr3-release/aosp_oriole.mk
+https://android.googlesource.com/device/google/pantah/+/refs/heads/android14-qpr3-release/aosp_panther.mk
+https://android.googlesource.com/device/google/shusky/+/refs/heads/android14-qpr3-release/
+https://android.googlesource.com/device/google/akita/+/refs/heads/android14-qpr3-release/aosp_akita.mk
+https://android.googlesource.com/device/google/tangorpro/+/refs/heads/android14-qpr3-release/aosp_tangorpro.mk

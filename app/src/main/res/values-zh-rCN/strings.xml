@@ -79,6 +79,17 @@
     <string name="template_export_failed">无法导出模板。</string>
     <string name="template_imported">模板已添加。</string>
     <string name="template_exported">模板文件已保存。</string>
+    <string name="device_catalog_title">机型预设</string>
+    <string name="device_catalog_search">搜索机型代码、名称或设备代号</string>
+    <string name="device_catalog_brand_title">选择零售品牌</string>
+    <string name="device_catalog_brand_search">搜索零售品牌</string>
+    <string name="device_catalog_all_brands">全部品牌</string>
+    <string name="device_catalog_random">从匹配的机型中随机选择</string>
+    <string name="device_catalog_line">%1$s · 机型代码 %2$s · 设备代号 %3$s</string>
+    <string name="device_catalog_previous">上一页</string>
+    <string name="device_catalog_next">下一页</string>
+    <string name="device_catalog_failed">无法加载离线机型目录。</string>
+    <string name="device_catalog_no_results">没有匹配的机型或品牌。</string>
     <string name="navigate_back">返回</string>
     <string name="draft_unsaved_title">有未保存的修改</string>
     <string name="draft_unsaved_detail">离开前要保存修改吗？</string>

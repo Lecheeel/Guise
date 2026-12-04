@@ -325,7 +325,7 @@ private fun TemplatePreview(
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         LazyColumn(Modifier.weight(1f)) {
-            items(changed) { editor -> TemplateFieldChange(editor, profile, merged) }
+            items(changed) { editor -> ProfileFieldChange(editor, profile, merged) }
         }
         Button(
             onClick = { onApply(merged) },
@@ -336,7 +336,7 @@ private fun TemplatePreview(
 }
 
 @Composable
-private fun <T> TemplateFieldChange(editor: ProfileReviseEditor.Editor<T>, from: Profiles, to: Profiles) {
+internal fun <T> ProfileFieldChange(editor: ProfileReviseEditor.Editor<T>, from: Profiles, to: Profiles) {
     ListItem(
         content = { Text(editor.label()) },
         supportingContent = {

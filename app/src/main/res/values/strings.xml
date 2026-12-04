@@ -80,6 +80,17 @@
     <string name="template_export_failed">Could not export the templates.</string>
     <string name="template_imported">Templates added.</string>
     <string name="template_exported">Template file saved.</string>
+    <string name="device_catalog_title">Device model presets</string>
+    <string name="device_catalog_search">Search model, name, or codename</string>
+    <string name="device_catalog_brand_title">Choose a retail brand</string>
+    <string name="device_catalog_brand_search">Search retail brands</string>
+    <string name="device_catalog_all_brands">All brands</string>
+    <string name="device_catalog_random">Pick a random matching device</string>
+    <string name="device_catalog_line">%1$s · Model %2$s · Device %3$s</string>
+    <string name="device_catalog_previous">Previous page</string>
+    <string name="device_catalog_next">Next page</string>
+    <string name="device_catalog_failed">Could not load the offline device catalog.</string>
+    <string name="device_catalog_no_results">No matching devices or brands.</string>
     <string name="navigate_back">Go back</string>
     <string name="draft_unsaved_title">Unsaved changes</string>
     <string name="draft_unsaved_detail">Save your changes before leaving?</string>

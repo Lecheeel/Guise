@@ -2,6 +2,7 @@ package io.github.lecheeel.guise.injection
 
 import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.data.AppsStore
+import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
 import io.github.lecheeel.guise.data.repository.profile.NetworkType
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
@@ -42,6 +43,7 @@ val storeModule = module {
 }
 
 val profileSuggestModule = module {
+    single { DeviceCatalog(androidContext()) }
     single {
         ProfilesSuggestRepo_Enum(androidContext())
     }

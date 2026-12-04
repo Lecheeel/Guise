@@ -32,6 +32,7 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
 
     data object None : ProfileReviseEditor()
     data object CarrierPreset : ProfileReviseEditor()
+    data object DevicePreset : ProfileReviseEditor()
     data object Templates : ProfileReviseEditor()
 
     sealed class Editor<T> : ProfileReviseEditor() {
@@ -110,8 +111,9 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
 }
 
 
-private val PropertiesReviseItems = listOf(
+internal val PropertiesReviseItems = listOf(
     ProfileReviseHeader(R.string.system_properties),
+    ProfileReviseEditor.DevicePreset,
     // Brand
     ProfileReviseEditor.Text(
         label = { stringResource(id = R.string.brand) },

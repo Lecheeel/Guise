@@ -105,6 +105,16 @@ internal fun ProfileRevise(
                 )
             }
             if (expanded == index) {
+                if (ProfileReviseEditor.DevicePreset in group) {
+                    item(key = "device-preset") {
+                        ListItem(
+                            content = { Text(stringResource(R.string.device_catalog_title)) },
+                            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                            modifier = Modifier.padding(start = 12.dp)
+                                .clickable(enabled = enabled) { state.edit(ProfileReviseEditor.DevicePreset) },
+                        )
+                    }
+                }
                 if (ProfileReviseEditor.CarrierPreset in group) {
                     item(key = "carrier-preset") {
                         ListItem(
@@ -123,6 +133,15 @@ internal fun ProfileRevise(
         }
     }
     when (val editor = state.editor) {
+        ProfileReviseEditor.DevicePreset -> ModalBottomSheet(
+            onDismissRequest = state::editNone,
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+        ) {
+            Column(Modifier.imePadding()) { DeviceCatalogEditor(state) }
+        }
         ProfileReviseEditor.Templates -> ModalBottomSheet(onDismissRequest = state::editNone) {
             val editors = remember(groups) { groups.flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>() }
             Column(Modifier.imePadding()) {
@@ -241,12 +260,14 @@ private val profileStateSaver = Saver<ProfileReviseState, Bundle>(
             putString("profile", state.profilesState.value.toJsonStr())
             putString("package", state.profilesState.value.packageName)
             putBoolean("templates", state.editor == ProfileReviseEditor.Templates)
+            putBoolean("devicePreset", state.editor == ProfileReviseEditor.DevicePreset)
         }
     },
     restore = {
         val profile = Profiles.fromJsonStr(it.getString("profile").orEmpty()).copy(packageName = it.getString("package"))
         ProfileReviseState(profile).apply {
             if (it.getBoolean("templates")) edit(ProfileReviseEditor.Templates)
+            if (it.getBoolean("devicePreset")) edit(ProfileReviseEditor.DevicePreset)
         }
     }
 )
