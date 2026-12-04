@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-internal data class Appearance(val mode: ThemeMode, val dynamicColor: Boolean)
+internal data class Appearance(val mode: ThemeMode, val dynamicColor: Boolean, val customColor: Int?)
 
 internal class AppearancePreferences(context: Context) {
     private val prefs = context.getSharedPreferences("guise.appearance", Context.MODE_PRIVATE)
@@ -15,6 +15,7 @@ internal class AppearancePreferences(context: Context) {
         Appearance(
             mode = ThemeMode.entries.firstOrNull { it.name == storedMode } ?: ThemeMode.SYSTEM,
             dynamicColor = prefs.getBoolean("dynamicColor", true),
+            customColor = prefs.getInt("customColor", 0).takeIf { it ushr 24 == 0xff },
         )
     )
     val appearance = state.asStateFlow()
@@ -23,10 +24,13 @@ internal class AppearancePreferences(context: Context) {
 
     fun setDynamicColor(enabled: Boolean) = save(state.value.copy(dynamicColor = enabled))
 
+    fun setCustomColor(color: Int?) = save(state.value.copy(dynamicColor = false, customColor = color))
+
     private fun save(appearance: Appearance) {
         prefs.edit()
             .putString("theme", appearance.mode.name)
             .putBoolean("dynamicColor", appearance.dynamicColor)
+            .putInt("customColor", appearance.customColor ?: 0)
             .apply()
         state.value = appearance
     }

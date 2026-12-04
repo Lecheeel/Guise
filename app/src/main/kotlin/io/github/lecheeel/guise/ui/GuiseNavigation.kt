@@ -24,6 +24,7 @@ import io.github.lecheeel.guise.ui.screen.launch.FrameworkDiagnosticsRoute
 import io.github.lecheeel.guise.ui.screen.launch.MainScreen
 import io.github.lecheeel.guise.ui.screen.launch.ProfileBackupRoute
 import io.github.lecheeel.guise.ui.screen.launch.SettingsRoute
+import io.github.lecheeel.guise.ui.screen.launch.ThemeColorRoute
 import io.github.lecheeel.guise.ui.screen.launch.UpdatesRoute
 import io.github.lecheeel.guise.ui.screen.launch.home.HomeRoute
 import io.github.lecheeel.guise.ui.screen.profile.AppProfileReviseRoute
@@ -34,6 +35,7 @@ import kotlinx.serialization.Serializable
 @Serializable internal data object DashboardDestination
 @Serializable internal data object SettingsDestination
 @Serializable internal data object AppearanceDestination
+@Serializable internal data object ThemeColorDestination
 @Serializable internal data object AboutDestination
 @Serializable internal data object AttributionsDestination
 @Serializable internal data class AttributionDestination(val id: String)
@@ -74,6 +76,7 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         composable<DashboardDestination> { MainScreen() }
         composable<SettingsDestination> { SettingsRoute() }
         composable<AppearanceDestination> { AppearanceRoute() }
+        composable<ThemeColorDestination> { ThemeColorRoute() }
         composable<AboutDestination> { AboutRoute() }
         composable<AttributionsDestination> { AttributionsRoute() }
         composable<AttributionDestination> { AttributionDetailRoute(it.toRoute<AttributionDestination>().id) }

@@ -66,6 +66,16 @@ internal val libraryAttributions = listOf(
     apacheLibrary("kotlinx-serialization", "kotlinx.serialization", "https://github.com/Kotlin/kotlinx.serialization"),
     apacheLibrary("libsu", "libsu", "https://github.com/topjohnwu/libsu/tree/6.0.0"),
     apacheLibrary("libxposed", "libxposed service", "https://github.com/libxposed/service"),
+    Attribution(
+        "materialkolor", "MaterialKolor", "https://github.com/jordond/MaterialKolor/tree/6.1.0",
+        license = R.string.license_mit, noticeAsset = "licenses/MaterialKolor.txt",
+    ),
+    apacheLibrary("material-color-utilities", "Material Color Utilities", "https://github.com/material-foundation/material-color-utilities"),
+    Attribution(
+        "colormath", "Colormath", "https://github.com/ajalt/colormath/tree/3.7.1",
+        license = R.string.license_mit, noticeAsset = "licenses/Colormath.txt",
+    ),
+    apacheLibrary("poko", "Poko", "https://github.com/drewhamilton/Poko"),
     apacheLibrary("stately", "Stately", "https://github.com/touchlab/Stately"),
 )
 
