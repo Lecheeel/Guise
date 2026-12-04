@@ -23,6 +23,9 @@
     <string name="turn_off">オフ</string>
     <string name="copy_to_clipboard">クリップボードにコピー</string>
     <string name="import_from_clipboard">クリップボードから読み込む</string>
+    <string name="profile_clipboard_empty">クリップボードにプロファイルのテキストがありません。</string>
+    <string name="profile_clipboard_invalid">クリップボードのアプリプロファイルが無効です。</string>
+    <string name="profile_clipboard_imported">未保存の下書きに読み込みました。適用するには保存してください。</string>
     <string name="ok">OK</string>
     <string name="framework_unavailable">プロファイルを端末に保存しました。モジュールを有効にしてから Guise を開き直すと同期されます。</string>
     <string name="scope_approved">スコープが承認されました。対象アプリを再起動すると設定が適用されます。</string>

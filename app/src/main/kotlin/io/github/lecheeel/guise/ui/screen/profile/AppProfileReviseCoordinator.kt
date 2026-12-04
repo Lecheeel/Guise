@@ -13,6 +13,10 @@ import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseState
 import io.github.lecheeel.guise.util.app.App
 import io.github.lecheeel.guise.util.app.AppUtils
 import io.github.lecheeel.guise.util.showToast
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+private val clipboardProfileJson = Json { ignoreUnknownKeys = true }
 
 /**
  * Screen's coordinator which is responsible for handling actions from the UI layer
@@ -55,6 +59,29 @@ class AppProfileReviseCoordinator(
         val clipboardManager = context.clipboardManager
         clipboardManager.copy(profiles.toJsonStr())
         context.showToast(R.string.success)
+    }
+
+    fun onImportFromClipboard() {
+        val text = runCatching {
+            context.clipboardManager.primaryClip
+                ?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)
+                ?.coerceToText(context)
+                ?.toString()
+        }.getOrNull()?.takeIf(String::isNotBlank)
+        if (text == null) {
+            context.showToast(R.string.profile_clipboard_empty)
+            return
+        }
+
+        val imported = runCatching { clipboardProfileJson.decodeFromString<HookProfiles>(text) }.getOrNull()
+        if (imported == null) {
+            context.showToast(R.string.profile_clipboard_invalid)
+            return
+        }
+
+        reviseState.update(imported.copy(packageName = app.packageName))
+        context.showToast(R.string.profile_clipboard_imported)
     }
 }
 

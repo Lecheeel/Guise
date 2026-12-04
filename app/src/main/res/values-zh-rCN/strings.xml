@@ -23,6 +23,9 @@
     <string name="turn_off">关闭</string>
     <string name="copy_to_clipboard">复制到剪贴板</string>
     <string name="import_from_clipboard">从剪贴板导入</string>
+    <string name="profile_clipboard_empty">剪贴板中没有配置文本。</string>
+    <string name="profile_clipboard_invalid">剪贴板中的应用配置无效。</string>
+    <string name="profile_clipboard_imported">配置已载入未保存草稿，保存后才会应用。</string>
     <string name="ok">好</string>
     <string name="framework_unavailable">配置已保存在本地。启用模块后重新打开 Guise，以同步到框架。</string>
     <string name="scope_approved">作用域已批准，重启目标应用后生效。</string>

@@ -98,7 +98,8 @@ fun rememberAppProfileReviseActions(coordinator: AppProfileReviseCoordinator): A
             onRestart = coordinator::onRestart,
             onStop = coordinator::onStop,
             onClearData = coordinator::onClearData,
-            onCopyToClipboard = coordinator::onCopyToClipboard
+            onCopyToClipboard = coordinator::onCopyToClipboard,
+            onImportFromClipboard = coordinator::onImportFromClipboard,
         )
     }
 }

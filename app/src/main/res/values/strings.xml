@@ -24,6 +24,9 @@
     <string name="turn_off">Turn Off</string>
     <string name="copy_to_clipboard">Copy to clipboard</string>
     <string name="import_from_clipboard">Import from clipboard</string>
+    <string name="profile_clipboard_empty">The clipboard does not contain profile text.</string>
+    <string name="profile_clipboard_invalid">The clipboard profile is invalid.</string>
+    <string name="profile_clipboard_imported">Profile loaded into the unsaved draft. Save to apply it.</string>
     <string name="ok">OK</string>
     <string name="framework_unavailable">Profiles saved locally. Reopen Guise after enabling the module to synchronize them.</string>
     <string name="scope_approved">Scope approved. Restart the target app to apply the profile.</string>

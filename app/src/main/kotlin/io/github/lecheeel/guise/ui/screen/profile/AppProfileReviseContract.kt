@@ -9,5 +9,6 @@ data class AppProfileReviseActions(
     val onRestart: () -> Unit = {},
     val onStop: () -> Unit = {},
     val onClearData: () -> Unit = {},
-    val onCopyToClipboard: () -> Unit = {}
+    val onCopyToClipboard: () -> Unit = {},
+    val onImportFromClipboard: () -> Unit = {},
 )

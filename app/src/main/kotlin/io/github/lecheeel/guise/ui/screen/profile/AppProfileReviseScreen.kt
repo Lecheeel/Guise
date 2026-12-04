@@ -146,16 +146,22 @@ private fun AppProfileReviseTopBar(
                     },
                     colors = itemColors
                 )
-                // DropdownMenuItem(
-                //     text = { Text(text = stringResource(id = R.string.copy_to_clipboard)) },
-                //     onClick = actions.onCopyToClipboard,
-                //     colors = itemColors
-                // )
-                // DropdownMenuItem(
-                //     text = { Text(text = stringResource(id = R.string.import_from_clipboard)) },
-                //     onClick = { /*TODO*/ },
-                //     colors = itemColors
-                // )
+                DropdownMenuItem(
+                    text = { Text(text = stringResource(id = R.string.copy_to_clipboard)) },
+                    onClick = {
+                        isExpanded = false
+                        actions.onCopyToClipboard()
+                    },
+                    colors = itemColors,
+                )
+                DropdownMenuItem(
+                    text = { Text(text = stringResource(id = R.string.import_from_clipboard)) },
+                    onClick = {
+                        isExpanded = false
+                        actions.onImportFromClipboard()
+                    },
+                    colors = itemColors,
+                )
             }
         }
 
