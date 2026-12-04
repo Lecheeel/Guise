@@ -11,6 +11,7 @@ data class EnvironmentReplay(
     val wifi: List<ReplayWifi>? = null,
     val cell: ReplayCell? = null,
     val satellites: List<ReplaySatellite>? = null,
+    val sessionId: String? = null,
 )
 
 @Serializable

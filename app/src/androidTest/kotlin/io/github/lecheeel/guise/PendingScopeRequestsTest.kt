@@ -6,6 +6,7 @@ import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
+import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
@@ -29,18 +31,22 @@ class PendingScopeRequestsTest {
     private val second = "com.example.second"
     private val installed = mutableSetOf(first, second)
     private val profile = HookProfiles(versionCode = 42)
+    private val deviceScopes = setOf(DeviceServiceScope.SYSTEM, DeviceServiceScope.PHONE, DeviceServiceScope.XIAOMI_FUSED)
+    private val systemScope = setOf(DeviceServiceScope.SYSTEM)
+    private val phoneScope = setOf(DeviceServiceScope.PHONE)
     private var configuration = ModuleConfiguration(
         scope = AppScope(allowlist = setOf(first, second)),
         profile = profile,
         device = DeviceProfile(enabled = true),
     )
     private var connected = false
-    private val submitted = mutableListOf<Pair<Set<String>, Boolean>>()
+    private val submitted = mutableListOf<Pair<Set<String>, Set<String>>>()
 
     private fun requests(current: () -> ModuleConfiguration = { configuration }) = PendingScopeRequests(
         preferences,
         configuration = current,
         isInstalled = installed::contains,
+        resolveDeviceScopes = { it.intersect(deviceScopes) },
         submit = { applications, device ->
             if (connected) submitted.add(applications to device)
             connected
@@ -61,7 +67,7 @@ class PendingScopeRequestsTest {
         requests().onFrameworkAvailable()
         requests().onFrameworkAvailable()
         requests().onDeviceProfileSaved(wasEnabled = true)
-        assertEquals(listOf(emptySet<String>() to true), submitted)
+        assertEquals(listOf(emptySet<String>() to deviceScopes), submitted)
     }
 
     @Test
@@ -90,13 +96,75 @@ class PendingScopeRequestsTest {
         configuration = configuration.copy(device = DeviceProfile())
         val pending = requests()
         pending.onAllowlistSaved(setOf(first))
-        configuration = configuration.copy(environmentReplay = EnvironmentReplay("record", 1, HookProfiles(latitude = 26.0)))
-        pending.onDeviceProfileSaved(wasEnabled = false)
+        configuration = configuration.copy(environmentReplay = satelliteReplay())
+        pending.onFrameworkAvailable()
         assertTrue(pending.snapshot().device)
         connected = true
+        requests().onFrameworkAvailable()
         pending.onFrameworkAvailable()
-        pending.onDeviceProfileSaved(wasEnabled = true)
-        assertEquals(listOf(setOf(first) to true), submitted)
+        assertEquals(listOf(setOf(first) to systemScope), submitted)
+    }
+
+    @Test
+    fun replayScopeOnReconnectFollowsTheLatestRecord() = runBlocking {
+        configuration = configuration.copy(device = DeviceProfile(), environmentReplay = satelliteReplay())
+        val pending = requests()
+        pending.onFrameworkAvailable()
+        assertTrue(pending.snapshot().device)
+        configuration = configuration.copy(environmentReplay = carrierReplay())
+        connected = true
+        requests().onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to phoneScope), submitted)
+    }
+
+    @Test
+    fun switchingRecordsOnlySubmitsAdditionalScopesWithinTheSameSession() = runBlocking {
+        configuration = configuration.copy(device = DeviceProfile(), environmentReplay = satelliteReplay())
+        connected = true
+        val pending = requests()
+        pending.onFrameworkAvailable()
+        configuration = configuration.copy(environmentReplay = carrierReplay())
+        requests().onFrameworkAvailable()
+        configuration = configuration.copy(environmentReplay = satelliteReplay())
+        requests().onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to systemScope, emptySet<String>() to phoneScope), submitted)
+    }
+
+    @Test
+    fun manualDeviceRequestResumesAfterReplayStops() = runBlocking {
+        val pending = requests()
+        pending.onDeviceProfileSaved(wasEnabled = false)
+        configuration = configuration.copy(environmentReplay = satelliteReplay())
+        connected = true
+        requests().onFrameworkAvailable()
+        assertTrue(pending.snapshot().device)
+        assertEquals(listOf(emptySet<String>() to systemScope), submitted)
+        configuration = configuration.copy(environmentReplay = null)
+        pending.onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to systemScope, emptySet<String>() to deviceScopes), submitted)
+        assertFalse(pending.snapshot().device)
+    }
+
+    @Test
+    fun aNewSessionCanRequestScopesEvenWhenItReplaysTheSameRecord() = runBlocking {
+        configuration = configuration.copy(device = DeviceProfile(), environmentReplay = satelliteReplay())
+        connected = true
+        requests().onFrameworkAvailable()
+        // Simulate losing the stop callback after the configuration was saved.
+        configuration = configuration.copy(environmentReplay = satelliteReplay().copy(sessionId = "new-session"))
+        requests().onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to systemScope, emptySet<String>() to systemScope), submitted)
+    }
+
+    @Test
+    fun oldPendingDevicePreferenceRecoversAsReplayOnUpgrade() = runBlocking {
+        preferences.edit().putBoolean("pending_device_scope", true).commit()
+        configuration = configuration.copy(
+            device = DeviceProfile(), environmentReplay = satelliteReplay().copy(sessionId = null),
+        )
+        connected = true
+        requests().onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to systemScope), submitted)
     }
 
     @Test
@@ -108,7 +176,7 @@ class PendingScopeRequestsTest {
         connected = true
         requests().onFrameworkAvailable()
         requests().onFrameworkAvailable()
-        assertEquals(listOf(setOf(first, second) to true), submitted)
+        assertEquals(listOf(setOf(first, second) to deviceScopes), submitted)
     }
 
     @Test
@@ -131,7 +199,7 @@ class PendingScopeRequestsTest {
         configuration = configuration.copy(scope = AppScope(mode = ScopeMode.BLOCKLIST))
         connected = true
         requests().onFrameworkAvailable()
-        assertEquals(listOf(setOf(second) to false), submitted)
+        assertEquals(listOf(setOf(second) to emptySet<String>()), submitted)
     }
 
     @Test
@@ -153,8 +221,14 @@ class PendingScopeRequestsTest {
         assertTrue(submitted.isEmpty())
         connected = true
         pending.onFrameworkAvailable()
-        assertEquals(listOf(setOf(first, second) to false), submitted)
+        assertEquals(listOf(setOf(first, second) to emptySet<String>()), submitted)
     }
+
+    private fun satelliteReplay() = EnvironmentReplay("satellites", 1, HookProfiles.Empty,
+        satellites = emptyList(), sessionId = "session")
+
+    private fun carrierReplay() = EnvironmentReplay("carrier", 2, HookProfiles(simOperator = "00101"),
+        sessionId = "session")
 
     private class TestProfileStore(initial: ModuleConfiguration) : ModuleStore.Hooker() {
         override val configuration = MutableStateFlow(initial)

@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise
 
+import io.github.lecheeel.guise.client.requiredDeviceScopes
 import io.github.lecheeel.guise.data.environment.CarrierObservation
 import io.github.lecheeel.guise.data.environment.CellObservation
 import io.github.lecheeel.guise.data.environment.EnvironmentReading
@@ -12,8 +13,11 @@ import io.github.lecheeel.guise.data.environment.replay
 import io.github.lecheeel.guise.data.repository.profile.ProfileBackup
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
+import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
+import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
+import io.github.lecheeel.guise.hook.profile.ReplayCell
 import io.github.lecheeel.guise.hook.profile.changedApprovedAppProfiles
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -23,6 +27,22 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 
 class EnvironmentReplayTest {
+    @Test
+    fun replayRequestsServicesForItsActualDeviceHooks() {
+        val replay = EnvironmentReplay("record", 1, HookProfiles.Empty)
+        val system = setOf(DeviceServiceScope.SYSTEM)
+        val phone = setOf(DeviceServiceScope.PHONE)
+        val location = system + DeviceServiceScope.fusedPackages
+        assertEquals(emptySet<String>(), replay.requiredDeviceScopes)
+        assertEquals(system, replay.copy(satellites = emptyList()).requiredDeviceScopes)
+        assertEquals(system, replay.copy(wifi = emptyList()).requiredDeviceScopes)
+        assertEquals(phone, replay.copy(profile = HookProfiles(mobileNetType = 13)).requiredDeviceScopes)
+        assertEquals(system + phone, replay.copy(cell = ReplayCell("LTE", null)).requiredDeviceScopes)
+        assertEquals(system + phone, replay.copy(profile = HookProfiles(disableCellLocation = true)).requiredDeviceScopes)
+        assertEquals(location, replay.copy(profile = HookProfiles(latitude = 26.0)).requiredDeviceScopes)
+        assertEquals(location + phone, replay.copy(profile = HookProfiles(longitude = 39.0, simOperator = "00101")).requiredDeviceScopes)
+    }
+
     @Test
     fun recordedFieldsSelectSupportedSourcesWithoutInventingAWifiConnection() {
         val wifi = WifiObservation("Network", "02:01:AB:00:00:01", 2437, -59, "[ESS]", 25)

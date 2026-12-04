@@ -206,14 +206,10 @@ object FrameworkClient {
         requestFrameworkScope(packages.intersect(DeviceServiceScope.packages))
     }
 
-    internal fun submitPendingScopes(packageManager: PackageManager, applications: Set<String>, device: Boolean): Boolean {
+    internal fun submitPendingScopes(applications: Set<String>, devicePackages: Set<String>): Boolean {
         val service = ModuleStatus.service ?: return false
-        if (!isSynchronized(service)) return false
-        return runCatching {
-            val devicePackages = if (device) packageManager.deviceScopePackages() else emptySet()
-            ModuleStatus.service === service && isSynchronized(service) &&
-                requestFrameworkScope(applications + devicePackages, service, reportUnavailable = false)
-        }.onFailure(::onScopeError).getOrDefault(false)
+        return ModuleStatus.service === service && isSynchronized(service) &&
+            requestFrameworkScope(applications + devicePackages, service, reportUnavailable = false)
     }
 
     private fun isSynchronized(service: XposedService): Boolean =

@@ -6,6 +6,8 @@ import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.client.ProfileApplyStatus
+import io.github.lecheeel.guise.client.deviceScopePackages
+import io.github.lecheeel.guise.client.requiredDeviceScopes
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
 import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
@@ -143,7 +145,10 @@ internal object DebugApi {
     private fun replayState(apply: ProfileApplyStatus? = null) = buildJsonObject {
         val replay = store.configuration.value.environmentReplay
         put("recordId", replay?.recordId?.let(::JsonPrimitive) ?: JsonNull)
-        replay?.let { put("recordedAt", it.recordedAt) }
+        replay?.let {
+            put("recordedAt", it.recordedAt)
+            put("deviceScopes", Json.encodeToJsonElement(packageManager.deviceScopePackages(it.requiredDeviceScopes).sorted()))
+        }
         apply?.let { put("applyStatus", it.name) }
     }
 

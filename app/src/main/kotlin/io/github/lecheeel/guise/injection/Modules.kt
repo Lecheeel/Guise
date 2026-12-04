@@ -7,6 +7,7 @@ import io.github.lecheeel.guise.client.FrameworkActivityLog
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.PendingScopeRequests
+import io.github.lecheeel.guise.client.deviceScopePackages
 import io.github.lecheeel.guise.data.AppsStore
 import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
 import io.github.lecheeel.guise.data.environment.EnvironmentStore
@@ -68,9 +69,8 @@ val storeModule = module {
             isInstalled = { packageName ->
                 runCatching { packageManager.getPackageUid(packageName, 0) }.isSuccess
             },
-            submit = { applications, device ->
-                FrameworkClient.submitPendingScopes(packageManager, applications, device)
-            },
+            resolveDeviceScopes = { packageManager.deviceScopePackages(it) },
+            submit = FrameworkClient::submitPendingScopes,
         )
     }
     single { GithubUpdates(BuildConfig.RELEASE_CERTIFICATE_SHA256) }

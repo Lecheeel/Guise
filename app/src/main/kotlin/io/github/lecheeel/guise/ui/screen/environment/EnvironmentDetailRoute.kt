@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.client.replaysCarrier
 import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
 import io.github.lecheeel.guise.data.environment.EnvironmentSnapshot
 import io.github.lecheeel.guise.data.environment.EnvironmentStore
@@ -288,10 +289,7 @@ private fun replayCoverage(replay: EnvironmentReplay): String {
         if (replay.satellites != null) add(R.string.environment_satellites)
         if (replay.wifi != null) add(R.string.environment_wifi)
         if (replay.cell != null || profile.disableCellLocation) add(R.string.environment_cells)
-        if (profile.simOperator != null || profile.simOperatorName != null || profile.simCountryIso != null ||
-            profile.networkOperator != null || profile.networkOperatorName != null || profile.networkCountryIso != null ||
-            profile.mobileNetType != null
-        ) add(R.string.environment_carriers)
+        if (replay.replaysCarrier) add(R.string.environment_carriers)
     }
     return stringResource(R.string.environment_replay_coverage, sources.joinToString(" · ") { resources.getString(it) })
 }

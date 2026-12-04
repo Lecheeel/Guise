@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.UUID
 
 internal class EnvironmentPlayback(
     private val records: EnvironmentStore,
@@ -44,14 +45,14 @@ internal class EnvironmentPlayback(
     suspend fun start(id: String): ProfileApplyStatus = mutation.withLock {
         val replay = requireNotNull(preview(id, records.read(id))) { "No supported readings for replay" }
         withContext(NonCancellable) {
-            var wasReplaying = false
             val status = FrameworkClient.saveAppSettings(store, packageManager) {
                 store.updateConfiguration {
-                    wasReplaying = it.environmentReplay != null
-                    it.copy(environmentReplay = replay)
+                    val previous = it.environmentReplay
+                    val sessionId = previous?.sessionId ?: previous?.recordId ?: UUID.randomUUID().toString()
+                    it.copy(environmentReplay = replay.copy(sessionId = sessionId))
                 }
             }
-            scopes.onDeviceProfileSaved(wasEnabled = wasReplaying)
+            scopes.onFrameworkAvailable()
             status
         }
     }

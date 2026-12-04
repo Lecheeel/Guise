@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 
 internal class FrameworkDiagnosticsReader(
     context: Context,
@@ -31,7 +30,8 @@ internal class FrameworkDiagnosticsReader(
         preferences.registerOnSharedPreferenceChangeListener(listener)
         trySend(Unit)
         awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.conflate().map { pendingWork() }.distinctUntilChanged().flowOn(Dispatchers.IO)
+    }.conflate().combine(store.configuration) { _, _ -> pendingWork() }
+        .distinctUntilChanged().flowOn(Dispatchers.IO)
 
     val activity: Flow<List<FrameworkEvent>> = activityLog.events
     val work: Flow<FrameworkWork> = combine(observePending(), ModuleStatus.serviceState, FrameworkClient.profileSyncState) { queued, service, sync ->

@@ -2,6 +2,7 @@ package io.github.lecheeel.guise
 
 import android.util.Log
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.injection.commonModule
@@ -38,7 +39,10 @@ class Application : AndroidApplication() {
         FrameworkClient.setActivityLog(koin.get())
         ModuleStatus.initialize(
             this,
-            onConnected = { service -> FrameworkClient.onFrameworkConnected(koin.get<ModuleStore.Hooker>(), packageManager, service) },
+            onConnected = { service ->
+                FrameworkClient.onFrameworkConnected(koin.get<ModuleStore.Hooker>(), packageManager, service)
+                koin.get<PendingScopeRequests>().onFrameworkAvailable()
+            },
             onDisconnected = FrameworkClient::onFrameworkDisconnected,
         )
     }
