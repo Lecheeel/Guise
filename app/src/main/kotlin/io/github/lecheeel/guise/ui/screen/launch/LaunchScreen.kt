@@ -4,10 +4,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,9 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -63,56 +66,85 @@ fun MainScreen() {
     val nav = LocalNavHostController.current
     LaunchScaffold(environmentSelected = false) { content ->
         Column(
-            modifier = content.verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = content.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            DeviceProfileCard(config.device.enabled) { nav.navigate(DeviceProfileDestination) }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.dashboard_app_profiles),
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column {
+                        SettingLink(
+                            Icons.Outlined.Tune,
+                            stringResource(R.string.dashboard_shared_profile),
+                            stringResource(if (config.profile.isAvailable) R.string.settings_profile_configured else R.string.dashboard_system_values),
+                        ) { nav.navigate(DefaultProfileDestination) }
+                        HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
+                        val scopeSummary = if (config.scope.mode == ScopeMode.ALLOWLIST) {
+                            stringResource(R.string.scope_allow_summary, config.allowedPackages.size)
+                        } else {
+                            stringResource(R.string.scope_block_summary, config.scope.blocklist.size)
+                        }
+                        SettingLink(Icons.Outlined.FilterList, stringResource(R.string.settings_scope), scopeSummary) {
+                            nav.navigate(AppScopeDestination)
+                        }
+                        HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
+                        SettingLink(
+                            Icons.Outlined.Apps, stringResource(R.string.settings_overrides),
+                            stringResource(R.string.overrides_summary, config.overrides.size),
+                        ) { nav.navigate(AppOverridesDestination) }
+                    }
+                }
+            }
             Surface(
                 shape = MaterialTheme.shapes.large,
-                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 ListItem(
-                    content = { Text(stringResource(if (active) R.string.settings_module_active else R.string.module_inactive)) },
-                    supportingContent = {
-                        Text(stringResource(if (active) R.string.settings_module_active_detail else R.string.module_inactive_desc))
+                    content = {
+                        Text(stringResource(if (active) R.string.dashboard_framework_connected else R.string.dashboard_framework_disconnected))
                     },
                     leadingContent = { Icon(if (active) Icons.Outlined.CheckCircle else Icons.Outlined.Info, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
             }
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column {
-                    SettingLink(
-                        Icons.Outlined.Settings,
-                        stringResource(R.string.device_profile_title),
-                        stringResource(if (config.device.enabled) R.string.turn_on else R.string.turn_off)
-                    ) { nav.navigate(DeviceProfileDestination) }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    SettingLink(
-                        Icons.Outlined.Tune,
-                        stringResource(R.string.settings_profile),
-                        stringResource(if (config.profile.isAvailable) R.string.settings_profile_configured else R.string.settings_profile_empty)
-                    ) { nav.navigate(DefaultProfileDestination) }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    val scopeSummary = if (config.scope.mode == ScopeMode.ALLOWLIST) {
-                        stringResource(R.string.scope_allow_summary, config.allowedPackages.size)
-                    } else {
-                        stringResource(R.string.scope_block_summary, config.scope.blocklist.size)
-                    }
-                    SettingLink(Icons.Outlined.Settings, stringResource(R.string.settings_scope), scopeSummary) {
-                        nav.navigate(AppScopeDestination)
-                    }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    SettingLink(
-                        Icons.Outlined.Apps, stringResource(R.string.settings_overrides),
-                        stringResource(R.string.overrides_summary, config.overrides.size)
-                    ) { nav.navigate(AppOverridesDestination) }
-                }
+        }
+    }
+}
+
+@Composable
+private fun DeviceProfileCard(enabled: Boolean, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = open,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(shape = MaterialTheme.shapes.medium, color = colors.primary, contentColor = colors.onPrimary) {
+                Icon(Icons.Outlined.PhoneAndroid, null, Modifier.padding(10.dp).size(24.dp))
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.device_profile_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.dashboard_device_fields), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(if (enabled) R.string.dashboard_device_enabled else R.string.dashboard_device_disabled),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
 }

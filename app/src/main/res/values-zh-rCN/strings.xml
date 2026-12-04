@@ -2,11 +2,9 @@
 <resources>
     <string name="home">主页</string>
     <string name="module_version">模块版本</string>
-    <string name="module_inactive">待激活</string>
     <string name="android_version">安卓版本</string>
     <string name="os_version">系统版本</string>
     <string name="device_model">设备型号</string>
-    <string name="module_inactive_desc">请在支持 libxposed API 102 和远程配置的框架中启用 Guise，然后重新打开本应用。</string>
     <string name="person">我</string>
     <string name="member_upgrade_promo_title">升级会员，解锁高级功能！</string>
     <string name="search_hint">请输入内容</string>
@@ -32,14 +30,19 @@
     <string name="profile_saved">配置已保存。请批准可能出现的作用域请求，并重启目标应用。</string>
     <string name="profile_save_failed">配置保存或同步失败，请重新打开 Guise 后重试。</string>
     <string name="module_description">为选定的应用配置设备和应用信息。</string>
-    <string name="settings_module_active">模块已激活</string>
-    <string name="settings_module_active_detail">保存更改后，重启目标应用即可应用新设置。</string>
     <string name="settings_profile">伪装设置</string>
     <string name="settings_tab">伪装</string>
     <string name="navigate_back">返回</string>
     <string name="profile_app_unavailable">当前无法读取此应用。</string>
+    <string name="dashboard_device_fields">电话、定位、Wi-Fi 和基站</string>
+    <string name="dashboard_device_enabled">已启用</string>
+    <string name="dashboard_device_disabled">已停用</string>
+    <string name="dashboard_app_profiles">应用级配置</string>
+    <string name="dashboard_shared_profile">通用参数</string>
+    <string name="dashboard_system_values">使用系统值</string>
+    <string name="dashboard_framework_connected">已连接 Xposed 框架</string>
+    <string name="dashboard_framework_disconnected">Xposed 框架未连接</string>
     <string name="settings_profile_configured">已配置通用参数</string>
-    <string name="settings_profile_empty">默认使用系统值</string>
     <string name="settings_profile_detail">通用参数用于范围内的应用。单应用覆盖可为某个应用单独设置一套参数。</string>
     <string name="settings_scope">应用范围</string>
     <string name="settings_overrides">单应用覆盖</string>

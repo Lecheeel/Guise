@@ -1,8 +1,6 @@
 <resources>
     <string name="app_name" translatable="false">Guise</string>
     <string name="home">Home</string>
-    <string name="module_inactive">Inactive</string>
-    <string name="module_inactive_desc">Enable Guise in a framework supporting libxposed API 102 and remote preferences, then reopen the app.</string>
     <string name="module_version">Module Version</string>
     <string name="android_version">Android Version</string>
     <string name="os_version">OS Version</string>
@@ -33,14 +31,19 @@
     <string name="profile_saved">Profile saved. Approve any scope request, then restart the target app.</string>
     <string name="profile_save_failed">Could not save or synchronize the profile. Reopen Guise and try again.</string>
     <string name="module_description">Customize device and app information for selected apps.</string>
-    <string name="settings_module_active">Module active</string>
-    <string name="settings_module_active_detail">Restart target apps after saving changes.</string>
     <string name="settings_profile">Spoofing settings</string>
     <string name="settings_tab">Spoofing</string>
     <string name="navigate_back">Go back</string>
     <string name="profile_app_unavailable">This app is no longer available.</string>
+    <string name="dashboard_device_fields">Phone, location, Wi-Fi and cell towers</string>
+    <string name="dashboard_device_enabled">Enabled</string>
+    <string name="dashboard_device_disabled">Disabled</string>
+    <string name="dashboard_app_profiles">App profiles</string>
+    <string name="dashboard_shared_profile">Shared profile</string>
+    <string name="dashboard_system_values">Uses system values</string>
+    <string name="dashboard_framework_connected">Connected to the Xposed framework</string>
+    <string name="dashboard_framework_disconnected">Xposed framework disconnected</string>
     <string name="settings_profile_configured">A shared profile is configured</string>
-    <string name="settings_profile_empty">Apps currently follow system values by default</string>
     <string name="settings_profile_detail">These values apply to apps in scope. You can replace them with a per-app profile.</string>
     <string name="settings_scope">App scope</string>
     <string name="settings_overrides">Per-app overrides</string>
