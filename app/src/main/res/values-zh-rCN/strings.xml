@@ -99,6 +99,8 @@
     <string name="template_write_failed">无法更新配置模板。</string>
     <string name="template_retry">重试</string>
     <string name="template_delete">删除模板</string>
+    <string name="template_actions">%1$s 的操作</string>
+    <string name="template_rename">重命名模板</string>
     <string name="template_delete_named">删除「%1$s」？</string>
     <string name="template_no_changes">草稿中的对应字段已与模板一致。</string>
     <string name="template_no_supported_values">此模板没有适用于当前编辑器的有效参数。</string>

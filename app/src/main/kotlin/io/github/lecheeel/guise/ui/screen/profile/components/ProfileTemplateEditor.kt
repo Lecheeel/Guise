@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,8 +16,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -79,6 +84,7 @@ internal fun ProfileTemplateEditor(
     val listState = rememberLazyListState()
     var writing by remember { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf<String?>(null) }
+    var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
     var duplicate by rememberSaveable { mutableStateOf(false) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var importUri by rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -150,6 +156,7 @@ internal fun ProfileTemplateEditor(
         FlowRow(Modifier.padding(horizontal = 8.dp)) {
             TextButton(
                 onClick = {
+                    renamingId = null
                     name = ""
                     duplicate = false
                 },
@@ -179,9 +186,16 @@ internal fun ProfileTemplateEditor(
                         ListItem(
                             content = { Text(template.name) },
                             trailingContent = {
-                                IconButton(enabled = !busy, onClick = { deleteId = template.id }) {
-                                    Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.template_delete_named, template.name))
-                                }
+                                TemplateActions(
+                                    name = template.name,
+                                    enabled = !busy,
+                                    onRename = {
+                                        renamingId = template.id
+                                        name = template.name
+                                        duplicate = false
+                                    },
+                                    onDelete = { deleteId = template.id },
+                                )
                             },
                             modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { onPreview(template.id, false) },
                         )
@@ -221,9 +235,16 @@ internal fun ProfileTemplateEditor(
     }
 
     name?.let { draftName ->
+        val id = renamingId
+        val original = visible?.firstOrNull { it.id == id }
+        val canSave = if (id == null) capture.isAvailable else original != null && draftName.trim() != original.name
+        fun closeNameEditor() {
+            name = null
+            renamingId = null
+        }
         AlertDialog(
-            onDismissRequest = { if (!writing) name = null },
-            title = { Text(stringResource(R.string.template_save_current)) },
+            onDismissRequest = { if (!writing) closeNameEditor() },
+            title = { Text(stringResource(if (id == null) R.string.template_save_current else R.string.template_rename)) },
             text = {
                 OutlinedTextField(
                     value = draftName,
@@ -243,12 +264,14 @@ internal fun ProfileTemplateEditor(
             },
             confirmButton = {
                 TextButton(
-                    enabled = draftName.isNotBlank() && capture.isAvailable && !duplicate && !writing,
-                    onClick = { update({ store.add(draftName, kind, capture) }) { name = null } },
+                    enabled = draftName.isNotBlank() && canSave && !duplicate && !writing,
+                    onClick = {
+                        update({ if (id == null) store.add(draftName, kind, capture) else store.rename(id, draftName) }, ::closeNameEditor)
+                    },
                 ) { Text(stringResource(R.string.settings_save)) }
             },
             dismissButton = {
-                TextButton(enabled = !writing, onClick = { name = null }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(enabled = !writing, onClick = ::closeNameEditor) { Text(stringResource(android.R.string.cancel)) }
             },
         )
     }
@@ -266,6 +289,34 @@ internal fun ProfileTemplateEditor(
                 TextButton(enabled = !writing, onClick = { deleteId = null }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun TemplateActions(name: String, enabled: Boolean, onRename: () -> Unit, onDelete: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(enabled = enabled, onClick = { expanded = true }) {
+            Icon(Icons.Outlined.MoreVert, stringResource(R.string.template_actions, name))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.template_rename)) },
+                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onRename()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.template_delete)) },
+                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onDelete()
+                },
+            )
+        }
     }
 }
 

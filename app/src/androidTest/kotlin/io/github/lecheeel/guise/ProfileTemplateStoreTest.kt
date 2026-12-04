@@ -21,6 +21,32 @@ import java.util.UUID
 
 class ProfileTemplateStoreTest {
     @Test
+    fun renamingKeepsTemplateIdentityOrderAndData() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = Files.createTempDirectory(target.cacheDir.toPath(), "guise-template-rename-test").toFile()
+        val context = object : ContextWrapper(target) {
+            override fun getFilesDir(): File = directory
+        }
+        val store = ProfileTemplateStore(context)
+        try {
+            val values = HookProfiles(fontScale = 1.4f)
+            val first = store.add("First", ProfileTemplateKind.APP, values).first()
+            store.add("Existing", ProfileTemplateKind.APP, values)
+            store.add("Renamed", ProfileTemplateKind.DEVICE, values)
+            val before = store.list()
+            val duplicate = runCatching { store.rename(first.id, "existing") }
+            assertTrue(duplicate.exceptionOrNull() is DuplicateProfileTemplateName)
+            assertEquals(before, store.list())
+            val renamed = before.map { if (it.id == first.id) it.copy(name = "Renamed") else it }
+            assertEquals(renamed, store.rename(first.id, " Renamed "))
+            assertEquals(renamed, ProfileTemplateStore(context).list())
+        } finally {
+            directory.deleteRecursively()
+        }
+        Unit
+    }
+
+    @Test
     fun templatesPersistWithoutAnAppBindingAndNamesAreUniqueWithinTheirKind() = runBlocking {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = Files.createTempDirectory(target.cacheDir.toPath(), "guise-template-test").toFile()

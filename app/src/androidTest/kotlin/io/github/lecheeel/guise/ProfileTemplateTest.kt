@@ -12,11 +12,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.NavHostController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.rememberNavController
@@ -181,6 +183,46 @@ class ProfileTemplateTest {
         } finally {
             profiles.updateConfiguration { original }
             runBlocking { fixtures.forEach { templates.remove(it.id) } }
+        }
+    }
+
+    @Test
+    fun savedTemplateCanBeRenamedFromItsRow() {
+        val services = GlobalContext.get()
+        val templates = services.get<ProfileTemplateStore>()
+        val profiles = services.get<ModuleStore.Hooker>()
+        val original = profiles.configuration.value
+        val prefix = UUID.randomUUID().toString().take(8)
+        val values = HookProfiles(fontScale = 1.4f)
+        val template = runBlocking { templates.add("$prefix Original", ProfileTemplateKind.APP, values).first() }
+        val collision = runBlocking { templates.add("$prefix Existing", ProfileTemplateKind.APP, values).first() }
+        lateinit var nav: NavHostController
+        try {
+            compose.setContent {
+                nav = rememberNavController()
+                GuiseApp(navController = nav)
+            }
+            compose.runOnIdle { nav.navigate(DefaultProfileDestination) }
+            openTemplates()
+            awaitText(template.name)
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.template_actions, template.name)).performClick()
+            compose.onNodeWithText(label(R.string.template_rename)).performClick()
+            val nameInput = compose.onNodeWithText(label(R.string.template_name))
+            val save = compose.onNode(hasText(label(R.string.settings_save)) and isEnabled())
+            nameInput.performTextReplacement(collision.name)
+            save.performClick()
+            awaitText(label(R.string.template_duplicate_name))
+            val nextName = "$prefix Updated"
+            nameInput.performTextReplacement(nextName)
+            save.performClick()
+            awaitText(nextName)
+            assertEquals(template.copy(name = nextName), runBlocking { templates.list().single { it.id == template.id } })
+            assertEquals(original, profiles.configuration.value)
+        } finally {
+            runBlocking {
+                templates.remove(template.id)
+                templates.remove(collision.id)
+            }
         }
     }
 

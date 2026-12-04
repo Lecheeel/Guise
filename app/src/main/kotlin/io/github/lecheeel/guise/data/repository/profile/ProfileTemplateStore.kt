@@ -40,15 +40,24 @@ internal class ProfileTemplateStore(context: Context) {
     suspend fun list(): List<ProfileTemplate> = withContext(Dispatchers.IO) { mutex.withLock { read() } }
 
     suspend fun add(name: String, kind: ProfileTemplateKind, profile: HookProfiles): List<ProfileTemplate> {
-        val title = name.trim()
-        require(title.length in 1..MAX_NAME_LENGTH && title.none(Character::isISOControl))
         require(profile.isAvailable)
-        val template = ProfileTemplate(UUID.randomUUID().toString(), title, kind, profile.copy(packageName = null))
+        val template = ProfileTemplate(UUID.randomUUID().toString(), validateName(name), kind, profile.copy(packageName = null))
         return update { templates ->
             if (templates.any { it.nameKey == template.nameKey }) {
                 throw DuplicateProfileTemplateName()
             }
             listOf(template) + templates
+        }
+    }
+
+    suspend fun rename(id: String, name: String): List<ProfileTemplate> {
+        val title = validateName(name)
+        return update { templates ->
+            val updated = templates.single { it.id == id }.copy(name = title)
+            if (templates.any { it.id != id && it.nameKey == updated.nameKey }) {
+                throw DuplicateProfileTemplateName()
+            }
+            templates.map { if (it.id == id) updated else it }
         }
     }
 
@@ -97,6 +106,10 @@ internal class ProfileTemplateStore(context: Context) {
 
     companion object {
         const val MAX_NAME_LENGTH = 60
+        fun validateName(name: String): String = name.trim().also {
+            require(it.length in 1..MAX_NAME_LENGTH && it.none(Character::isISOControl))
+        }
+
         private const val VERSION = 1
         private val mutex = Mutex()
     }

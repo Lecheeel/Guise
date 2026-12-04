@@ -24,9 +24,7 @@ internal object ProfileTemplateTransfer {
         val ids = mutableSetOf<String>()
         val names = mutableSetOf<Pair<ProfileTemplateKind, String>>()
         return export.templates.map { template ->
-            val name = template.name.trim()
-            val normalized = template.copy(name = name)
-            require(name.length in 1..ProfileTemplateStore.MAX_NAME_LENGTH && name.none(Character::isISOControl))
+            val normalized = template.copy(name = ProfileTemplateStore.validateName(template.name))
             require(UUID.fromString(template.id).toString() == template.id && ids.add(template.id))
             require(normalized.profile.isAvailable && names.add(normalized.nameKey))
             normalized
