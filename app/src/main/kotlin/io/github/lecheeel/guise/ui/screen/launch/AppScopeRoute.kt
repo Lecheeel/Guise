@@ -51,6 +51,7 @@ import io.github.lecheeel.guise.hook.profile.ScopeMode
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.AppListItem
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
+import io.github.lecheeel.guise.ui.compontent.rememberDraftEditor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,9 +78,10 @@ fun AppScopeRoute() {
     var query by rememberSaveable { mutableStateOf("") }
     var showSystem by rememberSaveable { mutableStateOf(false) }
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
-    var saveStatus by remember { mutableStateOf<Int?>(null) }
     val changed = draft != currentScope
+    val editor = rememberDraftEditor(changed, R.string.settings_saved, onSaved = { draftJson = null }) {
+        store.setAppScope(draft)
+    }
     val selected = if (draft.mode == ScopeMode.ALLOWLIST) draft.allowlist.orEmpty() else draft.blocklist
     val installed = remember(userApps.apps, systemApps.apps) {
         (userApps.apps + systemApps.apps).filter { AppScope.supports(it.packageName) }
@@ -99,8 +101,7 @@ fun AppScopeRoute() {
     val uninstalled = (selected - installedNames).filter { it.contains(queryText, ignoreCase = true) }.sorted()
 
     fun edit(scope: AppScope) {
-        draftJson = Json.encodeToString(scope)
-        saveStatus = null
+        if (!editor.saving) draftJson = if (scope == currentScope) null else Json.encodeToString(scope)
     }
     fun toggle(packageName: String) {
         val updated = if (packageName in selected) selected - packageName else selected + packageName
@@ -119,20 +120,11 @@ fun AppScopeRoute() {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_scope)) },
-                navigationIcon = { ArrowBackButton() },
+                navigationIcon = { ArrowBackButton(onBack = editor.back) },
                 actions = {
-                    TextButton(
-                        enabled = changed && !saving,
-                        onClick = {
-                            saving = true
-                            coroutineScope.launch {
-                                val result = withContext(Dispatchers.IO) { runCatching { store.setAppScope(draft) } }
-                                if (result.isSuccess) draftJson = null
-                                saveStatus = if (result.isSuccess) R.string.settings_saved else R.string.profile_save_failed
-                                saving = false
-                            }
-                        }
-                    ) { Text(stringResource(R.string.settings_save)) }
+                    TextButton(enabled = changed && !editor.saving, onClick = editor.save) {
+                        Text(stringResource(R.string.settings_save))
+                    }
                 }
             )
         }
@@ -169,9 +161,8 @@ fun AppScopeRoute() {
                         Text(stringResource(R.string.scope_framework_detail), style = MaterialTheme.typography.bodyMedium)
                         Button(
                             onClick = { coroutineScope.launch(Dispatchers.IO) { FrameworkClient.requestScope(missing) } },
-                            enabled = approved != null && missing.isNotEmpty() && !changed && !saving
+                            enabled = approved != null && missing.isNotEmpty() && !changed && !editor.saving
                         ) { Text(stringResource(R.string.scope_request)) }
-                        saveStatus?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
                     }
                 }
             }

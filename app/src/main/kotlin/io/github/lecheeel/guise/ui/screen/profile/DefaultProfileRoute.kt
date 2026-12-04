@@ -8,24 +8,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
-import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
+import io.github.lecheeel.guise.ui.compontent.rememberDraftEditor
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileRevise
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseEditor
 import io.github.lecheeel.guise.ui.screen.profile.components.rememberProfileReviseState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,38 +28,30 @@ fun DefaultProfileRoute() {
     val configuration by store.configuration.collectAsStateWithLifecycle()
     val state = rememberProfileReviseState(configuration.profile)
     val profile by state.profilesState
-    val coroutineScope = rememberCoroutineScope()
-    val snackbar = LocalSnackBarHostState.current
-    val resources = LocalResources.current
-    var saving by remember { mutableStateOf(false) }
+    val changed = profile != configuration.profile
+    val editor = rememberDraftEditor(changed, R.string.settings_saved, state.editor != ProfileReviseEditor.None) {
+        store.setDefaultProfile(profile)
+    }
 
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.settings_profile)) },
-            navigationIcon = { ArrowBackButton() },
+            navigationIcon = { ArrowBackButton(onBack = editor.back) },
             actions = {
                 if (profile.isAvailable) {
-                    TextButton(onClick = { state.update(HookProfiles.Empty) }, enabled = !saving) {
+                    TextButton(onClick = { state.update(HookProfiles.Empty) }, enabled = !editor.saving) {
                         Text(stringResource(R.string.settings_reset_all))
                     }
                 }
-                TextButton(
-                    enabled = !saving && profile != configuration.profile,
-                    onClick = {
-                        val draft = profile
-                        saving = true
-                        coroutineScope.launch {
-                            val result = withContext(Dispatchers.IO) { runCatching { store.setDefaultProfile(draft) } }
-                            saving = false
-                            snackbar.showSnackbar(resources.getString(if (result.isSuccess) R.string.settings_saved else R.string.profile_save_failed))
-                        }
-                    }
-                ) { Text(stringResource(R.string.settings_save)) }
+                TextButton(enabled = changed && !editor.saving, onClick = editor.save) {
+                    Text(stringResource(R.string.settings_save))
+                }
             }
         )
     }) { padding ->
         ProfileRevise(
             state = state,
+            enabled = !editor.saving,
             description = stringResource(R.string.settings_profile_detail),
             modifier = Modifier.padding(padding)
         )

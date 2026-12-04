@@ -8,7 +8,6 @@ import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.ui.screen.launch.home.HomeViewModel
 import io.github.lecheeel.guise.ui.screen.launch.person.PersonViewModel
-import io.github.lecheeel.guise.ui.screen.profile.AppProfileReviseViewModel
 import io.github.lecheeel.guise.util.app.AppScanner
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModelOf
@@ -49,6 +48,5 @@ val profileSuggestModule = module {
 
 val viewModelModule = module {
     viewModelOf(::HomeViewModel)
-    viewModelOf(::AppProfileReviseViewModel)
     viewModelOf(::PersonViewModel)
 }

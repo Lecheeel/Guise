@@ -3,19 +3,27 @@ package io.github.lecheeel.guise
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import io.github.lecheeel.guise.ui.DashboardDestination
+import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.EnvironmentDestination
 import io.github.lecheeel.guise.ui.EnvironmentDetailDestination
 import io.github.lecheeel.guise.ui.GuiseApp
+import io.github.lecheeel.guise.hook.store.ModuleStore
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.koin.core.context.GlobalContext
 
 class PredictiveNavigationTest {
     @get:Rule
@@ -66,6 +74,57 @@ class PredictiveNavigationTest {
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
     }
+
+    @Test
+    fun cancelledDirtyGestureKeepsDraftAndToolbarUsesTheSameConfirmation() {
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val original = store.configuration.value.device
+        compose.runOnIdle { nav.navigate(DeviceProfileDestination) }
+        compose.onNodeWithText(label(R.string.settings_save)).assertIsNotEnabled()
+        compose.onNode(isToggleable()).performClick()
+        val dialog = compose.onNodeWithText(label(R.string.draft_unsaved_title))
+        val dispatcher = compose.activity.onBackPressedDispatcher
+
+        compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_RIGHT, 0f)) }
+        compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_RIGHT, 0.42f)) }
+        dialog.assertDoesNotExist()
+        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        dialog.assertDoesNotExist()
+        assertEquals(original, store.configuration.value.device)
+
+        compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_LEFT, 0f)) }
+        compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_LEFT, 0.75f)) }
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        dialog.assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.draft_keep_editing)).performClick()
+        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DeviceProfileDestination>() == true) }
+
+        compose.onNodeWithContentDescription(label(R.string.navigate_back)).performClick()
+        dialog.assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.draft_discard)).performClick()
+        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
+        assertEquals(original, store.configuration.value.device)
+    }
+
+    @Test
+    fun saveAndLeaveWritesDraftBeforePopping() {
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val original = store.configuration.value.device
+        try {
+            compose.runOnIdle { nav.navigate(DeviceProfileDestination) }
+            compose.onNode(isToggleable()).performClick()
+            compose.onNodeWithContentDescription(label(R.string.navigate_back)).performClick()
+            compose.onNodeWithText(label(R.string.draft_unsaved_title)).assertIsDisplayed()
+            compose.onNodeWithText(label(R.string.draft_save_and_leave)).performClick()
+            compose.waitUntil(5_000) { store.configuration.value.device.enabled != original.enabled }
+            compose.waitForIdle()
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
+        } finally {
+            store.setDeviceProfile(original)
+        }
+    }
+
+    private fun label(resId: Int) = compose.activity.getString(resId)
 
     private fun backEvent(edge: Int, progress: Float) = BackEventCompat(0f, 0f, progress, edge)
 }

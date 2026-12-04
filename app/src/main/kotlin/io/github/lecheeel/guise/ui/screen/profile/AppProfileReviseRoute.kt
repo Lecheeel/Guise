@@ -18,8 +18,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
+import io.github.lecheeel.guise.ui.compontent.rememberDraftEditor
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseEditor
 import io.github.lecheeel.guise.ui.screen.profile.components.rememberProfileReviseState
 import io.github.lecheeel.guise.util.app.App
 import io.github.lecheeel.guise.util.app.AppScanner
@@ -42,25 +45,23 @@ fun AppProfileReviseRoute(
         return
     }
 
-    val reviseState = rememberProfileReviseState(
-        profiles = moduleStore.get(packageName).copy(packageName = packageName)
-    )
-    val coordinator = rememberAppProfileReviseCoordinator(
-        reviseState = reviseState, moduleStore = moduleStore, app = app
-    )
-
-    // State observing and declarations
-    val uiState by coordinator.screenStateFlow.collectAsStateWithLifecycle(AppProfileReviseState())
-
-    // UI Actions
+    val configuration by moduleStore.configuration.collectAsStateWithLifecycle()
+    val saved = configuration.overrideFor(packageName)
+    val reviseState = rememberProfileReviseState(saved)
+    val profile by reviseState.profilesState
+    val changed = profile != saved
+    val draft = rememberDraftEditor(changed, R.string.profile_saved, reviseState.editor != ProfileReviseEditor.None) {
+        FrameworkClient.saveProfile(moduleStore, profile)
+    }
+    val coordinator = rememberAppProfileReviseCoordinator(reviseState = reviseState, app = app)
     val actions = rememberAppProfileReviseActions(coordinator)
 
-    // UI Rendering
     AppProfileReviseScreen(
-        state = uiState,
         actions = actions,
         app = app,
-        reviseState = reviseState
+        reviseState = reviseState,
+        changed = changed,
+        draft = draft,
     )
 }
 
@@ -85,7 +86,6 @@ private fun AppProfileUnavailable(loading: Boolean) {
 fun rememberAppProfileReviseActions(coordinator: AppProfileReviseCoordinator): AppProfileReviseActions {
     return remember(coordinator) {
         AppProfileReviseActions(
-            onSave = coordinator::onSave,
             onClearAll = coordinator::onClearAll,
             onRestart = coordinator::onRestart,
             onStop = coordinator::onStop,

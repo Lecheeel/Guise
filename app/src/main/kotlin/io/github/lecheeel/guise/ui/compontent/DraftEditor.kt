@@ -1,0 +1,104 @@
+package io.github.lecheeel.guise.ui.compontent
+
+import android.util.Log
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation.compose.currentBackStackEntryAsState
+import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.LocalShowMessage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class DraftEditorActions(val saving: Boolean, val save: () -> Unit, val back: () -> Unit)
+
+@Composable
+internal fun rememberDraftEditor(
+    changed: Boolean,
+    @StringRes savedMessage: Int,
+    fieldEditorOpen: Boolean = false,
+    onSaved: () -> Unit = {},
+    write: suspend () -> Unit,
+): DraftEditorActions {
+    val nav = LocalNavHostController.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val top by nav.currentBackStackEntryAsState()
+    val scope = rememberCoroutineScope()
+    val showMessage = LocalShowMessage.current
+    var saving by remember { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+
+    fun save(leave: Boolean) {
+        if (saving || !changed) return
+        saving = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { write() }
+                onSaved()
+                confirm = false
+                showMessage(savedMessage)
+                if (leave) nav.popBackStack()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("GuiseEditor", "Could not save profile", error)
+                confirm = false
+                showMessage(R.string.profile_save_failed)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun back() {
+        if (saving || fieldEditorOpen) return
+        if (changed) confirm = true else nav.popBackStack()
+    }
+
+    PredictiveBackHandler(
+        enabled = top?.lifecycle === lifecycle && (changed || saving) && !confirm && !fieldEditorOpen,
+    ) { progress ->
+        progress.collect()
+        back()
+    }
+
+    if (confirm) AlertDialog(
+        onDismissRequest = { if (!saving) confirm = false },
+        title = { Text(stringResource(R.string.draft_unsaved_title)) },
+        text = { Text(stringResource(R.string.draft_unsaved_detail)) },
+        dismissButton = {
+            FlowRow {
+                TextButton(enabled = !saving, onClick = { confirm = false }) {
+                    Text(stringResource(R.string.draft_keep_editing))
+                }
+                TextButton(enabled = !saving, onClick = {
+                    confirm = false
+                    nav.popBackStack()
+                }) { Text(stringResource(R.string.draft_discard)) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !saving, onClick = { save(leave = true) }) {
+                Text(stringResource(R.string.draft_save_and_leave))
+            }
+        },
+    )
+
+    return DraftEditorActions(saving, { save(leave = false) }, ::back)
+}

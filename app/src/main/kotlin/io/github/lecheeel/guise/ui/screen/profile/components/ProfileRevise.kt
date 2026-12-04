@@ -64,6 +64,7 @@ fun ProfileRevise(
     description: String? = null,
     groups: List<List<ProfileReviseContract>> = ProfilesReviseItemsDef,
     simulateSimPresence: Boolean = true,
+    enabled: Boolean = true,
     headerContent: @Composable (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf<Int?>(0) }
@@ -98,11 +99,11 @@ fun ProfileRevise(
                             content = { Text(stringResource(R.string.profile_carrier_preset)) },
                             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                             modifier = Modifier.padding(start = 12.dp)
-                                .clickable { state.edit(ProfileReviseEditor.CarrierPreset) },
+                                .clickable(enabled = enabled) { state.edit(ProfileReviseEditor.CarrierPreset) },
                         )
                     }
                 }
-                items(editors) { editor -> EditorRow(editor, state, profile) }
+                items(editors) { editor -> EditorRow(editor, state, profile, enabled) }
                 heading.portalDetail?.let { detail ->
                     item(key = "portal-$index") { PortalLink(detail) }
                 }
@@ -165,7 +166,7 @@ private fun PortalLink(@StringRes detail: Int) {
 }
 
 @Composable
-private fun <T> EditorRow(editor: ProfileReviseEditor.Editor<T>, state: ProfileReviseState, profile: Profiles) {
+private fun <T> EditorRow(editor: ProfileReviseEditor.Editor<T>, state: ProfileReviseState, profile: Profiles, enabled: Boolean) {
     val value = editor.value(profile)
     val text = when (value) {
         null -> stringResource(R.string.settings_follow_system)
@@ -179,12 +180,12 @@ private fun <T> EditorRow(editor: ProfileReviseEditor.Editor<T>, state: ProfileR
             if (value == null) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
             } else {
-                IconButton(onClick = { state.update(editor.onValueClear(profile)) }) {
+                IconButton(onClick = { state.update(editor.onValueClear(profile)) }, enabled = enabled) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_reset_value, editor.label()))
                 }
             }
         },
-        modifier = Modifier.padding(start = 12.dp).clickable { state.edit(editor) }
+        modifier = Modifier.padding(start = 12.dp).clickable(enabled = enabled) { state.edit(editor) }
     )
 }
 

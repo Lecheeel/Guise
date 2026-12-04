@@ -36,17 +36,19 @@ import androidx.compose.ui.unit.dp
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.compontent.DangerousOperationsDialog
+import io.github.lecheeel.guise.ui.compontent.DraftEditorActions
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileRevise
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseState
 import io.github.lecheeel.guise.util.app.App
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppProfileReviseScreen(
-    state: AppProfileReviseState,
+internal fun AppProfileReviseScreen(
     actions: AppProfileReviseActions,
     app: App,
-    reviseState: ProfileReviseState
+    reviseState: ProfileReviseState,
+    changed: Boolean,
+    draft: DraftEditorActions,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -56,6 +58,8 @@ fun AppProfileReviseScreen(
             AppProfileReviseTopBar(
                 app = app,
                 reviseState = reviseState,
+                changed = changed,
+                draft = draft,
                 actions = actions,
                 scrollBehavior = scrollBehavior
             )
@@ -64,6 +68,7 @@ fun AppProfileReviseScreen(
         ProfileRevise(
             app = app,
             state = reviseState,
+            enabled = !draft.saving,
             description = stringResource(R.string.overrides_detail),
             modifier = Modifier.padding(innerPadding)
         )
@@ -77,13 +82,15 @@ private fun AppProfileReviseTopBar(
     app: App,
     actions: AppProfileReviseActions,
     reviseState: ProfileReviseState,
+    changed: Boolean,
+    draft: DraftEditorActions,
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     val profiles by reviseState.profilesState
 
     val dynamicActions = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = actions.onClearAll) {
+            IconButton(enabled = !draft.saving, onClick = actions.onClearAll) {
                 Icon(Icons.Outlined.ClearAll, contentDescription = stringResource(R.string.settings_reset_all))
             }
         }
@@ -95,7 +102,7 @@ private fun AppProfileReviseTopBar(
         Box(
             modifier = Modifier.wrapContentSize(Alignment.TopStart),
         ) {
-            IconButton(onClick = { isExpanded = true }) {
+            IconButton(enabled = !draft.saving, onClick = { isExpanded = true }) {
                 Icon(imageVector = Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.settings_app_actions))
             }
             DropdownMenu(
@@ -116,17 +123,26 @@ private fun AppProfileReviseTopBar(
                 )
                 DropdownMenuItem(
                     text = { Text(text = stringResource(id = R.string.restart)) },
-                    onClick = actions.onRestart,
+                    onClick = {
+                        isExpanded = false
+                        actions.onRestart()
+                    },
                     colors = itemColors,
                 )
                 DropdownMenuItem(
                     text = { Text(text = stringResource(id = R.string.stop)) },
-                    onClick = actions.onStop,
+                    onClick = {
+                        isExpanded = false
+                        actions.onStop()
+                    },
                     colors = itemColors,
                 )
                 DropdownMenuItem(
                     text = { Text(text = stringResource(id = R.string.clear_data)) },
-                    onClick = { isEjected = true },
+                    onClick = {
+                        isExpanded = false
+                        isEjected = true
+                    },
                     colors = itemColors
                 )
                 // DropdownMenuItem(
@@ -154,10 +170,10 @@ private fun AppProfileReviseTopBar(
 
     MediumTopAppBar(
         title = { Text(text = app.name) },
-        navigationIcon = { ArrowBackButton() },
+        navigationIcon = { ArrowBackButton(onBack = draft.back) },
         actions = {
             AnimatedVisibility(visible = profiles.isAvailable) { dynamicActions.invoke() }
-            TextButton(onClick = actions.onSave) {
+            TextButton(enabled = changed && !draft.saving, onClick = draft.save) {
                 Text(stringResource(R.string.settings_save))
             }
             menu.invoke()

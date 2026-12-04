@@ -21,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -33,12 +32,13 @@ import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
-import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
+import io.github.lecheeel.guise.ui.compontent.rememberDraftEditor
 import io.github.lecheeel.guise.ui.screen.profile.components.DeviceCellProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.components.DeviceProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.components.DeviceSystemProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileRevise
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseEditor
 import io.github.lecheeel.guise.ui.screen.profile.components.rememberProfileReviseState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,10 +55,7 @@ fun DeviceProfileRoute() {
     val state = rememberProfileReviseState(configuration.device.profile)
     val profile by state.profilesState
     var enabled by rememberSaveable { mutableStateOf(configuration.device.enabled) }
-    var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val snackbar = LocalSnackBarHostState.current
-    val resources = LocalResources.current
     val packageManager = LocalContext.current.packageManager
     val draft = DeviceProfile(enabled, profile)
     val systemSupported = Build.VERSION.SDK_INT >= 31
@@ -72,6 +69,12 @@ fun DeviceProfileRoute() {
         }
     }
     val missing = devicePackages - approved.orEmpty()
+    val changed = draft != configuration.device
+    val editor = rememberDraftEditor(changed, R.string.device_profile_saved, state.editor != ProfileReviseEditor.None) {
+        val enabling = draft.enabled && !configuration.device.enabled
+        store.setDeviceProfile(draft)
+        if (enabling) FrameworkClient.requestDeviceScopes(devicePackages)
+    }
     LaunchedEffect(framework) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         scope.launch(Dispatchers.IO) { FrameworkClient.refreshScope() }
@@ -80,33 +83,22 @@ fun DeviceProfileRoute() {
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.device_profile_title)) },
-            navigationIcon = { ArrowBackButton() },
+            navigationIcon = { ArrowBackButton(onBack = editor.back) },
             actions = {
                 if (profile.isAvailable) {
-                    TextButton(onClick = { state.update(HookProfiles.Empty) }, enabled = !saving) {
+                    TextButton(onClick = { state.update(HookProfiles.Empty) }, enabled = !editor.saving) {
                         Text(stringResource(R.string.settings_reset_all))
                     }
                 }
-                TextButton(enabled = !saving && draft != configuration.device, onClick = {
-                    val enabling = draft.enabled && !configuration.device.enabled
-                    saving = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching { store.setDeviceProfile(draft) }.onSuccess {
-                                if (enabling) FrameworkClient.requestDeviceScopes(devicePackages)
-                            }
-                        }
-                        saving = false
-                        snackbar.showSnackbar(resources.getString(
-                            if (result.isSuccess) R.string.device_profile_saved else R.string.profile_save_failed
-                        ))
-                    }
-                }) { Text(stringResource(R.string.settings_save)) }
+                TextButton(enabled = changed && !editor.saving, onClick = editor.save) {
+                    Text(stringResource(R.string.settings_save))
+                }
             },
         )
     }) { padding ->
         ProfileRevise(
             state = state,
+            enabled = !editor.saving,
             modifier = Modifier.padding(padding),
             groups = buildList {
                 addAll(DeviceProfileItems)
@@ -118,7 +110,7 @@ fun DeviceProfileRoute() {
                 ListItem(
                     content = { Text(stringResource(R.string.device_profile_enable)) },
                     supportingContent = { Text(stringResource(R.string.device_profile_detail)) },
-                    trailingContent = { Switch(checked = enabled, onCheckedChange = { enabled = it }, enabled = !saving) },
+                    trailingContent = { Switch(checked = enabled, onCheckedChange = { enabled = it }, enabled = !editor.saving) },
                 )
                 if (missing.isNotEmpty()) {
                     ListItem(
@@ -127,7 +119,10 @@ fun DeviceProfileRoute() {
                             Text(stringResource(R.string.device_profile_scope_detail, missing.joinToString()))
                         },
                     )
-                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScopes(devicePackages) } }) {
+                    TextButton(
+                        enabled = !editor.saving,
+                        onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScopes(devicePackages) } },
+                    ) {
                         Text(stringResource(R.string.device_profile_request_scope))
                     }
                 }

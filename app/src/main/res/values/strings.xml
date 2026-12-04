@@ -34,6 +34,11 @@
     <string name="settings_profile">Spoofing settings</string>
     <string name="settings_tab">Spoofing</string>
     <string name="navigate_back">Go back</string>
+    <string name="draft_unsaved_title">Unsaved changes</string>
+    <string name="draft_unsaved_detail">Save your changes before leaving?</string>
+    <string name="draft_keep_editing">Keep editing</string>
+    <string name="draft_discard">Discard</string>
+    <string name="draft_save_and_leave">Save and leave</string>
     <string name="profile_app_unavailable">This app is no longer available.</string>
     <string name="dashboard_device_fields">Phone, location, Wi-Fi and cell towers</string>
     <string name="dashboard_device_enabled">Enabled</string>
