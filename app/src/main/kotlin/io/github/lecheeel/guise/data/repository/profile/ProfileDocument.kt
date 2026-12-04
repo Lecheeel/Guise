@@ -5,7 +5,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 
-private const val MAX_PROFILE_DOCUMENT_BYTES = 2 * 1024 * 1024
+internal const val MAX_PROFILE_DOCUMENT_BYTES = 2 * 1024 * 1024
 
 internal fun InputStream.readProfileDocument(): String {
     val bytes = ByteArrayOutputStream()

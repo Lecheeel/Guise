@@ -121,7 +121,10 @@ class ProfileFieldSearchTest {
             fieldList.performScrollToNode(density)
             compose.onNode(density).performClick()
             compose.onNode(hasSetTextAction() and hasText("288")).performTextReplacement("344")
-            compose.onNodeWithText(label(R.string.confirm)).performClick()
+            val input = compose.onNode(hasSetTextAction() and hasText("344"))
+            compose.waitUntil(5_000) { runCatching { input.assertIsDisplayed() }.isSuccess }
+            input.performImeAction()
+            fieldList.performScrollToNode(density and hasText("344"))
 
             fieldList.performScrollToNode(hasText(label(R.string.templates_title)))
             compose.onNodeWithText(label(R.string.templates_title)).performClick()
@@ -135,7 +138,8 @@ class ProfileFieldSearchTest {
 
             assertEquals(saved, store.configuration.value.profile)
             compose.onNode(hasText(label(R.string.settings_save)) and isEnabled()).performClick()
-            compose.waitUntil(5_000) { store.configuration.value.profile == HookProfiles(densityDpi = 344, fontScale = 1.3f) }
+            compose.waitUntil(5_000) { store.configuration.value.profile != saved }
+            assertEquals(HookProfiles(densityDpi = 344, fontScale = 1.3f), store.configuration.value.profile)
         } finally {
             store.updateConfiguration { original }
         }

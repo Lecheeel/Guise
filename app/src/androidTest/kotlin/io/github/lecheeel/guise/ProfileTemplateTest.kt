@@ -30,6 +30,9 @@ import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateQr
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateTransfer
+import io.github.lecheeel.guise.data.repository.profile.TemplateQrResult
+import io.github.lecheeel.guise.data.repository.profile.assembleTemplateQr
+import io.github.lecheeel.guise.data.repository.profile.templateQrPayloads
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.AppProfileDestination
@@ -38,6 +41,7 @@ import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.GuiseApp
 import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
+import io.github.lecheeel.guise.ui.screen.profile.components.writePng
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,6 +50,8 @@ import org.junit.Test
 import org.koin.core.context.GlobalContext
 import java.io.File
 import java.util.UUID
+import java.util.Base64
+import kotlin.random.Random
 
 class ProfileTemplateTest {
     @get:Rule
@@ -280,7 +286,7 @@ class ProfileTemplateTest {
             compose.waitUntil(5_000) { runCatching { qrImage.assertIsDisplayed() }.isSuccess }
             compose.onNodeWithText(label(R.string.template_qr_save)).performClick()
             compose.waitUntil(5_000) { runCatching { qrImage.assertDoesNotExist() }.isSuccess }
-            assertEquals(listOf(template), ProfileTemplateQr.read { png.inputStream() })
+            assertEquals(TemplateQrResult.Complete(template), assembleTemplateQr(sequenceOf(ProfileTemplateQr.read { png.inputStream() })))
 
             actions.performClick()
             compose.onNodeWithText(label(R.string.template_delete)).performClick()
@@ -296,6 +302,58 @@ class ProfileTemplateTest {
             assertEquals(original, profiles.configuration.value)
         } finally {
             png.delete()
+            runBlocking { templates.remove(template.id) }
+        }
+    }
+
+    @Test
+    fun importsSeveralQrImagesAcrossSelectionsOnlyAfterReview() {
+        val services = GlobalContext.get()
+        val templates = services.get<ProfileTemplateStore>()
+        val profiles = services.get<ModuleStore.Hooker>()
+        val original = profiles.configuration.value
+        val template = ProfileTemplate(
+            UUID.randomUUID().toString(),
+            "多页 ${UUID.randomUUID().toString().take(8)}",
+            ProfileTemplateKind.APP,
+            HookProfiles(wifiSsid = Base64.getEncoder().encodeToString(Random(81).nextBytes(2900))),
+        )
+        val pages = templateQrPayloads(template)
+        check(pages.size > 1)
+        val files = pages.map { contents ->
+            File.createTempFile("guise-part", ".png", compose.activity.cacheDir).apply { outputStream().use { writePng(contents, it) } }
+        }
+        val first = Uri.fromFile(files.last())
+        var picks = 0
+        val picker = TestFilePicker(first, first) {
+            when (picks++) {
+                0 -> listOf(first)
+                else -> files.asReversed().map(Uri::fromFile)
+            }
+        }
+        lateinit var nav: NavHostController
+        try {
+            compose.setContent {
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+                    nav = rememberNavController()
+                    GuiseApp(navController = nav)
+                }
+            }
+            compose.runOnIdle { nav.navigate(DefaultProfileDestination) }
+            openTemplates()
+            compose.onNode(hasText(label(R.string.template_import)) and isEnabled()).performClick()
+            compose.onNodeWithText(label(R.string.template_import_qr_image)).performClick()
+            awaitText(compose.activity.getString(R.string.template_qr_import_progress, 1, pages.size))
+            compose.onNodeWithText(label(R.string.template_import_preview)).assertDoesNotExist()
+            compose.onNodeWithText(label(R.string.template_qr_add_images)).performClick()
+            awaitText(label(R.string.template_import_preview))
+            assertTrue(runBlocking { templates.list().none { it.id == template.id } })
+            compose.onNodeWithText(label(R.string.template_import_confirm)).performClick()
+            awaitText(template.name)
+            assertEquals(template, runBlocking { templates.list().single { it.id == template.id } })
+            assertEquals(original, profiles.configuration.value)
+        } finally {
+            files.forEach(File::delete)
             runBlocking { templates.remove(template.id) }
         }
     }

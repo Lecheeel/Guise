@@ -8,6 +8,7 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
 import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.ReaderException
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
@@ -16,12 +17,9 @@ import java.io.InputStream
 
 internal object ProfileTemplateQr {
     private const val QR_SIZE = 768
-    private const val MAX_QR_BYTES = 1700
     private const val MAX_IMAGE_SIDE = 1600
 
-    fun encode(template: ProfileTemplate): Bitmap {
-        val contents = ProfileTemplateTransfer.compactTemplate(template)
-        if (contents.encodeToByteArray().size > MAX_QR_BYTES) throw TemplateQrTooLarge()
+    fun encode(contents: String): Bitmap {
         val matrix = QRCodeWriter().encode(contents, BarcodeFormat.QR_CODE, QR_SIZE, QR_SIZE, mapOf(
             EncodeHintType.CHARACTER_SET to Charsets.UTF_8.name(),
             EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
@@ -35,7 +33,7 @@ internal object ProfileTemplateQr {
         return bitmap
     }
 
-    fun read(open: () -> InputStream): List<ProfileTemplate> {
+    fun read(open: () -> InputStream): String {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open().use { BitmapFactory.decodeStream(it, null, bounds) }
         require(bounds.outWidth > 0 && bounds.outHeight > 0)
@@ -54,17 +52,20 @@ internal object ProfileTemplateQr {
         }
     }
 
-    private fun decode(bitmap: Bitmap): List<ProfileTemplate> {
+    private fun decode(bitmap: Bitmap): String {
         val width = bitmap.width
         val height = bitmap.height
         require(width <= MAX_IMAGE_SIDE && height <= MAX_IMAGE_SIDE)
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
         val luminance = RGBLuminanceSource(width, height, pixels)
-        val hints = mapOf(DecodeHintType.TRY_HARDER to true)
-        val text = QRCodeReader().decode(BinaryBitmap(HybridBinarizer(luminance)), hints).text
-        return ProfileTemplateTransfer.read(text.byteInputStream()).also { require(it.size == 1) }
+        val binary = BinaryBitmap(HybridBinarizer(luminance))
+        val reader = QRCodeReader()
+        return try {
+            reader.decode(binary, mapOf(DecodeHintType.TRY_HARDER to true)).text
+        } catch (_: ReaderException) {
+            // An exported, square PNG can also be read directly on its module grid.
+            reader.decode(binary, mapOf(DecodeHintType.PURE_BARCODE to true)).text
+        }
     }
 }
-
-internal class TemplateQrTooLarge : IllegalArgumentException()

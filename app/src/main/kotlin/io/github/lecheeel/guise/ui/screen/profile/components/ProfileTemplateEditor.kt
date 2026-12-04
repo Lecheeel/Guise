@@ -53,19 +53,24 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
+import io.github.lecheeel.guise.data.repository.profile.DifferentTemplateQr
 import io.github.lecheeel.guise.data.repository.profile.DuplicateProfileTemplateName
 import io.github.lecheeel.guise.data.repository.profile.MAX_TEMPLATE_LINK_LENGTH
+import io.github.lecheeel.guise.data.repository.profile.MAX_TEMPLATE_QR_IMAGES
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateLink
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateQr
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateTransfer
+import io.github.lecheeel.guise.data.repository.profile.TemplateQrResult
+import io.github.lecheeel.guise.data.repository.profile.assembleTemplateQr
 import io.github.lecheeel.guise.data.repository.profile.parseTemplateLink
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.ui.LocalShowMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
@@ -73,7 +78,9 @@ import kotlinx.parcelize.Parcelize
 internal enum class TemplateImportType { FILE, LINK, QR_IMAGE }
 
 @Parcelize
-internal data class TemplateImport(val type: TemplateImportType, val value: String) : Parcelable
+internal data class TemplateImport(val type: TemplateImportType, val values: List<String>) : Parcelable {
+    constructor(type: TemplateImportType, value: String) : this(type, listOf(value))
+}
 
 @Composable
 internal fun ProfileTemplateEditor(
@@ -111,8 +118,12 @@ internal fun ProfileTemplateEditor(
     val selectTemplateFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) source = TemplateImport(TemplateImportType.FILE, uri.toString())
     }
-    val selectQrImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) source = TemplateImport(TemplateImportType.QR_IMAGE, uri.toString())
+    val selectQrImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.size > MAX_TEMPLATE_QR_IMAGES) {
+            showMessage(R.string.template_qr_too_many_images)
+        } else if (uris.isNotEmpty()) {
+            source = TemplateImport(TemplateImportType.QR_IMAGE, uris.distinct().map(Uri::toString))
+        }
     }
     val exportTemplates = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -148,13 +159,30 @@ internal fun ProfileTemplateEditor(
         }
         try {
             val templates = when (request.type) {
-                TemplateImportType.LINK -> ProfileTemplateLink().read(request.value)
+                TemplateImportType.LINK -> ProfileTemplateLink().read(request.values.single())
                 TemplateImportType.FILE -> withContext(Dispatchers.IO) {
-                    checkNotNull(resolver.openInputStream(Uri.parse(request.value))).use(ProfileTemplateTransfer::read)
+                    checkNotNull(resolver.openInputStream(Uri.parse(request.values.single()))).use(ProfileTemplateTransfer::read)
                 }
-                TemplateImportType.QR_IMAGE -> withContext(Dispatchers.IO) {
-                    val image = Uri.parse(request.value)
-                    ProfileTemplateQr.read { checkNotNull(resolver.openInputStream(image)) }
+                TemplateImportType.QR_IMAGE -> {
+                    val previous = model.qrParts
+                    val result = withContext(Dispatchers.IO) {
+                        val images = request.values.asSequence().map { value ->
+                            ensureActive()
+                            ProfileTemplateQr.read { checkNotNull(resolver.openInputStream(Uri.parse(value))) }
+                        }
+                        assembleTemplateQr(images, previous)
+                    }
+                    when (result) {
+                        is TemplateQrResult.Complete -> {
+                            model.qrParts = null
+                            listOf(result.template)
+                        }
+                        is TemplateQrResult.Incomplete -> {
+                            model.qrParts = result.parts
+                            clearImport()
+                            return@LaunchedEffect
+                        }
+                    }
                 }
             }
             val incoming = templates.filter { it.kind == kind }
@@ -167,15 +195,17 @@ internal fun ProfileTemplateEditor(
             }
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             clearImport()
             when (request.type) {
                 TemplateImportType.LINK -> {
-                    linkInput = request.value
+                    linkInput = request.values.single()
                     linkFailed = true
                 }
                 TemplateImportType.FILE -> showMessage(R.string.template_import_failed)
-                TemplateImportType.QR_IMAGE -> showMessage(R.string.template_qr_read_failed)
+                TemplateImportType.QR_IMAGE -> showMessage(
+                    if (error is DifferentTemplateQr) R.string.template_qr_mixed else R.string.template_qr_read_failed,
+                )
             }
         }
     }
@@ -238,6 +268,21 @@ internal fun ProfileTemplateEditor(
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(state = listState) {
+            model.qrParts?.let { parts ->
+                item(key = "qr-progress") {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text(stringResource(R.string.template_qr_import_progress, parts.received, parts.total))
+                        FlowRow {
+                            TextButton(enabled = !busy, onClick = { selectQrImage.launch(arrayOf("image/*")) }) {
+                                Text(stringResource(R.string.template_qr_add_images))
+                            }
+                            TextButton(enabled = !busy, onClick = { model.qrParts = null }) {
+                                Text(stringResource(R.string.template_qr_discard_parts))
+                            }
+                        }
+                    }
+                }
+            }
             when {
                 library == TemplateLibraryState.Failed -> item {
                     Text(stringResource(R.string.template_load_failed), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

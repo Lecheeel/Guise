@@ -5,7 +5,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -20,6 +22,7 @@ import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
+import io.github.lecheeel.guise.data.repository.profile.TemplateQrParts
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
@@ -49,6 +52,7 @@ internal class TemplateLibraryModel(
     private val state = MutableStateFlow<TemplateLibraryState>(TemplateLibraryState.Loading)
     val library = state.asStateFlow()
     var reviewedImport: Pair<TemplateImport, List<ProfileTemplate>>? = null
+    var qrParts by mutableStateOf<TemplateQrParts?>(null)
 
     init {
         load()
