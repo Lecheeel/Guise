@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.DuplicateProfileTemplateName
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
@@ -67,6 +68,9 @@ internal fun ProfileTemplateEditor(
     val showMessage = LocalShowMessage.current
     val profile by state.profilesState
     val capture = remember(editors, profile) { editors.applyTemplate(HookProfiles.Empty, profile) }
+    val presets = remember(editors) {
+        BuiltInProfileTemplate.entries.filter { editors.applyTemplate(HookProfiles.Empty, it.profile).isAvailable }
+    }
     var templates by remember { mutableStateOf<List<ProfileTemplate>?>(null) }
     var loadAttempt by remember { mutableIntStateOf(0) }
     var loadFailed by remember { mutableStateOf(false) }
@@ -153,9 +157,12 @@ internal fun ProfileTemplateEditor(
     val reading = importUri != null && pendingImport == null
     val busy = reading || writing
     val selected = visible?.firstOrNull { it.id == selectedId }
-    if (selected != null) {
+    val selectedPreset = presets.firstOrNull { it.name == selectedId }
+    val selectedProfile = selected?.profile ?: selectedPreset?.profile
+    if (selectedProfile != null) {
         TemplatePreview(
-            template = selected,
+            title = selected?.name ?: stringResource(checkNotNull(selectedPreset).title),
+            template = selectedProfile,
             editors = editors,
             profile = profile,
             onBack = { selectedId = null },
@@ -182,25 +189,36 @@ internal fun ProfileTemplateEditor(
                 ) { Text(stringResource(R.string.template_export)) }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            when {
-                loadFailed -> {
-                    Text(stringResource(R.string.template_load_failed), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                    TextButton(onClick = { loadAttempt++ }) { Text(stringResource(R.string.template_retry)) }
-                }
-                visible == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                visible.isEmpty() -> Text(stringResource(R.string.templates_empty), Modifier.padding(16.dp))
-                else -> LazyColumn {
-                    items(visible, key = ProfileTemplate::id) { template ->
-                        ListItem(
-                            content = { Text(template.name) },
-                            trailingContent = {
-                                IconButton(enabled = !busy, onClick = { deleteId = template.id }) {
-                                    Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.template_delete_named, template.name))
-                                }
-                            },
-                            modifier = Modifier.clickable(enabled = !busy) { selectedId = template.id },
-                        )
+            LazyColumn {
+                when {
+                    loadFailed -> item {
+                        Text(stringResource(R.string.template_load_failed), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        TextButton(onClick = { loadAttempt++ }) { Text(stringResource(R.string.template_retry)) }
                     }
+                    visible == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                    visible.isEmpty() -> item { Text(stringResource(R.string.templates_empty), Modifier.padding(16.dp)) }
+                    else -> {
+                        item { TemplateSectionTitle(stringResource(R.string.template_saved_section)) }
+                        items(visible, key = ProfileTemplate::id) { template ->
+                            ListItem(
+                                content = { Text(template.name) },
+                                trailingContent = {
+                                    IconButton(enabled = !busy, onClick = { deleteId = template.id }) {
+                                        Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.template_delete_named, template.name))
+                                    }
+                                },
+                                modifier = Modifier.clickable(enabled = !busy) { selectedId = template.id },
+                            )
+                        }
+                    }
+                }
+                if (presets.isNotEmpty()) item { TemplateSectionTitle(stringResource(R.string.template_preset_section)) }
+                items(presets, key = BuiltInProfileTemplate::name) { preset ->
+                    ListItem(
+                        content = { Text(stringResource(preset.title)) },
+                        supportingContent = { Text(stringResource(preset.description)) },
+                        modifier = Modifier.clickable(enabled = !busy) { selectedId = preset.name },
+                    )
                 }
             }
         }
@@ -301,24 +319,30 @@ private fun TemplateImportPreview(names: List<String>, skipped: Int, busy: Boole
 }
 
 @Composable
+private fun TemplateSectionTitle(title: String) {
+    Text(title, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
+}
+
+@Composable
 private fun TemplatePreview(
-    template: ProfileTemplate,
+    title: String,
+    template: Profiles,
     editors: List<ProfileReviseEditor.Editor<*>>,
     profile: Profiles,
     onBack: () -> Unit,
     onApply: (Profiles) -> Unit,
 ) {
-    val merged = remember(editors, profile, template) { editors.applyTemplate(profile, template.profile) }
+    val merged = remember(editors, profile, template) { editors.applyTemplate(profile, template) }
     val changed = remember(editors, profile, merged) { editors.filter { it.value(profile) != it.value(merged) } }
     val message = when {
         changed.isNotEmpty() -> R.string.template_preview_detail
-        editors.applyTemplate(HookProfiles.Empty, template.profile).isAvailable -> R.string.template_no_changes
+        editors.applyTemplate(HookProfiles.Empty, template).isAvailable -> R.string.template_no_changes
         else -> R.string.template_no_supported_values
     }
     Column(Modifier.fillMaxWidth().fillMaxHeight(0.78f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back)) }
-            Text(template.name, style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.titleLarge)
         }
         Text(
             stringResource(message),

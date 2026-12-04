@@ -80,6 +80,14 @@
     <string name="template_export_failed">Could not export the templates.</string>
     <string name="template_imported">Templates added.</string>
     <string name="template_exported">Template file saved.</string>
+    <string name="template_saved_section">My templates</string>
+    <string name="template_preset_section">Built-in templates</string>
+    <string name="template_preset_network_privacy">Hide nearby network identifiers</string>
+    <string name="template_preset_network_privacy_detail">Uses the Wi-Fi and cell information controls available in this editor.</string>
+    <string name="template_preset_large_text">Larger text</string>
+    <string name="template_preset_large_text_detail" formatted="false">Sets the app’s font scale to 130%.</string>
+    <string name="template_preset_utc">Use UTC</string>
+    <string name="template_preset_utc_detail">Sets the app’s default time zone to UTC.</string>
     <string name="device_catalog_title">Device model presets</string>
     <string name="device_catalog_search">Search model, name, or codename</string>
     <string name="device_catalog_brand_title">Choose a retail brand</string>

@@ -24,6 +24,7 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.AppProfileDestination
 import io.github.lecheeel.guise.ui.DefaultProfileDestination
+import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.GuiseApp
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -36,6 +37,38 @@ import java.util.UUID
 class ProfileTemplateTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun builtInNetworkPresetPreviewsSupportedFieldsWithoutChangingOtherDeviceSettings() {
+        val services = GlobalContext.get()
+        val profiles = services.get<ModuleStore.Hooker>()
+        val templates = services.get<ProfileTemplateStore>()
+        val original = profiles.configuration.value
+        val originalLibrary = runBlocking { templates.list() }
+        val device = original.device.copy(enabled = false, profile = HookProfiles(latitude = 1.2, longitude = 3.4))
+        val expected = device.copy(profile = device.profile.copy(disableWifiLocation = true, disableCellLocation = true))
+        lateinit var nav: NavHostController
+        try {
+            profiles.setDeviceProfile(device)
+            compose.setContent {
+                nav = rememberNavController()
+                GuiseApp(navController = nav)
+            }
+            compose.runOnIdle { nav.navigate(DeviceProfileDestination) }
+            openTemplates()
+            compose.onNodeWithText(label(R.string.template_preset_large_text)).assertDoesNotExist()
+            awaitText(label(R.string.template_preset_network_privacy))
+            compose.onNodeWithText(label(R.string.template_preset_network_privacy)).performClick()
+            compose.onNodeWithText(label(R.string.template_preview_detail)).assertIsDisplayed()
+            compose.onNodeWithText(label(R.string.template_apply_draft)).performClick()
+            assertEquals(device, profiles.configuration.value.device)
+            compose.onNodeWithText(label(R.string.settings_save)).performClick()
+            compose.waitUntil(5_000) { profiles.configuration.value.device == expected }
+            assertEquals(originalLibrary, runBlocking { templates.list() })
+        } finally {
+            profiles.updateConfiguration { original }
+        }
+    }
 
     @Test
     fun templateMovesFromSharedProfileToAppDraftAndPreservesOtherFields() {

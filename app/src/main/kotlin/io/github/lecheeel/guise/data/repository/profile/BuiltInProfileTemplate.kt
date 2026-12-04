@@ -1,0 +1,27 @@
+package io.github.lecheeel.guise.data.repository.profile
+
+import androidx.annotation.StringRes
+import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.hook.profile.HookProfiles
+
+internal enum class BuiltInProfileTemplate(
+    @StringRes val title: Int,
+    @StringRes val description: Int,
+    val profile: HookProfiles,
+) {
+    NEARBY_NETWORK_PRIVACY(
+        R.string.template_preset_network_privacy,
+        R.string.template_preset_network_privacy_detail,
+        HookProfiles(disableWifiLocation = true, disableCellLocation = true),
+    ),
+    LARGER_TEXT(
+        R.string.template_preset_large_text,
+        R.string.template_preset_large_text_detail,
+        HookProfiles(fontScale = 1.3f),
+    ),
+    UTC(
+        R.string.template_preset_utc,
+        R.string.template_preset_utc_detail,
+        HookProfiles(timezone = "Etc/UTC"),
+    ),
+}

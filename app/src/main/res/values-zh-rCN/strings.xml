@@ -79,6 +79,14 @@
     <string name="template_export_failed">无法导出模板。</string>
     <string name="template_imported">模板已添加。</string>
     <string name="template_exported">模板文件已保存。</string>
+    <string name="template_saved_section">我的模板</string>
+    <string name="template_preset_section">内置模板</string>
+    <string name="template_preset_network_privacy">隐藏附近网络标识</string>
+    <string name="template_preset_network_privacy_detail">使用当前编辑器支持的 Wi-Fi 和基站信息限制。</string>
+    <string name="template_preset_large_text">放大文字</string>
+    <string name="template_preset_large_text_detail" formatted="false">将应用字号缩放设为 130%。</string>
+    <string name="template_preset_utc">使用 UTC</string>
+    <string name="template_preset_utc_detail">将应用默认时区设为 UTC。</string>
     <string name="device_catalog_title">机型预设</string>
     <string name="device_catalog_search">搜索机型代码、名称或设备代号</string>
     <string name="device_catalog_brand_title">选择零售品牌</string>
