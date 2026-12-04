@@ -24,7 +24,8 @@ class AppearanceTest {
         val preferences = GlobalContext.get().get<AppearancePreferences>()
         val original = preferences.appearance.value
         try {
-            compose.onNodeWithContentDescription(label(R.string.appearance_title)).performClick()
+            compose.onNodeWithContentDescription(label(R.string.app_settings_title)).performClick()
+            compose.onNodeWithText(label(R.string.appearance_title)).performClick()
             compose.onNodeWithText(label(R.string.appearance_light)).performClick().assertIsSelected()
             compose.runOnIdle { assertTrue(hasDarkStatusBarIcons()) }
             compose.onNodeWithText(label(R.string.appearance_dark)).performClick().assertIsSelected()

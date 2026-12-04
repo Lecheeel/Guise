@@ -1,6 +1,5 @@
 package io.github.lecheeel.guise.ui.screen.launch
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,19 +17,16 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FolderCopy
-import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -42,17 +38,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.ScopeMode
 import io.github.lecheeel.guise.hook.store.ModuleStore
-import io.github.lecheeel.guise.ui.AppearanceDestination
 import io.github.lecheeel.guise.ui.AppOverridesDestination
 import io.github.lecheeel.guise.ui.AppScopeDestination
 import io.github.lecheeel.guise.ui.DashboardDestination
@@ -63,7 +55,7 @@ import io.github.lecheeel.guise.ui.EnvironmentDetailDestination
 import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileBackupDestination
-import io.github.lecheeel.guise.ui.UpdatesDestination
+import io.github.lecheeel.guise.ui.SettingsDestination
 import io.github.lecheeel.guise.ui.screen.environment.EnvironmentCaptureScreen
 import org.koin.compose.koinInject
 
@@ -121,19 +113,11 @@ fun MainScreen() {
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column {
-                    SettingLink(
-                        if (active) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
-                        stringResource(R.string.framework_diagnostics_title),
-                        stringResource(if (active) R.string.dashboard_framework_connected else R.string.dashboard_framework_disconnected),
-                    ) { nav.navigate(FrameworkDiagnosticsDestination) }
-                    HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
-                    SettingLink(
-                        Icons.Outlined.SystemUpdateAlt,
-                        stringResource(R.string.updates_title),
-                        stringResource(R.string.update_installed_version, BuildConfig.VERSION_NAME),
-                    ) { nav.navigate(UpdatesDestination) }
-                }
+                SettingLink(
+                    if (active) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
+                    stringResource(R.string.framework_diagnostics_title),
+                    stringResource(if (active) R.string.dashboard_framework_connected else R.string.dashboard_framework_disconnected),
+                ) { nav.navigate(FrameworkDiagnosticsDestination) }
             }
         }
     }
@@ -190,8 +174,8 @@ private fun LaunchScaffold(environmentSelected: Boolean, content: @Composable (M
             TopAppBar(
                 title = { Text(stringResource(if (environmentSelected) R.string.environment_title else R.string.app_name)) },
                 actions = {
-                    IconButton(onClick = { nav.navigate(AppearanceDestination) }) {
-                        Icon(Icons.Outlined.Palette, stringResource(R.string.appearance_title))
+                    IconButton(onClick = { nav.navigate(SettingsDestination) { launchSingleTop = true } }) {
+                        Icon(Icons.Outlined.Settings, stringResource(R.string.app_settings_title))
                     }
                 },
             )
@@ -222,16 +206,4 @@ private fun LaunchScaffold(environmentSelected: Boolean, content: @Composable (M
             content(Modifier.widthIn(max = 680.dp).fillMaxWidth())
         }
     }
-}
-
-@Composable
-private fun SettingLink(icon: ImageVector, title: String, detail: String, open: () -> Unit) {
-    ListItem(
-        content = { Text(title) },
-        supportingContent = { Text(detail) },
-        leadingContent = { Icon(icon, contentDescription = null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = open)
-    )
 }

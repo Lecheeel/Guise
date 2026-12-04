@@ -35,6 +35,29 @@
     <string name="module_description">Customize device and app information for selected apps.</string>
     <string name="settings_profile">Spoofing settings</string>
     <string name="settings_tab">Spoofing</string>
+    <string name="app_settings_title">Settings</string>
+    <string name="about_title">About Guise</string>
+    <string name="about_summary">Project, data sources, and licenses</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_maintained_by">Maintained by Lecheeel</string>
+    <string name="about_report_issue">Report an issue</string>
+    <string name="about_original_project">Original Guise project</string>
+    <string name="opens_in_browser">Opens in the browser</string>
+    <string name="external_link_unavailable">Could not open the link.</string>
+    <string name="attributions_title">Data sources and licenses</string>
+    <string name="attributions_data">Data sources</string>
+    <string name="attributions_libraries">Libraries</string>
+    <string name="attribution_upstream">Upstream project</string>
+    <string name="attribution_notice">Source notice</string>
+    <string name="attribution_unavailable">This entry is unavailable.</string>
+    <string name="attribution_read_failed">Could not read the bundled text.</string>
+    <string name="attribution_device_catalog">Device model catalog</string>
+    <string name="attribution_carrier_catalog">Carrier codes and names</string>
+    <string name="attribution_phone_number_data">Phone numbering metadata</string>
+    <string name="attribution_portal">Carrier presets and number data processing</string>
+    <string name="license_apache_2" translatable="false">Apache License 2.0</string>
+    <string name="license_mit" translatable="false">MIT License</string>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_theme">Theme</string>
     <string name="appearance_system">Follow system</string>

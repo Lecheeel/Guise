@@ -63,13 +63,8 @@ internal fun AppearanceRoute() {
                         ThemeMode.entries.forEach { mode ->
                             if (mode != ThemeMode.SYSTEM) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             val selected = appearance.mode == mode
-                            val label = when (mode) {
-                                ThemeMode.SYSTEM -> R.string.appearance_system
-                                ThemeMode.LIGHT -> R.string.appearance_light
-                                ThemeMode.DARK -> R.string.appearance_dark
-                            }
                             ListItem(
-                                content = { Text(stringResource(label)) },
+                                content = { Text(stringResource(mode.label)) },
                                 trailingContent = { RadioButton(selected, onClick = null) },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 modifier = Modifier.selectable(selected, role = Role.RadioButton) { preferences.setMode(mode) },
@@ -98,3 +93,10 @@ internal fun AppearanceRoute() {
         }
     }
 }
+
+internal val ThemeMode.label: Int
+    get() = when (this) {
+        ThemeMode.SYSTEM -> R.string.appearance_system
+        ThemeMode.LIGHT -> R.string.appearance_light
+        ThemeMode.DARK -> R.string.appearance_dark
+    }

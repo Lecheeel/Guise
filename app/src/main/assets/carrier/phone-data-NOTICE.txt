@@ -19,7 +19,7 @@ https://github.com/Lecheeel/Portal/blob/24a0e051/scripts/build_carrier_phone_met
   census. Ported numbers may have different current operators. The dataset is not an
   authoritative live allocation registry. Generated numbers may already be assigned.
 
-The original Apache 2.0 license is included in libphonenumber-LICENSE.txt.
+The original Apache 2.0 license is included in ../licenses/Apache-2.0.txt.
 No external network requests are made when generating or reading a configured number.
 
 Guise's carrier preset catalog is adapted from Portal (Apache License 2.0).
