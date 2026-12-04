@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.ui.screen.environment
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -62,9 +63,14 @@ internal fun EnvironmentCaptureScreen(onOpenRecord: (String) -> Unit, modifier: 
     val collector = remember(context) { EnvironmentCollector(context.applicationContext) }
     val scope = rememberCoroutineScope()
     val permissions = remember { environmentPermissions() }
+    // Android requests coarse and fine together, but only fine is needed for capture.
+    val requiredPermissions = remember(permissions) {
+        permissions.filterNot { it == Manifest.permission.ACCESS_COARSE_LOCATION }
+    }
+    fun permissionsMissing() = requiredPermissions.any { !context.hasPermission(it) }
     var askedForPermissions by rememberSaveable { mutableStateOf(false) }
     var captureAfterPermission by rememberSaveable { mutableStateOf(false) }
-    var missingPermissions by remember { mutableStateOf(permissions.any { !context.hasPermission(it) }) }
+    var missingPermissions by remember { mutableStateOf(permissionsMissing()) }
     var records by remember { mutableStateOf<List<EnvironmentRecord>?>(null) }
     var captureJob by remember { mutableStateOf<Job?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -90,7 +96,7 @@ internal fun EnvironmentCaptureScreen(onOpenRecord: (String) -> Unit, modifier: 
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        missingPermissions = permissions.any { !context.hasPermission(it) }
+        missingPermissions = permissionsMissing()
         if (captureAfterPermission) {
             captureAfterPermission = false
             capture()
@@ -98,7 +104,7 @@ internal fun EnvironmentCaptureScreen(onOpenRecord: (String) -> Unit, modifier: 
     }
     LaunchedEffect(store) { records = store.list() }
     LifecycleResumeEffect(store) {
-        missingPermissions = permissions.any { !context.hasPermission(it) }
+        missingPermissions = permissionsMissing()
         val load = scope.launch { records = store.list() }
         onPauseOrDispose { load.cancel() }
     }
