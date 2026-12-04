@@ -282,9 +282,10 @@
     <string name="profile_carrier_title">SIM and carrier</string>
     <string name="device_profile_title">Device-wide simulation</string>
     <string name="device_profile_enable">Enable device-wide simulation</string>
-    <string name="device_profile_detail">System services apply these values across the device. SIM and carrier fields use the first slot. Guise requests missing LSPosed scopes after you enable and save, or on reconnect while Guise is open.</string>
+    <string name="device_profile_detail">Applies through system services. SIM and carrier fields use the first slot.</string>
     <string name="device_profile_scope_title">System service scope</string>
-    <string name="device_profile_scope_detail">Waiting for approval for %1$s. Restart the device after approval.</string>
+    <string name="device_profile_scope_detail">Approval needed for %1$s. Turning on and saving requests approval. Restart the device after approval.</string>
+    <string name="device_profile_scope_offline">LSPosed is disconnected. If you enable and save now, Guise requests approval when it reconnects.</string>
     <string name="device_profile_request_scope">Request missing scopes</string>
     <string name="device_profile_scope_approved">System service scope approved. Restart the device to apply.</string>
     <string name="scope_app_and_device_approved">App and system service scopes approved. Restart the device to apply.</string>

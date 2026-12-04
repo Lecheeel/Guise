@@ -80,6 +80,8 @@ class ProfileFieldSearchTest {
         compose.onNodeWithText(label(R.string.device_profile_title)).performScrollTo().performClick()
         compose.onNode(hasText(label(R.string.device_profile_enable)) and isToggleable())
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        compose.onNodeWithText(label(R.string.device_profile_scope_offline)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.device_profile_request_scope)).assertDoesNotExist()
         val section = hasText(label(R.string.profile_carrier_title)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         fieldList.performScrollToNode(section)
         compose.onNode(section)

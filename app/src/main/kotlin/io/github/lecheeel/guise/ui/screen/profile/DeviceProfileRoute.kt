@@ -76,7 +76,7 @@ fun DeviceProfileRoute() {
         }
     }
     val devicePackages = remember(packageManager) { packageManager.deviceScopePackages() }
-    val missing = devicePackages - approved.orEmpty()
+    val missing = approved?.let { devicePackages - it }.orEmpty()
     val changed = draft != configuration.device
     val editor = rememberDraftEditor(changed, state.editor != ProfileReviseEditor.None) {
         val wasEnabled = store.configuration.value.device.enabled
@@ -119,18 +119,23 @@ fun DeviceProfileRoute() {
                     trailingContent = { Switch(checked = enabled, onCheckedChange = null, enabled = !editor.saving) },
                     modifier = Modifier.toggleable(enabled, enabled = !editor.saving, role = Role.Switch) { enabled = it },
                 )
-                if (missing.isNotEmpty()) {
+                if (framework == null || approved == null || missing.isNotEmpty()) {
+                    val detail = when {
+                        framework == null -> stringResource(R.string.device_profile_scope_offline)
+                        approved == null -> stringResource(R.string.scope_framework_loading)
+                        else -> stringResource(R.string.device_profile_scope_detail, missing.joinToString())
+                    }
                     ListItem(
                         content = { Text(stringResource(R.string.device_profile_scope_title)) },
-                        supportingContent = {
-                            Text(stringResource(R.string.device_profile_scope_detail, missing.joinToString()))
-                        },
+                        supportingContent = { Text(detail) },
                     )
-                    TextButton(
-                        enabled = !editor.saving,
-                        onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScopes(devicePackages) } },
-                    ) {
-                        Text(stringResource(R.string.device_profile_request_scope))
+                    if (framework != null && missing.isNotEmpty()) {
+                        TextButton(
+                            enabled = !editor.saving,
+                            onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScopes(devicePackages) } },
+                        ) {
+                            Text(stringResource(R.string.device_profile_request_scope))
+                        }
                     }
                 }
             },
