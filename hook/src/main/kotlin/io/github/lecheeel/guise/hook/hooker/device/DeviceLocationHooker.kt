@@ -3,6 +3,7 @@ package io.github.lecheeel.guise.hook.hooker.device
 import android.location.Location
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.util.HookRuntime
+import io.github.libxposed.api.XposedInterface
 import java.util.function.Function
 
 internal class DeviceLocationHooker(
@@ -10,25 +11,65 @@ internal class DeviceLocationHooker(
     private val source: DeviceProfileSource,
 ) {
     private val setMock by lazy { Location::class.java.getMethod("setMock", Boolean::class.javaPrimitiveType) }
+    private val providerDelivery = ThreadLocal<Boolean>()
 
     /** Transform a detached result before Android applies the caller's fine/coarse policy. */
     fun installSystem() {
         val manager = "com.android.server.location.provider.LocationProviderManager"
         val resultType = runtime.findClass("android.location.LocationResult")
         val map = resultType?.getMethod("map", Function::class.java)
-        val delivery = runtime.methods(manager, "getPermittedLocation", "getPermittedLocationResult") +
-            runtime.methods("$manager\$LocationRegistration", "acceptLocationChange")
-        delivery.forEach { method ->
-            val parameter = method.parameterTypes.firstOrNull()
-            if (parameter != Location::class.java && parameter != resultType) return@forEach
-            runtime.before(method) { chain ->
-                val args = chain.args.toTypedArray()
-                val replace = locationOverlay() ?: return@before args
-                val original = args.firstOrNull()
-                args[0] = if (original is Location) replace.apply(original)
-                else if (original != null) map?.invoke(original, replace) ?: original else null
-                args
+        val identityType = runtime.findClass("android.location.util.identity.CallerIdentity")
+        val packageName = identityType?.getMethod("getPackageName")
+        val getIdentity = runtime.methods("$manager\$Registration", "getIdentity")
+            .firstOrNull { it.parameterCount == 0 && it.returnType == identityType }?.apply { isAccessible = true }
+
+        fun isProvider(identity: Any?): Boolean = identity != null && runCatching {
+            packageName?.invoke(identity) in DeviceServiceScope.fusedPackages
+        }.getOrDefault(false)
+
+        fun overlay(args: Array<Any?>): Array<Any?> {
+            if (providerDelivery.get() == true) return args
+            val replace = locationOverlay() ?: return args
+            val original = args.firstOrNull() ?: return args
+            args[0] = if (original is Location) replace.apply(original) else map?.invoke(original, replace) ?: original
+            return args
+        }
+
+        // Keep provider-to-provider inputs raw so each provider can maintain its own cache.
+        runtime.methods(manager, "getLastLocation").forEach { method ->
+            val index = method.parameterTypes.indexOf(identityType)
+            if (index >= 0) runtime.around(method) { chain ->
+                if (isProvider(chain.args[index])) withoutOverlay(chain) else chain.proceed()
             }
+        }
+        for (registration in listOf("LocationRegistration", "GetCurrentLocationListenerRegistration")) {
+            runtime.methods("$manager\$$registration", "acceptLocationChange")
+                .filter { resultType != null && it.parameterTypes.singleOrNull() == resultType }
+                .forEach { method ->
+                    runtime.around(method) { chain ->
+                        val recipient = runCatching { getIdentity?.invoke(chain.thisObject) }.getOrNull()
+                        if (isProvider(recipient)) withoutOverlay(chain)
+                        else chain.proceed(runCatching { overlay(chain.args.toTypedArray()) }.getOrElse { error ->
+                            runtime.warn(method.name, error)
+                            chain.args.toTypedArray()
+                        })
+                    }
+                }
+        }
+        runtime.methods(manager, "getPermittedLocation", "getPermittedLocationResult").forEach { method ->
+            val parameter = method.parameterTypes.firstOrNull()
+            if (parameter == Location::class.java || (resultType != null && parameter == resultType))
+                runtime.before(method) { chain -> overlay(chain.args.toTypedArray()) }
+        }
+    }
+
+    private fun withoutOverlay(chain: XposedInterface.Chain): Any? {
+        if (providerDelivery.get() == true) return chain.proceed()
+        providerDelivery.set(true)
+        return try {
+            chain.proceed()
+        } finally {
+            providerDelivery.remove()
         }
     }
 

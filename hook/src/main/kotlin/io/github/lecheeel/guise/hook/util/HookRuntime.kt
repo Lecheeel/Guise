@@ -67,6 +67,8 @@ internal class HookRuntime(
         }
     }
 
+    fun around(method: Method, interceptor: XposedInterface.Hooker) = install(method, interceptor)
+
     private fun install(method: Method, interceptor: XposedInterface.Hooker) {
         if (!installed.add(method)) return
         try {
