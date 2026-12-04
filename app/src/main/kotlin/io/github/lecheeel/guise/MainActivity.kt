@@ -7,9 +7,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.data.AppsStore
-import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.ui.GuiseApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                ModuleStatus.serviceState.filterNotNull().collect {
+                FrameworkClient.synchronizedServiceState.filterNotNull().collect {
                     withContext(Dispatchers.IO) { pendingScopeRequests.onFrameworkAvailable() }
                 }
             }

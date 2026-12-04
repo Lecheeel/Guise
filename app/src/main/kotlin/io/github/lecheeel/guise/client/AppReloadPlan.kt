@@ -16,13 +16,10 @@ internal fun newlyEffectiveAllowlistedApps(before: ModuleConfiguration, after: M
 internal fun shouldReloadApp(
     processName: String,
     uid: Int,
-    approved: Set<String>,
-    before: ModuleConfiguration,
-    after: ModuleConfiguration,
+    eligible: Set<String>,
     packageUid: (String) -> Int?,
 ): Boolean {
     val packageName = processName.substringBefore(':')
-    return packageName in approved && AppScope.supports(packageName) &&
-        before.effectiveProfile(packageName) != after.effectiveProfile(packageName) &&
+    return packageName in eligible && AppScope.supports(packageName) &&
         packageUid(packageName) == uid
 }

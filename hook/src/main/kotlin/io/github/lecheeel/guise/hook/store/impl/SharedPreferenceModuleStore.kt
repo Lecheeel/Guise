@@ -2,25 +2,30 @@ package io.github.lecheeel.guise.hook.store.impl
 
 import android.content.Context
 import android.content.SharedPreferences
-import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
+import io.github.lecheeel.guise.hook.profile.changedApprovedAppProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.hook.store.PendingAppReloads
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 object SharedPreferenceModuleStore {
     const val NAME = "guise.hook.profiles"
     private const val CONFIGURATION_KEY = "@configuration"
+    private const val RELOAD_GENERATION = "app_reload_generation"
+    private const val RELOAD_PACKAGES = "app_reload_packages"
     private val lock = Any()
 
     /** Local storage remains the source of truth when the framework service is unavailable. */
     class Hooker(context: Context) : ModuleStore.Hooker() {
         private val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+        private val frameworkPrefs by lazy { context.getSharedPreferences("guise.framework", Context.MODE_PRIVATE) }
         private val state = MutableStateFlow(read(prefs))
         override val configuration = state.asStateFlow()
 
@@ -52,12 +57,50 @@ object SharedPreferenceModuleStore {
             val json = Json.encodeToString(updated)
             check(prefs.edit().clear().putString(CONFIGURATION_KEY, json).commit()) { "Could not save configuration" }
             state.value = updated
-            ModuleStatus.service?.let { writeRemote(it, json) }
             Unit
         }
 
-        fun syncTo(service: XposedService) = synchronized(lock) {
-            writeRemote(service, Json.encodeToString(read(prefs)))
+        override fun synchronize(service: XposedService): PendingAppReloads = synchronized(lock) {
+            val remote = service.getRemotePreferences(NAME)
+            val values = remote.all
+            val current = read(prefs)
+            val previous = try {
+                values.takeIf { it.isNotEmpty() }?.let(::read)
+            } catch (_: SerializationException) {
+                null
+            }
+            var pending = PendingAppReloads(
+                frameworkPrefs.getLong(RELOAD_GENERATION, 0),
+                frameworkPrefs.getStringSet(RELOAD_PACKAGES, null).orEmpty(),
+            )
+            if (previous == current && CONFIGURATION_KEY in values) return@synchronized pending
+
+            if (previous == null || previous.profile != current.profile ||
+                previous.scope != current.scope || previous.overrides != current.overrides
+            ) {
+                val changed = changedApprovedAppProfiles(service.scope.toSet(), previous, current)
+                if (changed.isNotEmpty()) {
+                    // Journal before publishing. A process may observe this mirror even if a reload later fails.
+                    pending = PendingAppReloads(pending.generation + 1, pending.packages + changed)
+                    savePendingReloads(pending)
+                }
+            }
+            val editor = remote.edit().clear().putString(CONFIGURATION_KEY, Json.encodeToString(current))
+            check(editor.commit()) { "Could not synchronize configuration to Xposed" }
+            pending
+        }
+
+        override fun completeAppReloads(generation: Long, packages: Set<String>) = synchronized(lock) {
+            if (frameworkPrefs.getLong(RELOAD_GENERATION, 0) != generation) return@synchronized
+            val remaining = frameworkPrefs.getStringSet(RELOAD_PACKAGES, null).orEmpty() - packages
+            savePendingReloads(PendingAppReloads(generation, remaining))
+        }
+
+        private fun savePendingReloads(pending: PendingAppReloads) {
+            val editor = frameworkPrefs.edit()
+                .putLong(RELOAD_GENERATION, pending.generation)
+                .putStringSet(RELOAD_PACKAGES, pending.packages.takeUnless { it.isEmpty() })
+            check(editor.commit()) { "Could not save pending application reloads" }
         }
 
         override fun get(packageName: String) = state.value.overrideFor(packageName)
@@ -72,20 +115,17 @@ object SharedPreferenceModuleStore {
     internal fun configurationJson(prefs: SharedPreferences): String? =
         prefs.getString(CONFIGURATION_KEY, null)
 
-    private fun read(prefs: SharedPreferences): ModuleConfiguration {
-        val values = prefs.all
+    private fun read(prefs: SharedPreferences): ModuleConfiguration = read(prefs.all)
+
+    private fun read(values: Map<String, *>): ModuleConfiguration {
         if (CONFIGURATION_KEY in values) {
-            return Json.decodeFromString<ModuleConfiguration>(values.getValue(CONFIGURATION_KEY) as String)
+            val json = values[CONFIGURATION_KEY] as? String ?: throw SerializationException("Invalid module configuration")
+            return Json.decodeFromString<ModuleConfiguration>(json)
         }
         val overrides = values.mapNotNull { (packageName, value) ->
             val profile = (value as? String)?.let(HookProfiles.Companion::fromJsonStr)
             if (profile?.isAvailable == true) packageName to profile else null
         }.toMap()
         return ModuleConfiguration(overrides = overrides)
-    }
-
-    private fun writeRemote(service: XposedService, json: String) {
-        val editor = service.getRemotePreferences(NAME).edit().clear().putString(CONFIGURATION_KEY, json)
-        check(editor.commit()) { "Could not synchronize configuration to Xposed" }
     }
 }

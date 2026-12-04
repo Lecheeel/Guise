@@ -10,6 +10,8 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.profile.ScopeMode
 import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.hook.store.PendingAppReloads
+import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -151,6 +153,8 @@ class PendingScopeRequestsTest {
             configuration.value = transform(configuration.value)
         }
 
+        override fun synchronize(service: XposedService) = PendingAppReloads(0, emptySet())
+        override fun completeAppReloads(generation: Long, packages: Set<String>) = Unit
         override fun get(packageName: String) = configuration.value.overrideFor(packageName)
         override fun isEnabled(packageName: String) = configuration.value.effectiveProfile(packageName).isAvailable
     }

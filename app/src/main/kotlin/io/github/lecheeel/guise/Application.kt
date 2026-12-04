@@ -1,7 +1,9 @@
 package io.github.lecheeel.guise
 
 import android.util.Log
+import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.hook.ModuleStatus
+import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.injection.commonModule
 import io.github.lecheeel.guise.injection.profileSuggestModule
 import io.github.lecheeel.guise.injection.storeModule
@@ -22,7 +24,7 @@ class Application : AndroidApplication() {
         Log.d(TAG, "uid: $MY_USER_ID")
         Log.d(TAG, "module_active: ${ModuleStatus.isModuleActive}")
 
-        startKoin {
+        val koin = startKoin {
             androidLogger()
             androidContext(this@Application)
             modules(
@@ -31,9 +33,13 @@ class Application : AndroidApplication() {
                 viewModelModule,
                 profileSuggestModule
             )
-        }
+        }.koin
 
-        ModuleStatus.initialize(this)
+        ModuleStatus.initialize(
+            this,
+            onConnected = { service -> FrameworkClient.onFrameworkConnected(koin.get<ModuleStore.Hooker>(), packageManager, service) },
+            onDisconnected = FrameworkClient::onFrameworkDisconnected,
+        )
     }
 
     companion object {

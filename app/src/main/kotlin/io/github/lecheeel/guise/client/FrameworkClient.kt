@@ -7,8 +7,8 @@ import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
-import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.hook.store.PendingAppReloads
 import io.github.libxposed.service.HookedTarget
 import io.github.libxposed.service.HotReloadResult
 import io.github.libxposed.service.XposedService
@@ -30,6 +30,8 @@ object FrameworkClient {
     val events = messages.receiveAsFlow()
     private val scope = MutableStateFlow<Set<String>?>(null)
     val approvedPackages = scope.asStateFlow()
+    private val synchronizedService = MutableStateFlow<XposedService?>(null)
+    val synchronizedServiceState = synchronizedService.asStateFlow()
     private val profileMutation = Mutex()
 
     internal fun readDiagnostics(service: XposedService) = FrameworkDiagnostics(
@@ -50,10 +52,14 @@ object FrameworkClient {
         val before = store.configuration.value
         store.set(profiles)
         val after = store.configuration.value
+        val service = ModuleStatus.service
+        val pending = service?.let { synchronize(store, it) }
         scopeRequests.onAppProfileSaved(packageName)
-        val service = ModuleStatus.service ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
-        val result = applyRunningProfiles(service, packageManager, before, after)
-        if (!after.effectiveProfile(packageName).isAvailable && before.effectiveProfile(packageName).isAvailable) {
+        if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+        val result = applyRunningProfiles(store, service, packageManager, pending)
+        if (ModuleStatus.service === service &&
+            !after.effectiveProfile(packageName).isAvailable && before.effectiveProfile(packageName).isAvailable
+        ) {
             // A process already in memory needs to retire its hooks before scope is removed.
             runCatching { service.removeScope(listOf(packageName)) }
                 .onFailure(::onScopeError)
@@ -71,23 +77,56 @@ object FrameworkClient {
         val before = store.configuration.value
         write()
         val after = store.configuration.value
+        val service = ModuleStatus.service
+        val pending = service?.let { synchronize(store, it) }
         scopeRequests?.onAllowlistSaved(newlyEffectiveAllowlistedApps(before, after))
-        val service = ModuleStatus.service ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
-        applyRunningProfiles(service, packageManager, before, after)
+        if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+        applyRunningProfiles(store, service, packageManager, pending)
+    }
+
+    internal suspend fun onFrameworkConnected(
+        store: ModuleStore.Hooker,
+        packageManager: PackageManager,
+        service: XposedService,
+    ) = profileMutation.withLock {
+        if (ModuleStatus.service !== service) return@withLock
+        val pending = synchronize(store, service) ?: return@withLock
+        val result = applyRunningProfiles(store, service, packageManager, pending)
+        if (result == ProfileApplyStatus.HOT_RELOADED || result == ProfileApplyStatus.REOPEN_APPS) {
+            messages.trySend(result.message)
+        }
+    }
+
+    internal fun onFrameworkDisconnected(service: XposedService) {
+        synchronizedService.compareAndSet(service, null)
+    }
+
+    private fun synchronize(store: ModuleStore.Hooker, service: XposedService): PendingAppReloads? {
+        val pending = runCatching { store.synchronize(service) }.getOrElse {
+            onFrameworkDisconnected(service)
+            Log.w("GuiseService", "Could not synchronize profiles", it)
+            return null
+        }
+        if (ModuleStatus.service !== service) return null
+        synchronizedService.value = service
+        if (ModuleStatus.service === service) return pending
+        onFrameworkDisconnected(service)
+        return null
     }
 
     private suspend fun applyRunningProfiles(
+        store: ModuleStore.Hooker,
         service: XposedService,
         packageManager: PackageManager,
-        before: ModuleConfiguration,
-        after: ModuleConfiguration,
+        pending: PendingAppReloads,
     ): ProfileApplyStatus {
-        if (before == after) return ProfileApplyStatus.SAVED
+        if (pending.packages.isEmpty()) return ProfileApplyStatus.SAVED
         val targets = runCatching {
-            val approved = service.scope.toSet()
+            val eligible = pending.packages.intersect(service.scope.toSet())
+            if (eligible.isEmpty()) return@runCatching emptyList()
             val uids = mutableMapOf<String, Int>()
             service.runningTargets.filter { target ->
-                shouldReloadApp(target.processName, target.uid, approved, before, after) { name ->
+                shouldReloadApp(target.processName, target.uid, eligible) { name ->
                     uids.getOrPut(name) { runCatching { packageManager.getPackageUid(name, 0) }.getOrDefault(-1) }
                 }
             }
@@ -95,14 +134,21 @@ object FrameworkClient {
             Log.w("GuiseService", "Could not list running Guise profiles", it)
             return ProfileApplyStatus.REOPEN_APPS
         }
-        if (targets.isEmpty()) return ProfileApplyStatus.SAVED
         val results = coroutineScope {
-            targets.map { target -> async { reloadTarget(service, target) } }.awaitAll()
+            targets.map { target -> async { target.processName.substringBefore(':') to reloadTarget(service, target) } }.awaitAll()
+        }
+        if (ModuleStatus.service !== service) return ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+        val failed = results.filter { (_, status) ->
+            status != HotReloadResult.Status.SUCCEEDED && status != HotReloadResult.Status.PROCESS_DIED
+        }.mapTo(mutableSetOf()) { it.first }
+        val completed = pending.packages - failed
+        if (completed.isNotEmpty()) {
+            runCatching { store.completeAppReloads(pending.generation, completed) }
+                .onFailure { Log.w("GuiseService", "Could not clear completed profile reloads", it) }
         }
         return when {
-            results.any { it != HotReloadResult.Status.SUCCEEDED && it != HotReloadResult.Status.PROCESS_DIED } ->
-                ProfileApplyStatus.REOPEN_APPS
-            results.any { it == HotReloadResult.Status.SUCCEEDED } -> ProfileApplyStatus.HOT_RELOADED
+            failed.isNotEmpty() -> ProfileApplyStatus.REOPEN_APPS
+            results.any { it.second == HotReloadResult.Status.SUCCEEDED } -> ProfileApplyStatus.HOT_RELOADED
             else -> ProfileApplyStatus.SAVED
         }
     }
@@ -134,19 +180,21 @@ object FrameworkClient {
     }
 
     internal fun submitPendingScopes(packageManager: PackageManager, applications: Set<String>, device: Boolean): Boolean {
-        if (ModuleStatus.service == null) return false
+        val service = ModuleStatus.service ?: return false
+        if (synchronizedService.value !== service) return false
         return runCatching {
             val devicePackages = if (device) packageManager.deviceScopePackages() else emptySet()
-            requestFrameworkScope(applications + devicePackages, reportUnavailable = false)
+            ModuleStatus.service === service && synchronizedService.value === service &&
+                requestFrameworkScope(applications + devicePackages, service, reportUnavailable = false)
         }.onFailure(::onScopeError).getOrDefault(false)
     }
 
     private fun requestFrameworkScope(
         packages: Set<String>,
+        service: XposedService? = ModuleStatus.service,
         reportUnavailable: Boolean = true,
     ): Boolean {
         if (packages.isEmpty()) return true
-        val service = ModuleStatus.service
         if (service == null) {
             if (reportUnavailable) messages.trySend(R.string.framework_unavailable)
             return false

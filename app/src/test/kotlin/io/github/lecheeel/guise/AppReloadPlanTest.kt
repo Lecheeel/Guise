@@ -3,9 +3,11 @@ package io.github.lecheeel.guise
 import io.github.lecheeel.guise.client.newlyEffectiveAllowlistedApps
 import io.github.lecheeel.guise.client.shouldReloadApp
 import io.github.lecheeel.guise.hook.profile.AppScope
+import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.profile.ScopeMode
+import io.github.lecheeel.guise.hook.profile.changedApprovedAppProfiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,6 +42,17 @@ class AppReloadPlanTest {
     }
 
     @Test
+    fun missingMirrorOnlyReloadsAuthorizedAppProcesses() {
+        assertEquals(setOf("com.example.app", "com.example.override"), changedApprovedAppProfiles(approved, null, before))
+    }
+
+    @Test
+    fun deviceOnlyChangesDoNotScheduleAppReloads() {
+        val after = before.copy(device = DeviceProfile(enabled = true, profile = HookProfiles(wifiSsid = "test")))
+        assertEquals(emptySet<String>(), changedApprovedAppProfiles(approved, before, after))
+    }
+
+    @Test
     fun savingAnAllowlistRequestsOnlyAppsThatNewlyHaveAProfile() {
         val added = before.copy(scope = AppScope(allowlist = approved + "com.example.new"))
         assertEquals(setOf("com.example.new"), newlyEffectiveAllowlistedApps(before, added))
@@ -57,5 +70,5 @@ class AppReloadPlanTest {
     }
 
     private fun shouldReload(process: String, uid: Int, after: ModuleConfiguration) =
-        shouldReloadApp(process, uid, approved, before, after) { 10_001 }
+        shouldReloadApp(process, uid, changedApprovedAppProfiles(approved, before, after)) { 10_001 }
 }

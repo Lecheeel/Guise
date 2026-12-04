@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.PendingScopeRequests
+import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.client.deviceScopePackages
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.hook.ModuleStatus
@@ -65,9 +66,9 @@ fun DeviceProfileRoute() {
     val changed = draft != configuration.device
     val editor = rememberDraftEditor(changed, state.editor != ProfileReviseEditor.None) {
         val wasEnabled = store.configuration.value.device.enabled
-        store.setDeviceProfile(draft)
+        val result = FrameworkClient.saveAppSettings(store, packageManager) { store.setDeviceProfile(draft) }
         pendingScope.onDeviceProfileSaved(wasEnabled)
-        R.string.device_profile_saved
+        if (result == ProfileApplyStatus.WAITING_FOR_FRAMEWORK) result.message else R.string.device_profile_saved
     }
     LaunchedEffect(framework) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {

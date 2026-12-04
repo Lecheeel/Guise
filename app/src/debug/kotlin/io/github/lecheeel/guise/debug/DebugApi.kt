@@ -86,7 +86,7 @@ internal object DebugApi {
         "device.get" -> Json.encodeToJsonElement(store.configuration.value.device)
         "device.put" -> {
             val device = requireNotNull(request.device) { "A device profile is required" }
-            store.setDeviceProfile(device)
+            runBlocking { FrameworkClient.saveAppSettings(store, packageManager) { store.setDeviceProfile(device) } }
             Json.encodeToJsonElement(store.configuration.value.device)
         }
         "settings.profile.put" -> {

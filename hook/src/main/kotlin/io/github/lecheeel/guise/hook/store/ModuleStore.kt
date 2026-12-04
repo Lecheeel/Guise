@@ -4,6 +4,7 @@ import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
+import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.flow.StateFlow
 
 abstract class ModuleStore {
@@ -24,5 +25,9 @@ abstract class ModuleStore {
         abstract fun setAppScope(scope: AppScope)
         abstract fun setDeviceProfile(device: DeviceProfile)
         abstract fun updateConfiguration(transform: (ModuleConfiguration) -> ModuleConfiguration)
+        abstract fun synchronize(service: XposedService): PendingAppReloads
+        abstract fun completeAppReloads(generation: Long, packages: Set<String>)
     }
 }
+
+data class PendingAppReloads(val generation: Long, val packages: Set<String>)

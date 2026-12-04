@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.UserManager
 import android.util.Log
-import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import kotlinx.coroutines.CoroutineScope
@@ -26,12 +25,16 @@ object ModuleStatus {
     val isModuleActive get() = mutableActive.value
     val service get() = mutableService.value
 
-    fun initialize(context: Context) {
+    fun initialize(
+        context: Context,
+        onConnected: suspend (XposedService) -> Unit,
+        onDisconnected: (XposedService) -> Unit,
+    ) {
         val appContext = context.applicationContext
         fun sync(service: XposedService) {
             if (!appContext.getSystemService(UserManager::class.java).isUserUnlocked) return
             scope.launch {
-                runCatching { SharedPreferenceModuleStore.Hooker(appContext).syncTo(service) }
+                runCatching { onConnected(service) }
                     .onFailure { Log.e("GuiseService", "Could not synchronize profiles", it) }
             }
         }
@@ -46,14 +49,18 @@ object ModuleStatus {
                 val supported = runCatching {
                     service.apiVersion >= 102 && service.frameworkProperties and XposedService.PROP_CAP_REMOTE != 0L
                 }.getOrDefault(false)
-                mutableService.value = if (supported) service else null
+                val previous = mutableService.value
+                val connected = service.takeIf { supported }
+                mutableService.value = connected
                 mutableActive.value = supported
-                if (supported) sync(service)
+                if (previous != null && previous !== connected) onDisconnected(previous)
+                connected?.let(::sync)
             }
             override fun onServiceDied(service: XposedService) {
                 if (mutableService.value === service) {
                     mutableActive.value = false
                     mutableService.value = null
+                    onDisconnected(service)
                 }
             }
         })
