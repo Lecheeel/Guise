@@ -236,6 +236,8 @@
     <string name="settings_app_actions">应用操作</string>
     <string name="settings_fields_configured">已配置 %1$d 项</string>
     <string name="profile_search_fields">搜索配置项</string>
+    <string name="section_expanded">已展开</string>
+    <string name="section_collapsed">已折叠</string>
     <string name="profile_clear_field_search">清除配置项搜索</string>
     <string name="profile_configured_only">仅已配置</string>
     <string name="profile_no_matching_fields">没有匹配的配置项</string>

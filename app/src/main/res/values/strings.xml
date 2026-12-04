@@ -239,6 +239,8 @@
     <string name="settings_app_actions">App actions</string>
     <string name="settings_fields_configured">%1$d fields configured</string>
     <string name="profile_search_fields">Search profile fields</string>
+    <string name="section_expanded">Expanded</string>
+    <string name="section_collapsed">Collapsed</string>
     <string name="profile_clear_field_search">Clear field search</string>
     <string name="profile_configured_only">Configured only</string>
     <string name="profile_no_matching_fields">No matching profile fields</string>

@@ -1,7 +1,12 @@
 package io.github.lecheeel.guise.ui.screen.profile
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,8 +49,8 @@ fun DefaultProfileRoute() {
             navigationIcon = { ArrowBackButton(onBack = editor.back) },
             actions = {
                 if (profile.isAvailable) {
-                    TextButton(onClick = { state.update(HookProfiles.Empty) }, enabled = !editor.saving) {
-                        Text(stringResource(R.string.settings_reset_all))
+                    IconButton(onClick = { state.update(HookProfiles.Empty) }, enabled = !editor.saving) {
+                        Icon(Icons.Outlined.ClearAll, stringResource(R.string.settings_reset_all))
                     }
                 }
                 TextButton(enabled = changed && !editor.saving, onClick = editor.save) {
@@ -58,7 +63,7 @@ fun DefaultProfileRoute() {
             state = state,
             enabled = !editor.saving,
             description = stringResource(R.string.settings_profile_detail),
-            modifier = Modifier.padding(padding)
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding)
         )
     }
 }

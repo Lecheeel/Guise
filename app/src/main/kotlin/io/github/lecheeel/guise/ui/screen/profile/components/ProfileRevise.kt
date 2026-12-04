@@ -4,9 +4,10 @@ import android.os.Bundle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,12 +16,16 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -63,6 +68,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,6 +110,7 @@ internal fun ProfileRevise(
     var expanded by rememberSaveable { mutableStateOf(sections.firstOrNull()?.header?.title) }
     var query by rememberSaveable { mutableStateOf("") }
     var configuredOnly by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
     val focus = LocalFocusManager.current
     val terms = remember(query) { profileFieldSearchKey(query).split(' ').filter { it.isNotEmpty() } }
     val filtering = terms.isNotEmpty() || configuredOnly
@@ -120,92 +127,114 @@ internal fun ProfileRevise(
         state.edit(editor)
     }
 
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 680.dp).fillMaxWidth(), contentPadding = PaddingValues(bottom = 20.dp)) {
-            headerContent?.let { item(key = "header") { it() } }
+    fun search(text: String) {
+        listState.requestScrollToItem(0)
+        query = text
+    }
+
+    val controls = @Composable {
+        Column {
+            headerContent?.invoke()
             description?.let {
-                item(key = "description") {
-                    Text(it, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                }
+                Text(it, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
             }
-            item(key = "templates") {
-                ListItem(
-                    content = { Text(stringResource(R.string.templates_title)) },
-                    leadingContent = { Icon(Icons.Outlined.Bookmarks, null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                    modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { edit(ProfileReviseEditor.Templates) },
+            ListItem(
+                content = { Text(stringResource(R.string.templates_title)) },
+                leadingContent = { Icon(Icons.Outlined.Bookmarks, null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { edit(ProfileReviseEditor.Templates) },
+            )
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = ::search,
+                    label = { Text(stringResource(R.string.profile_search_fields)) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { search("") }) {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.profile_clear_field_search))
+                            }
+                        }
+                    } else null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FilterChip(
+                    selected = configuredOnly,
+                    onClick = {
+                        listState.requestScrollToItem(0)
+                        configuredOnly = !configuredOnly
+                    },
+                    label = { Text(stringResource(R.string.profile_configured_only)) },
                 )
             }
-            item(key = "search") {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = { Text(stringResource(R.string.profile_search_fields)) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = if (query.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.profile_clear_field_search))
-                                }
-                            }
-                        } else null,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    FilterChip(
-                        selected = configuredOnly,
-                        onClick = { configuredOnly = !configuredOnly },
-                        label = { Text(stringResource(R.string.profile_configured_only)) },
-                    )
+        }
+    }
+    BoxWithConstraints(modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+        val wide = maxWidth >= 840.dp
+        Row(Modifier.widthIn(max = if (wide) 1120.dp else 680.dp).fillMaxWidth()) {
+            if (wide) {
+                Column(Modifier.width(352.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                    controls()
                 }
             }
-            if (visible.isEmpty()) {
-                item(key = "empty") {
-                    Text(stringResource(R.string.profile_no_matching_fields), Modifier.padding(16.dp))
-                }
-            }
-            visible.forEach { (section, entries) ->
-                val heading = section.header
-                val count = section.entries.count { it is ProfileReviseEditor.Editor<*> && it.isEdited(profile) }
-                val showFields = filtering || expanded == heading.title
-                item(key = "group-${heading.title}") {
-                    HorizontalDivider()
-                    ListItem(
-                        content = { Text(stringResource(heading.title), style = MaterialTheme.typography.titleMedium) },
-                        supportingContent = {
-                            if (count > 0) Text(stringResource(R.string.settings_fields_configured, count))
-                        },
-                        trailingContent = {
-                            if (!filtering) {
-                                Icon(if (showFields) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
-                            }
-                        },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.fillMaxWidth().semantics { heading() }.then(
-                            if (filtering) Modifier else Modifier.clickable(role = Role.Button) {
-                                expanded = if (showFields) null else heading.title
-                            },
-                        ),
-                    )
-                }
-                if (showFields) {
-                    items(entries, key = { "field-${heading.title}-${it.title}" }) { editor ->
-                        if (editor is ProfileReviseEditor.Editor<*>) {
-                            EditorRow(editor, state, profile, enabled, onEdit = { edit(editor) })
-                        } else {
-                            ListItem(
-                                content = { Text(stringResource(editor.title)) },
-                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                                modifier = Modifier.padding(start = 12.dp)
-                                    .clickable(enabled = enabled, role = Role.Button) { edit(editor) },
-                            )
-                        }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                state = listState,
+                contentPadding = PaddingValues(bottom = 20.dp),
+            ) {
+                if (!wide) item(key = "controls") { controls() }
+                if (visible.isEmpty()) {
+                    item(key = "empty") {
+                        Text(stringResource(R.string.profile_no_matching_fields), Modifier.padding(16.dp))
                     }
-                    if (!filtering) heading.portalDetail?.let { detail ->
-                        item(key = "portal-${heading.title}") { PortalLink(detail) }
+                }
+                visible.forEach { (section, entries) ->
+                    val header = section.header
+                    val count = section.entries.count { it is ProfileReviseEditor.Editor<*> && it.isEdited(profile) }
+                    val showFields = filtering || expanded == header.title
+                    item(key = "group-${header.title}") {
+                        val headingModifier = Modifier.fillMaxWidth().semantics { heading() }
+                        val disclosure = if (filtering) headingModifier else {
+                            val expansionState = stringResource(if (showFields) R.string.section_expanded else R.string.section_collapsed)
+                            headingModifier.semantics { stateDescription = expansionState }.clickable(role = Role.Button) {
+                                expanded = if (showFields) null else header.title
+                            }
+                        }
+                        HorizontalDivider()
+                        ListItem(
+                            content = { Text(stringResource(header.title), style = MaterialTheme.typography.titleMedium) },
+                            supportingContent = {
+                                if (count > 0) Text(stringResource(R.string.settings_fields_configured, count))
+                            },
+                            trailingContent = {
+                                if (!filtering) {
+                                    Icon(if (showFields) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                                }
+                            },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            modifier = disclosure,
+                        )
+                    }
+                    if (showFields) {
+                        items(entries, key = { "field-${header.title}-${it.title}" }) { editor ->
+                            if (editor is ProfileReviseEditor.Editor<*>) {
+                                EditorRow(editor, state, profile, enabled, onEdit = { edit(editor) })
+                            } else {
+                                ListItem(
+                                    content = { Text(stringResource(editor.title)) },
+                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                                    modifier = Modifier.padding(start = 12.dp)
+                                        .clickable(enabled = enabled, role = Role.Button) { edit(editor) },
+                                )
+                            }
+                        }
+                        if (!filtering) header.portalDetail?.let { detail ->
+                            item(key = "portal-${header.title}") { PortalLink(detail) }
+                        }
                     }
                 }
             }

@@ -1,11 +1,16 @@
 package io.github.lecheeel.guise
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +23,7 @@ import androidx.compose.ui.test.performTextReplacement
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.GlobalContext
@@ -34,11 +40,15 @@ class ProfileFieldSearchTest {
         try {
             store.setDefaultProfile(initial)
             compose.onNodeWithText(label(R.string.dashboard_shared_profile)).performScrollTo().performClick()
+            compose.onNodeWithContentDescription(label(R.string.settings_reset_all)).assertIsDisplayed()
             val search = compose.onNodeWithText(label(R.string.profile_search_fields))
             search.performTextInput("ＤＰＩ")
             search.performImeAction()
             val dpi = label(R.string.density_dpi)
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText(dpi))
+            fieldList.performScrollToNode(hasText(dpi))
+            if (compose.activity.resources.configuration.screenWidthDp >= 840) {
+                assertTrue(compose.onNodeWithText(dpi).fetchSemanticsNode().positionInRoot.x > search.fetchSemanticsNode().positionInRoot.x)
+            }
             compose.onNodeWithText(label(R.string.system_properties)).assertDoesNotExist()
             compose.onNodeWithText(dpi).performClick()
 
@@ -56,7 +66,7 @@ class ProfileFieldSearchTest {
             search.performScrollTo().assertIsDisplayed()
             compose.onNodeWithContentDescription(label(R.string.profile_clear_field_search)).performClick()
             compose.onNodeWithText(label(R.string.profile_configured_only)).performScrollTo().performClick().assertIsSelected()
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Keep my Wi-Fi"))
+            fieldList.performScrollToNode(hasText("Keep my Wi-Fi"))
             compose.onNodeWithText(label(R.string.brand)).assertDoesNotExist()
             compose.onNodeWithText(label(R.string.settings_save)).performClick()
             compose.waitUntil(5_000) { store.configuration.value.profile == initial.copy(densityDpi = 288) }
@@ -68,21 +78,31 @@ class ProfileFieldSearchTest {
     @Test
     fun deviceEditorSearchFiltersUnsupportedFieldsAndFindsCarrierPresets() {
         compose.onNodeWithText(label(R.string.device_profile_title)).performScrollTo().performClick()
+        compose.onNode(hasText(label(R.string.device_profile_enable)) and isToggleable())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        val section = hasText(label(R.string.profile_carrier_title)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        fieldList.performScrollToNode(section)
+        compose.onNode(section)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, label(R.string.section_expanded)))
+            .performClick()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, label(R.string.section_collapsed)))
         val search = compose.onNodeWithText(label(R.string.profile_search_fields))
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText(label(R.string.profile_search_fields)))
+        search.performScrollTo()
         search.performTextInput("DPI")
         search.performImeAction()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText(label(R.string.profile_no_matching_fields)))
+        fieldList.performScrollToNode(hasText(label(R.string.profile_no_matching_fields)))
         compose.onNodeWithText(label(R.string.profile_no_matching_fields)).assertIsDisplayed()
         compose.onNodeWithContentDescription(label(R.string.profile_clear_field_search)).performClick()
         val carrierPreset = label(R.string.profile_carrier_preset)
         search.performTextInput(carrierPreset)
         search.performImeAction()
         val presetRow = hasText(carrierPreset) and !hasSetTextAction()
-        compose.onNode(hasScrollAction()).performScrollToNode(presetRow)
+        fieldList.performScrollToNode(presetRow)
         compose.onNode(presetRow).performClick()
         compose.onNodeWithText(label(R.string.profile_carrier_search)).assertIsDisplayed()
     }
+
+    private val fieldList get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
 
     private fun label(id: Int) = compose.activity.getString(id)
 }

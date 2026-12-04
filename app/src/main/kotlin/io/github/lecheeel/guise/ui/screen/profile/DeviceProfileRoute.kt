@@ -1,8 +1,14 @@
 package io.github.lecheeel.guise.ui.screen.profile
 
 import android.os.Build
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -20,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +68,13 @@ fun DeviceProfileRoute() {
     val packageManager = LocalContext.current.packageManager
     val draft = DeviceProfile(enabled, profile)
     val systemSupported = Build.VERSION.SDK_INT >= 31
+    val groups = remember {
+        buildList {
+            addAll(DeviceProfileItems)
+            if (Build.VERSION.SDK_INT >= 30) addAll(DeviceCellProfileItems)
+            if (systemSupported) addAll(DeviceSystemProfileItems)
+        }
+    }
     val devicePackages = remember(packageManager) { packageManager.deviceScopePackages() }
     val missing = devicePackages - approved.orEmpty()
     val changed = draft != configuration.device
@@ -81,8 +95,8 @@ fun DeviceProfileRoute() {
             navigationIcon = { ArrowBackButton(onBack = editor.back) },
             actions = {
                 if (profile.isAvailable) {
-                    TextButton(onClick = { state.update(HookProfiles.Empty) }, enabled = !editor.saving) {
-                        Text(stringResource(R.string.settings_reset_all))
+                    IconButton(onClick = { state.update(HookProfiles.Empty) }, enabled = !editor.saving) {
+                        Icon(Icons.Outlined.ClearAll, stringResource(R.string.settings_reset_all))
                     }
                 }
                 TextButton(enabled = changed && !editor.saving, onClick = editor.save) {
@@ -94,19 +108,16 @@ fun DeviceProfileRoute() {
         ProfileRevise(
             state = state,
             enabled = !editor.saving,
-            modifier = Modifier.padding(padding),
-            groups = buildList {
-                addAll(DeviceProfileItems)
-                if (Build.VERSION.SDK_INT >= 30) addAll(DeviceCellProfileItems)
-                if (systemSupported) addAll(DeviceSystemProfileItems)
-            },
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            groups = groups,
             simulateSimPresence = false,
             templateKind = ProfileTemplateKind.DEVICE,
             headerContent = {
                 ListItem(
                     content = { Text(stringResource(R.string.device_profile_enable)) },
                     supportingContent = { Text(stringResource(R.string.device_profile_detail)) },
-                    trailingContent = { Switch(checked = enabled, onCheckedChange = { enabled = it }, enabled = !editor.saving) },
+                    trailingContent = { Switch(checked = enabled, onCheckedChange = null, enabled = !editor.saving) },
+                    modifier = Modifier.toggleable(enabled, enabled = !editor.saving, role = Role.Switch) { enabled = it },
                 )
                 if (missing.isNotEmpty()) {
                     ListItem(
