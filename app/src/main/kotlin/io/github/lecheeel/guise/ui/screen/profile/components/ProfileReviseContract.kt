@@ -12,6 +12,7 @@ import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
 import io.github.lecheeel.guise.data.repository.profile.WiFiNameRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.isPhoneNumber
+import io.github.lecheeel.guise.data.repository.profile.normalizePhoneNumber
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import kotlinx.serialization.json.Json
@@ -52,7 +53,7 @@ sealed class ProfileReviseEditor(@get:StringRes val title: Int) : ProfileReviseC
         override val value: Profiles.() -> String? = { simPhoneNumber }
         override val onValueClear: Profiles.() -> Profiles = { copy(simPhoneNumber = null) }
         override val validator: (String?) -> Boolean = { it == null || isPhoneNumber(it) }
-        override fun withValue(profile: Profiles, value: String): Profiles = profile.copy(simPhoneNumber = value)
+        override fun withValue(profile: Profiles, value: String): Profiles = profile.copy(simPhoneNumber = normalizePhoneNumber(value))
     }
 
     class Text(

@@ -75,6 +75,37 @@ class TemplateValuesEditorTest {
     }
 
     @Test
+    fun acceptsArabicDecimalInputAndSavesACanonicalNumber() {
+        val services = GlobalContext.get()
+        val templates = services.get<ProfileTemplateStore>()
+        val profiles = services.get<ModuleStore.Hooker>()
+        val original = profiles.configuration.value
+        val initial = HookProfiles(fontScale = 1.3f)
+        val saved = runBlocking {
+            templates.add("Font " + UUID.randomUUID().toString().take(8), ProfileTemplateKind.APP, initial).first()
+        }
+        try {
+            openTemplate(saved.name, R.string.dashboard_shared_profile)
+            val fontScale = label(R.string.font_scale)
+            searchFor(fontScale)
+            val row = hasText(fontScale) and !hasSetTextAction()
+            fields.performScrollToNode(row)
+            compose.onNode(row).performClick()
+            compose.onNode(hasSetTextAction() and hasText("1.3")).performTextReplacement("١٫٢٥")
+            val value = compose.onNode(hasSetTextAction() and hasText("١٫٢٥"))
+            compose.waitUntil(5_000) { runCatching { value.assertIsDisplayed() }.isSuccess }
+            value.performImeAction()
+            fields.performScrollToNode(row and hasText("1.25"))
+            compose.onNode(hasText(label(R.string.settings_save)) and isEnabled()).performClick()
+            compose.onNodeWithText(label(R.string.settings_save)).assertIsNotEnabled()
+            assertEquals(saved.copy(profile = initial.copy(fontScale = 1.25f)), runBlocking { templates.list().single { it.id == saved.id } })
+            assertEquals(original, profiles.configuration.value)
+        } finally {
+            runBlocking { templates.remove(saved.id) }
+        }
+    }
+
+    @Test
     fun emptyDeviceTemplateDraftCanBeDiscardedAndKeepsItsSavedValues() {
         val services = GlobalContext.get()
         val templates = services.get<ProfileTemplateStore>()

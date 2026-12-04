@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise
 
+import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -110,8 +111,9 @@ class PredictiveNavigationTest {
             val capturePosition = capture.fetchSemanticsNode().positionInRoot
             val historyPosition = history.fetchSemanticsNode().positionInRoot
             if (compose.activity.resources.configuration.screenWidthDp >= 840) {
-                assertTrue(environmentTab.fetchSemanticsNode().positionInRoot.x < capturePosition.x)
-                assertTrue(historyPosition.x > capturePosition.x)
+                val rtl = compose.activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                assertTrue((environmentTab.fetchSemanticsNode().positionInRoot.x > capturePosition.x) == rtl)
+                assertTrue((capturePosition.x > historyPosition.x) == rtl)
             } else {
                 assertTrue(environmentTab.fetchSemanticsNode().positionInRoot.y > capturePosition.y)
                 assertTrue(historyPosition.y > capturePosition.y)

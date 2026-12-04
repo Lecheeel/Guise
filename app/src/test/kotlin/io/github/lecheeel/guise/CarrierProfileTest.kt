@@ -71,7 +71,10 @@ class CarrierProfileTest {
         assertTrue(checkNotNull(japan.generate(Random(42))).matches(Regex("\\+8190[0-9]{8}")))
         assertTrue(isPhoneNumber("090-1234-5678"))
         assertEquals("+819012345678", normalizePhoneNumber(" +81 (90) 1234-5678 "))
+        assertEquals("+12025550123", normalizePhoneNumber(" +١ (۲۰۲) ٥٥٥-٠١٢٣ "))
+        assertTrue(isPhoneNumber("+١٢٠٢٥٥٥٠١٢٣"))
         assertFalse(isPhoneNumber("+08123456789"))
+        assertFalse(isPhoneNumber("+٠٨١٢٣٤٥٦٧٨٩"))
         assertFalse(isPhoneNumber("12345"))
     }
 }

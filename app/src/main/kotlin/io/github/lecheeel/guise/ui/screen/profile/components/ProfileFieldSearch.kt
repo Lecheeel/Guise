@@ -4,9 +4,12 @@ import java.text.Normalizer
 import java.util.Locale
 
 private val wordSeparator = Regex("[^\\p{L}\\p{N}]+")
+private val arabicMarks = Regex("[\u0640\u064B-\u065F\u0670]")
 
-internal fun profileFieldSearchKey(text: String): String =
-    wordSeparator.replace(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(Locale.ROOT), " ").trim()
+internal fun profileFieldSearchKey(text: String): String {
+    val normalized = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+    return wordSeparator.replace(arabicMarks.replace(normalized, ""), " ").trim()
+}
 
 internal data class ProfileEditorSection(
     val header: ProfileReviseHeader,

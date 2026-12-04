@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.data.repository.profile
 
 import android.content.res.AssetManager
+import io.github.lecheeel.guise.util.asciiDecimalDigits
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.random.Random
@@ -8,7 +9,7 @@ import kotlin.random.Random
 private val phonePattern = Regex("[0-9]{6,15}|\\+[1-9][0-9]{5,14}")
 
 internal fun normalizePhoneNumber(value: String): String =
-    value.trim().filterNot { it in " -()" }
+    value.trim().filterNot { it in " -()" }.asciiDecimalDigits()
 
 internal fun isPhoneNumber(value: String): Boolean = phonePattern.matches(normalizePhoneNumber(value))
 

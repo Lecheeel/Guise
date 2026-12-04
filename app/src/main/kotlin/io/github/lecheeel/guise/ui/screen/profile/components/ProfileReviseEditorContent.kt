@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -46,11 +47,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo
 import io.github.lecheeel.guise.ui.style.OutlinedTextFieldTransparentBorderColor
+import io.github.lecheeel.guise.util.asciiDecimalDigits
 import org.koin.compose.koinInject
 
 
@@ -63,6 +66,7 @@ private fun BasicTextReviseEditor(
     suggestRepo: ProfilesSuggestRepo?,
     validator: (String) -> Boolean = { true },
     keyboardType: KeyboardType = KeyboardType.Text,
+    number: Boolean = false,
     multiline: Boolean = false,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -93,6 +97,7 @@ private fun BasicTextReviseEditor(
             .fillMaxWidth()
             .focusRequester(focusRequester),
         placeholder = { Text(text = placeholder) },
+        textStyle = if (number) LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
         trailingIcon = trailingIcon,
         singleLine = !multiline,
         isError = !valid,
@@ -223,14 +228,17 @@ fun ProfileReviseEditor.Text.EditorContent(
 @Composable
 fun <T : Number> ProfileReviseEditor.TextNumber<T>.EditorContent(state: ProfileReviseState, placeholders: Profiles) {
     val profiles by state.profilesState
+    fun parse(input: String): T? =
+        stringToNumber(input.asciiDecimalDigits().replace('\u066B', '.').replace('\u2212', '-'))
     BasicTextReviseEditor(
         value = value.invoke(profiles)?.toString(),
-        onDone = { state.updateAndDone(onValueChange.invoke(profiles, stringToNumber(it ?: ""))) },
+        onDone = { state.updateAndDone(onValueChange.invoke(profiles, it?.let(::parse))) },
         label = stringResource(title),
         placeholder = value(placeholders)?.let(display).orEmpty(),
         suggestRepo = suggestRepo,
-        validator = { validator.invoke(stringToNumber(it)) },
-        keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number
+        validator = { validator.invoke(parse(it)) },
+        keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
+        number = true,
     )
 }
 

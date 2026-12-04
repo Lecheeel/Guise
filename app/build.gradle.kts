@@ -86,7 +86,7 @@ android {
         buildConfig = true
     }
     androidResources {
-        localeFilters += listOf("en", "zh-rCN", "ja")
+        localeFilters += listOf("en", "zh-rCN", "ja", "ar")
     }
     splits {
         abi {
