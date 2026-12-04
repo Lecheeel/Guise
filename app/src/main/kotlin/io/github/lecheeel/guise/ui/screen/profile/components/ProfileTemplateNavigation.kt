@@ -48,6 +48,7 @@ internal class TemplateLibraryModel(
         .flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>()
     private val state = MutableStateFlow<TemplateLibraryState>(TemplateLibraryState.Loading)
     val library = state.asStateFlow()
+    var reviewedImport: Pair<TemplateImport, List<ProfileTemplate>>? = null
 
     init {
         load()

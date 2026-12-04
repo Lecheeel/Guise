@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -47,6 +49,29 @@ import java.util.UUID
 class ProfileTemplateTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun templateLinkRequiresHttpsBeforeDownloading() {
+        lateinit var nav: NavHostController
+        compose.setContent {
+            nav = rememberNavController()
+            GuiseApp(navController = nav)
+        }
+        compose.runOnIdle { nav.navigate(DefaultProfileDestination) }
+        openTemplates()
+        compose.onNode(hasText(label(R.string.template_import)) and isEnabled()).performClick()
+        compose.onNodeWithText(label(R.string.template_import_link)).performClick()
+        val link = compose.onNodeWithText(label(R.string.template_link_address))
+        val review = compose.onNodeWithText(label(R.string.template_link_review)).assertIsNotEnabled()
+        link.performTextReplacement("http://example.org/templates.json")
+        review.assertIsNotEnabled()
+        link.performTextReplacement("https://name@example.org/templates.json")
+        review.assertIsNotEnabled()
+        link.performTextReplacement("https://example.org/templates.json")
+        review.assertIsEnabled()
+        compose.onNodeWithText(label(android.R.string.cancel)).performClick()
+        compose.onNodeWithText(label(R.string.templates_title)).assertIsDisplayed()
+    }
 
     @Test
     fun builtInNetworkPresetPreviewsSupportedFieldsWithoutChangingOtherDeviceSettings() {
@@ -259,6 +284,7 @@ class ProfileTemplateTest {
             compose.runOnIdle { nav.navigate(DefaultProfileDestination) }
             openTemplates()
             compose.onNode(hasText(label(R.string.template_import)) and isEnabled()).performClick()
+            compose.onNodeWithText(label(R.string.template_import_file)).performClick()
             awaitText(label(R.string.template_import_preview))
             compose.onNodeWithText(compose.activity.getString(R.string.template_import_counts, 1, 2)).assertIsDisplayed()
             assertEquals(null, runBlocking { templates.list().firstOrNull { it.id == added.id } })

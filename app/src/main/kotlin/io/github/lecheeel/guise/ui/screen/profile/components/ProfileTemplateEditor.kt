@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.ui.screen.profile.components
 
 import android.net.Uri
+import android.os.Parcelable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -44,22 +46,32 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.DuplicateProfileTemplateName
+import io.github.lecheeel.guise.data.repository.profile.MAX_TEMPLATE_LINK_LENGTH
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateLink
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateTransfer
+import io.github.lecheeel.guise.data.repository.profile.parseTemplateLink
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.ui.LocalShowMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.parcelize.Parcelize
+
+internal enum class TemplateImportType { FILE, LINK }
+
+@Parcelize
+internal data class TemplateImport(val type: TemplateImportType, val value: String) : Parcelable
 
 @Composable
 internal fun ProfileTemplateEditor(
@@ -87,11 +99,14 @@ internal fun ProfileTemplateEditor(
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
     var duplicate by rememberSaveable { mutableStateOf(false) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
-    var importUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var source by rememberSaveable { mutableStateOf<TemplateImport?>(null) }
+    var linkInput by rememberSaveable { mutableStateOf<String?>(null) }
+    var linkFailed by rememberSaveable { mutableStateOf(false) }
+    var importMenu by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<List<ProfileTemplate>?>(null) }
 
     val selectTemplateFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) importUri = uri
+        if (uri != null) source = TemplateImport(TemplateImportType.FILE, uri.toString())
     }
     val exportTemplates = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -112,22 +127,42 @@ internal fun ProfileTemplateEditor(
         }
     }
 
-    LaunchedEffect(importUri, kind, resolver) {
+    fun clearImport() {
+        source = null
         pendingImport = null
-        val uri = importUri ?: return@LaunchedEffect
+        model.reviewedImport = null
+    }
+
+    LaunchedEffect(source, kind, resolver) {
+        val request = source ?: return@LaunchedEffect
+        val cached = model.reviewedImport?.takeIf { it.first == request }?.second
+        if (cached != null) {
+            pendingImport = cached
+            return@LaunchedEffect
+        }
         try {
-            val incoming = withContext(Dispatchers.IO) {
-                checkNotNull(resolver.openInputStream(uri)).use(ProfileTemplateTransfer::read).filter { it.kind == kind }
+            val templates = when (request.type) {
+                TemplateImportType.LINK -> ProfileTemplateLink().read(request.value)
+                TemplateImportType.FILE -> withContext(Dispatchers.IO) {
+                    checkNotNull(resolver.openInputStream(Uri.parse(request.value))).use(ProfileTemplateTransfer::read)
+                }
             }
+            val incoming = templates.filter { it.kind == kind }
             if (incoming.isEmpty()) {
-                importUri = null
+                clearImport()
                 showMessage(R.string.template_import_kind_empty)
-            } else pendingImport = incoming
+            } else {
+                model.reviewedImport = request to incoming
+                pendingImport = incoming
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            importUri = null
-            showMessage(R.string.template_import_failed)
+            clearImport()
+            if (request.type == TemplateImportType.LINK) {
+                linkInput = request.value
+                linkFailed = true
+            } else showMessage(R.string.template_import_failed)
         }
     }
 
@@ -150,7 +185,7 @@ internal fun ProfileTemplateEditor(
         }
     }
 
-    val reading = importUri != null && pendingImport == null
+    val reading = source != null && pendingImport == null
     val busy = reading || writing
     Column(modifier.fillMaxHeight()) {
         FlowRow(Modifier.padding(horizontal = 8.dp)) {
@@ -162,10 +197,22 @@ internal fun ProfileTemplateEditor(
                 },
                 enabled = visible != null && capture.isAvailable && !busy,
             ) { Text(stringResource(R.string.template_save_current)) }
-            TextButton(
-                onClick = { selectTemplateFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                enabled = visible != null && !busy,
-            ) { Text(stringResource(R.string.template_import)) }
+            Box {
+                TextButton(onClick = { importMenu = true }, enabled = visible != null && !busy) {
+                    Text(stringResource(R.string.template_import))
+                }
+                DropdownMenu(expanded = importMenu, onDismissRequest = { importMenu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.template_import_file)) }, onClick = {
+                        importMenu = false
+                        selectTemplateFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.template_import_link)) }, onClick = {
+                        importMenu = false
+                        linkInput = ""
+                        linkFailed = false
+                    })
+                }
+            }
             TextButton(
                 onClick = { exportTemplates.launch("guise-${if (kind == ProfileTemplateKind.APP) "app" else "device"}-templates.json") },
                 enabled = visible?.isNotEmpty() == true && !busy,
@@ -220,16 +267,46 @@ internal fun ProfileTemplateEditor(
             names = newTemplates.map(ProfileTemplate::name),
             skipped = incoming.size - newTemplates.size,
             busy = writing,
-            onDismiss = {
-                importUri = null
-                pendingImport = null
-            },
+            onDismiss = ::clearImport,
             onConfirm = {
                 update({ store.merge(newTemplates) }) {
-                    importUri = null
-                    pendingImport = null
+                    clearImport()
                     showMessage(R.string.template_imported)
                 }
+            },
+        )
+    }
+
+    linkInput?.let { link ->
+        val valid = remember(link) { runCatching { parseTemplateLink(link) }.isSuccess }
+        AlertDialog(
+            onDismissRequest = { linkInput = null },
+            title = { Text(stringResource(R.string.template_import_link)) },
+            text = {
+                OutlinedTextField(
+                    value = link,
+                    onValueChange = {
+                        if (it.length <= MAX_TEMPLATE_LINK_LENGTH) {
+                            linkInput = it
+                            linkFailed = false
+                        }
+                    },
+                    label = { Text(stringResource(R.string.template_link_address)) },
+                    supportingText = {
+                        Text(stringResource(if (linkFailed) R.string.template_import_link_failed else R.string.template_link_detail))
+                    },
+                    isError = linkFailed,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            dismissButton = { TextButton(onClick = { linkInput = null }) { Text(stringResource(android.R.string.cancel)) } },
+            confirmButton = {
+                TextButton(enabled = valid && !busy, onClick = {
+                    linkInput = null
+                    source = TemplateImport(TemplateImportType.LINK, link.trim())
+                }) { Text(stringResource(R.string.template_link_review)) }
             },
         )
     }
