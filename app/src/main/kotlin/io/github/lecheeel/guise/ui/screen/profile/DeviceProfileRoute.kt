@@ -30,6 +30,7 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
+import io.github.lecheeel.guise.ui.screen.profile.components.DeviceCellProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.components.DeviceProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.components.DeviceSystemProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileRevise
@@ -85,7 +86,11 @@ fun DeviceProfileRoute() {
         ProfileRevise(
             state = state,
             modifier = Modifier.padding(padding),
-            groups = if (systemSupported) DeviceProfileItems + DeviceSystemProfileItems else DeviceProfileItems,
+            groups = buildList {
+                addAll(DeviceProfileItems)
+                if (Build.VERSION.SDK_INT >= 30) addAll(DeviceCellProfileItems)
+                if (systemSupported) addAll(DeviceSystemProfileItems)
+            },
             simulateSimPresence = false,
             headerContent = {
                 ListItem(

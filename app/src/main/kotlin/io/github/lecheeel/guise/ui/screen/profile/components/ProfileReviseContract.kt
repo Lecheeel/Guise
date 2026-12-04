@@ -237,15 +237,14 @@ private val hideWifiLocationEditor = ProfileReviseEditor.BooleanEnum(
     onSelectedChange = { copy(disableWifiLocation = it.value) }
 )
 
-private val LocationReviseItems = locationCoordinateItems + listOf(
-    hideWifiLocationEditor,
-    ProfileReviseEditor.BooleanEnum(
-        label = { stringResource(R.string.profile_hide_cell) },
-        value = { disableCellLocation.takeIf { it } },
-        onValueClear = { copy(disableCellLocation = false) },
-        onSelectedChange = { copy(disableCellLocation = it.value) }
-    )
+private val hideCellLocationEditor = ProfileReviseEditor.BooleanEnum(
+    label = { stringResource(R.string.profile_hide_cell) },
+    value = { disableCellLocation.takeIf { it } },
+    onValueClear = { copy(disableCellLocation = false) },
+    onSelectedChange = { copy(disableCellLocation = it.value) }
 )
+
+private val LocationReviseItems = locationCoordinateItems + listOf(hideWifiLocationEditor, hideCellLocationEditor)
 
 private val BaseStationReviseItems = listOf(
     ProfileReviseHeader(R.string.base_station, portalDetail = R.string.profile_portal_cell_detail),
@@ -387,6 +386,8 @@ val ProfilesReviseItemsDef = listOf(
 internal val DeviceProfileItems = listOf(
     (CarrierReviseItems - simPresenceEditor) + mobileNetworkTypeEditor,
 )
+
+internal val DeviceCellProfileItems = listOf(BaseStationReviseItems + hideCellLocationEditor)
 
 internal val DeviceSystemProfileItems = listOf(
     listOf(ProfileReviseHeader(R.string.device_profile_wifi)) + wifiEditors + hideWifiLocationEditor,

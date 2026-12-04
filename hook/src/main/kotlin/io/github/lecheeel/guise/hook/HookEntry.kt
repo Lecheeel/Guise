@@ -4,6 +4,7 @@ import android.util.Log
 import android.os.Build
 import android.os.Process
 import io.github.lecheeel.guise.hook.hooker.*
+import io.github.lecheeel.guise.hook.hooker.device.DeviceCellHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceProfileSource
 import io.github.lecheeel.guise.hook.hooker.device.DeviceLocationHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceTelephonyHooker
@@ -25,6 +26,8 @@ class HookEntry : XposedModule() {
             .onFailure { runtime.warn("Device location hook installation failed", it) }
         runCatching { DeviceWifiHooker(runtime, source).install() }
             .onFailure { runtime.warn("Device Wi-Fi hook installation failed", it) }
+        runCatching { DeviceCellHooker(runtime, source).installSystem() }
+            .onFailure { runtime.warn("Device cell callback hook installation failed", it) }
         source.start()
     }
 
@@ -34,6 +37,10 @@ class HookEntry : XposedModule() {
             val source = DeviceProfileSource(runtime) { getRemotePreferences(SharedPreferenceModuleStore.NAME) }
             runCatching { DeviceTelephonyHooker(runtime, source, moduleApplicationInfo.packageName).install() }
                 .onFailure { runtime.warn("Device telephony hook installation failed", it) }
+            if (Build.VERSION.SDK_INT >= 30) {
+                runCatching { DeviceCellHooker(runtime, source).installPhone() }
+                    .onFailure { runtime.warn("Device cell hook installation failed", it) }
+            }
             return
         }
         if (!param.isFirstPackage || !AppScope.supports(param.packageName) ||

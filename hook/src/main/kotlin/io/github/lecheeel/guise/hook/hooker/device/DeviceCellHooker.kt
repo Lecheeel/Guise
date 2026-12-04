@@ -1,7 +1,9 @@
 package io.github.lecheeel.guise.hook.hooker.device
 
+import android.os.Binder
 import android.os.Parcel
 import android.os.Parcelable
+import android.os.Process
 import android.telephony.CellIdentity
 import android.telephony.CellInfo
 import androidx.annotation.RequiresApi
@@ -17,7 +19,7 @@ internal class DeviceCellHooker(
     fun installPhone() {
         val phone = "com.android.phone.PhoneInterfaceManager"
         runtime.after(phone, "getAllCellInfo", "getCellLocation") { value, _ ->
-            overlay(value, source.profile)
+            if (Binder.getCallingUid() != Process.myUid()) overlay(value, source.profile) else value
         }
         installCallback("com.android.internal.telephony.ICellInfoCallback\$Stub\$Proxy", "onCellInfo")
     }
@@ -48,7 +50,7 @@ internal class DeviceCellHooker(
         ) return value
         return when (value) {
             is CellIdentity -> detached(value, CellIdentity.CREATOR).also { setIdentity(it, profile) }
-            is List<*> -> value.map { item ->
+            is List<*> -> if (value.isEmpty()) value else value.map { item ->
                 if (item !is CellInfo) item
                 else detached(item, CellInfo.CREATOR).also { setIdentity(it.cellIdentity, profile) }
             }
