@@ -78,6 +78,14 @@ private fun ScanResult.observation(): BleObservation {
         serviceData = service.mapValues { (_, bytes) -> bytes.boundedHex() },
         elapsedRealtimeNanos = timestampNanos,
         beacon = decodeBeacon(manufacturer, service),
+        advertisementHex = record?.bytes?.takeIf { it.size <= 1_650 }?.toHexString(),
+        legacy = isLegacy,
+        primaryPhy = primaryPhy,
+        secondaryPhy = secondaryPhy,
+        advertisingSid = advertisingSid,
+        periodicAdvertisingInterval = periodicAdvertisingInterval,
+        addressType = if (Build.VERSION.SDK_INT >= 35) device.addressType else null,
+        dataStatus = dataStatus,
     )
 }
 

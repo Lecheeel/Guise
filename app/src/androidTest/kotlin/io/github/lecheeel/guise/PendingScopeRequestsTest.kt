@@ -33,6 +33,7 @@ class PendingScopeRequestsTest {
     private val installed = mutableSetOf(first, second)
     private val profile = HookProfiles(versionCode = 42)
     private val deviceScopes = setOf(DeviceServiceScope.SYSTEM, DeviceServiceScope.PHONE, DeviceServiceScope.XIAOMI_FUSED)
+    private val bluetoothScope = setOf(DeviceServiceScope.ANDROID_BLUETOOTH)
     private val systemScope = setOf(DeviceServiceScope.SYSTEM)
     private val phoneScope = setOf(DeviceServiceScope.PHONE)
     private var configuration = ModuleConfiguration(
@@ -47,7 +48,7 @@ class PendingScopeRequestsTest {
         preferences,
         configuration = current,
         isInstalled = installed::contains,
-        resolveDeviceScopes = { it.intersect(deviceScopes) },
+        resolveDeviceScopes = { it.intersect(deviceScopes + bluetoothScope) },
         submit = { applications, device ->
             if (connected) submitted.add(applications to device)
             connected
@@ -129,6 +130,24 @@ class PendingScopeRequestsTest {
         configuration = configuration.copy(environmentReplay = satelliteReplay())
         requests().onFrameworkAvailable()
         assertEquals(listOf(emptySet<String>() to systemScope, emptySet<String>() to phoneScope), submitted)
+    }
+
+    @Test
+    fun bluetoothReplayQueuesOnlyTheInstalledBluetoothServiceAndKeepsManualScopesSeparate() = runBlocking {
+        val pending = requests()
+        pending.onDeviceProfileSaved(wasEnabled = false)
+        configuration = configuration.copy(environmentReplay = EnvironmentReplay(
+            "bluetooth", 3, HookProfiles.Empty, sessionId = "session", bluetooth = emptyList(),
+        ))
+        pending.onFrameworkAvailable()
+        assertTrue(submitted.isEmpty())
+        connected = true
+        requests().onFrameworkAvailable()
+        pending.onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to bluetoothScope), submitted)
+        configuration = configuration.copy(environmentReplay = null)
+        pending.onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to bluetoothScope, emptySet<String>() to deviceScopes), submitted)
     }
 
     @Test

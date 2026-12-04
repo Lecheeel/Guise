@@ -20,10 +20,13 @@ internal val EnvironmentReplay.requiredDeviceScopes: Set<String>
         }
         if (profile.isLocationAvailable) addAll(DeviceServiceScope.fusedPackages)
         if (cells || replaysCarrier) add(DeviceServiceScope.PHONE)
+        if (bluetooth != null) addAll(DeviceServiceScope.bluetoothPackages)
     }
 
 @Suppress("DEPRECATION")
-internal fun PackageManager.deviceScopePackages(required: Set<String> = DeviceServiceScope.packages): Set<String> = buildSet {
+internal fun PackageManager.deviceScopePackages(
+    required: Set<String> = DeviceServiceScope.manualProfilePackages,
+): Set<String> = buildSet {
     if (DeviceServiceScope.PHONE in required && hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
         add(DeviceServiceScope.PHONE)
     }
@@ -37,4 +40,17 @@ internal fun PackageManager.deviceScopePackages(required: Set<String> = DeviceSe
                 .mapTo(this) { it.packageName }
         }
     }
+    if (required.any { it in DeviceServiceScope.bluetoothPackages }) {
+        bluetoothScopePackages().filterTo(this) { it in required }
+    }
+}
+
+@Suppress("DEPRECATION")
+internal fun PackageManager.bluetoothScopePackages(): Set<String> {
+    if (Build.VERSION.SDK_INT < 34 || !hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) return emptySet()
+    // A migration package may share the Bluetooth UID with the active stack.
+    return queryIntentServices(Intent("android.bluetooth.IBluetooth"), PackageManager.MATCH_SYSTEM_ONLY)
+        .mapNotNullTo(mutableSetOf()) { result ->
+            result.serviceInfo.packageName.takeIf(DeviceServiceScope.bluetoothPackages::contains)
+        }
 }

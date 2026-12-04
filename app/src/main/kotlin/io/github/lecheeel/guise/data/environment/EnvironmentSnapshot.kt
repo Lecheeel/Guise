@@ -112,6 +112,14 @@ internal data class BleObservation(
     val serviceData: Map<String, String>,
     val elapsedRealtimeNanos: Long,
     val beacon: BeaconObservation?,
+    val advertisementHex: String? = null,
+    val legacy: Boolean = true,
+    val primaryPhy: Int = 1,
+    val secondaryPhy: Int = 0,
+    val advertisingSid: Int = 255,
+    val periodicAdvertisingInterval: Int = 0,
+    val addressType: Int? = null,
+    val dataStatus: Int = 0,
 )
 
 @Serializable

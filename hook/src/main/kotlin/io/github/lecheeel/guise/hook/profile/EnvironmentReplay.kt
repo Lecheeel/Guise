@@ -13,6 +13,23 @@ data class EnvironmentReplay(
     val satellites: List<ReplaySatellite>? = null,
     val sessionId: String? = null,
     val gnssMeasurements: GnssEpoch? = null,
+    val bluetooth: List<ReplayBluetoothAdvertisement>? = null,
+)
+
+@Serializable
+data class ReplayBluetoothAdvertisement(
+    val address: String,
+    val rssiDbm: Int,
+    val txPowerDbm: Int?,
+    val connectable: Boolean,
+    val payloadHex: String,
+    val legacy: Boolean = true,
+    val primaryPhy: Int = 1,
+    val secondaryPhy: Int = 0,
+    val advertisingSid: Int = 255,
+    val periodicAdvertisingInterval: Int = 0,
+    val addressType: Int? = null,
+    val dataStatus: Int = 0,
 )
 
 @Serializable

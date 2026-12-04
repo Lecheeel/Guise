@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise
 
 import io.github.lecheeel.guise.client.requiredDeviceScopes
+import io.github.lecheeel.guise.data.environment.BleObservation
 import io.github.lecheeel.guise.data.environment.CarrierObservation
 import io.github.lecheeel.guise.data.environment.CellObservation
 import io.github.lecheeel.guise.data.environment.EnvironmentReading
@@ -38,6 +39,7 @@ class EnvironmentReplayTest {
         assertEquals(emptySet<String>(), replay.requiredDeviceScopes)
         assertEquals(system, replay.copy(satellites = emptyList()).requiredDeviceScopes)
         assertEquals(system, replay.copy(wifi = emptyList()).requiredDeviceScopes)
+        assertEquals(DeviceServiceScope.bluetoothPackages, replay.copy(bluetooth = emptyList()).requiredDeviceScopes)
         assertEquals(phone, replay.copy(profile = HookProfiles(mobileNetType = 13)).requiredDeviceScopes)
         assertEquals(system + phone, replay.copy(cell = ReplayCell("LTE", null)).requiredDeviceScopes)
         assertEquals(system + phone, replay.copy(profile = HookProfiles(disableCellLocation = true)).requiredDeviceScopes)
@@ -81,6 +83,45 @@ class EnvironmentReplayTest {
         assertEquals(emptyList<Any>(), observedEmpty.replay("record", true, true, true, true)?.wifi)
         assertNull(observedEmpty.replay("record", true, false, true, true))
         assertNull(observedEmpty.copy(schemaVersion = 2).replay("record", true, true, true, true))
+    }
+
+    @Test
+    fun recordedBluetoothAdvertisementsRetainRawPayloadAndReadOlderBeaconRecords() {
+        val legacy = Json.decodeFromString<BleObservation>(
+            """{"address":"c2:51:32:01:11:ab","advertisedName":"Test","rssiDbm":-54,"txPowerDbm":-8,"connectable":true,"serviceUuids":["0000feaa-0000-1000-8000-00805f9b34fb"],"manufacturerData":{"76":"021500112233445566778899aabbccddeeff00010002c5"},"serviceData":{"0000feaa-0000-1000-8000-00805f9b34fb":"100001"},"elapsedRealtimeNanos":0,"beacon":null}""",
+        )
+        val extended = legacy.copy(
+            advertisementHex = "020106050954657374", legacy = false, primaryPhy = 3, secondaryPhy = 2,
+            advertisingSid = 6, periodicAdvertisingInterval = 24, addressType = 1, dataStatus = 2,
+        )
+        val snapshot = empty.copy(bluetooth = captured(listOf(legacy, legacy, extended)))
+        val replay = requireNotNull(snapshot.replay("record", false, false, false, false, bluetoothSupported = true))
+        val (restored, recorded) = requireNotNull(replay.bluetooth).also { assertEquals(2, it.size) }
+        assertEquals("C2:51:32:01:11:AB", restored.address)
+        assertEquals("050954657374020af80303aafe1aff4c00021500112233445566778899aabbccddeeff00010002c50616aafe100001",
+            restored.payloadHex)
+        assertEquals(extended.advertisementHex, recorded.payloadHex)
+        assertFalse(recorded.legacy)
+        assertEquals(1, recorded.addressType)
+        assertEquals(2, recorded.dataStatus)
+        assertNull(restored.addressType)
+        assertEquals(listOf(3, 2, 6, 24), listOf(recorded.primaryPhy, recorded.secondaryPhy,
+            recorded.advertisingSid, recorded.periodicAdvertisingInterval))
+        assertNull(snapshot.replay("record", false, false, false, false))
+    }
+
+    @Test
+    fun bluetoothReplayDistinguishesAnEmptyScanFromMissingAndInvalidReadings() {
+        fun replay(reading: EnvironmentReading<List<BleObservation>>) = empty.copy(bluetooth = reading)
+            .replay("record", false, false, false, false, bluetoothSupported = true)
+
+        val inaccessible = BleObservation("02:00:00:00:00:00", null, -55, null, false,
+            emptyList(), emptyMap(), emptyMap(), 0, null)
+        assertNull(replay(captured(listOf(inaccessible))))
+        assertNull(replay(EnvironmentReading(ReadingStatus.PERMISSION_REQUIRED)))
+        assertEquals(emptyList<Any>(), replay(EnvironmentReading(ReadingStatus.EMPTY))?.bluetooth)
+        val corrupted = inaccessible.copy(address = "c2:51:32:01:11:ad", advertisedName = "Test", advertisementHex = "ff09")
+        assertEquals("050954657374", replay(captured(listOf(corrupted)))?.bluetooth?.single()?.payloadHex)
     }
 
     @Test

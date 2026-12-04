@@ -101,6 +101,7 @@ internal fun environmentReplayCoverage(replay: EnvironmentReplay): String {
         if (replay.location != null) add(R.string.environment_gps)
         if (replay.satellites != null) add(R.string.environment_satellites)
         if (replay.gnssMeasurements != null) add(R.string.environment_gnss_raw)
+        if (replay.bluetooth != null) add(R.string.environment_ble)
         if (replay.wifi != null) add(R.string.environment_wifi)
         if (replay.cell != null || profile.disableCellLocation) add(R.string.environment_cells)
         if (replay.replaysCarrier) add(R.string.environment_carriers)

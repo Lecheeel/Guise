@@ -60,8 +60,9 @@ internal class PendingScopeRequests(
         val session = replay?.let { it.sessionId ?: it.recordId }
         val manual = requested.device && current.device.enabled
         // Manual device settings resume after replay, so keep their pending request until then.
-        val devicePackages = if (replay == null && manual) resolveDeviceScopes(DeviceServiceScope.packages)
-        else replayScopesRemaining(replay, requested)
+        val devicePackages = if (replay == null && manual) {
+            resolveDeviceScopes(DeviceServiceScope.manualProfilePackages)
+        } else replayScopesRemaining(replay, requested)
         val pending = Requests(
             allowlist = allowlist.intersect(applications),
             individual = requested.individual.intersect(applications),

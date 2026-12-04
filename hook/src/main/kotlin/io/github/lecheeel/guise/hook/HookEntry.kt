@@ -6,6 +6,7 @@ import android.os.Process
 import android.util.Log
 import io.github.lecheeel.guise.hook.hooker.*
 import io.github.lecheeel.guise.hook.hooker.camera.VirtualCameraHooker
+import io.github.lecheeel.guise.hook.hooker.device.DeviceBluetoothHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceCellHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceGnssMeasurementsHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceProfileSource
@@ -79,6 +80,11 @@ class HookEntry : XposedModule() {
             processName == param.applicationInfo.processName
         ) {
             installPackage(param.packageName, param.classLoader)
+        } else if (param.packageName in DeviceServiceScope.bluetoothPackages) {
+            if (Build.VERSION.SDK_INT >= 34 && Process.myUid() == 1002 &&
+                param.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 &&
+                processName == param.applicationInfo.processName
+            ) installPackage(param.packageName, param.classLoader)
         } else if (param.packageName in DeviceServiceScope.fusedPackages) {
             if (Build.VERSION.SDK_INT >= 31 && Process.myUid() == Process.SYSTEM_UID &&
                 param.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 &&
@@ -96,9 +102,16 @@ class HookEntry : XposedModule() {
         val runtime = runtime(loader, packageName)
         when (packageName) {
             DeviceServiceScope.PHONE -> installPhone(runtime)
+            in DeviceServiceScope.bluetoothPackages -> if (Build.VERSION.SDK_INT >= 34) installBluetooth(runtime)
             in DeviceServiceScope.fusedPackages -> if (Build.VERSION.SDK_INT >= 31) installFusedLocation(runtime)
             else -> installApp(runtime, previousTimezone)
         }
+    }
+
+    @androidx.annotation.RequiresApi(34)
+    private fun installBluetooth(runtime: HookRuntime) {
+        runCatching { DeviceBluetoothHooker(runtime, deviceProfile(runtime)).install() }
+            .onFailure { runtime.warn("Device Bluetooth scan hook installation failed", it) }
     }
 
     private fun installPhone(runtime: HookRuntime) {

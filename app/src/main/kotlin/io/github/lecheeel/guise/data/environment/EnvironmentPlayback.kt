@@ -7,6 +7,7 @@ import android.telephony.TelephonyManager
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.client.ProfileApplyStatus
+import io.github.lecheeel.guise.client.bluetoothScopePackages
 import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ReplayCell
@@ -31,6 +32,7 @@ internal class EnvironmentPlayback(
     private val telephony = packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
     private val wifi = packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI)
     private val gnss = packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS)
+    private val bluetooth by lazy { packageManager.bluetoothScopePackages().isNotEmpty() }
     val configuration get() = store.configuration
 
     fun preview(id: String, snapshot: EnvironmentSnapshot): EnvironmentReplay? = snapshot.replay(
@@ -41,6 +43,7 @@ internal class EnvironmentPlayback(
         carrierSupported = telephony,
         satellitesSupported = Build.VERSION.SDK_INT >= 31 && gnss,
         rawGnssSupported = Build.VERSION.SDK_INT >= 33 && gnss,
+        bluetoothSupported = bluetooth,
     )
 
     suspend fun start(id: String): ProfileApplyStatus = mutation.withLock {
@@ -83,6 +86,7 @@ internal fun EnvironmentSnapshot.replay(
     carrierSupported: Boolean,
     satellitesSupported: Boolean = locationSupported,
     rawGnssSupported: Boolean = satellitesSupported,
+    bluetoothSupported: Boolean = false,
 ): EnvironmentReplay? {
     if (schemaVersion != 1) return null
     val fix = gps.usable()?.takeIf { locationSupported && it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
@@ -97,6 +101,7 @@ internal fun EnvironmentSnapshot.replay(
             ?.take(192)?.toList()?.takeIf { it.isNotEmpty() }
     } else null
     val rawMeasurements = if (rawGnssSupported) gnssMeasurements.usable()?.forReplay() else null
+    val advertisements = if (bluetoothSupported) bluetooth.bluetoothReplay() else null
     // The existing telephony overlay supports the first slot and registered NR, LTE, and 3G/2G identities.
     val carrier = carriers.usable()?.firstOrNull { carrierSupported && (it.slot == 0 || it.slot == null) }
     val cell = cells.usable()?.firstOrNull {
@@ -118,7 +123,8 @@ internal fun EnvironmentSnapshot.replay(
         networkCountryIso = carrier?.networkCountryIso.validCountry(),
         mobileNetType = carrier?.dataNetworkType?.takeIf { it in TelephonyManager.NETWORK_TYPE_GPRS..TelephonyManager.NETWORK_TYPE_NR },
     )
-    if (!profile.isAvailable && scans == null && cell == null && satelliteFrame == null && rawMeasurements == null) return null
+    if (!profile.isAvailable && scans == null && cell == null && satelliteFrame == null &&
+        rawMeasurements == null && advertisements == null) return null
     return EnvironmentReplay(
         recordId = id,
         recordedAt = startedAtMillis,
@@ -135,6 +141,7 @@ internal fun EnvironmentSnapshot.replay(
         cell = cell?.let { ReplayCell(it.radio, (it.mcc.orEmpty() + it.mnc.orEmpty()).validOperator()) },
         satellites = satelliteFrame,
         gnssMeasurements = rawMeasurements,
+        bluetooth = advertisements,
     )
 }
 
