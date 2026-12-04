@@ -60,6 +60,16 @@ internal object DebugApi {
 
     fun execute(request: DebugRequest): JsonElement = when (request.method) {
         "status" -> status()
+        "framework.diagnostics" -> ModuleStatus.service?.let { service ->
+            val diagnostics = FrameworkClient.readDiagnostics(service)
+            buildJsonObject {
+                put("name", diagnostics.name)
+                put("version", diagnostics.version)
+                put("apiVersion", diagnostics.apiVersion)
+                put("approvedPackages", buildJsonArray { diagnostics.approvedPackages.forEach { add(JsonPrimitive(it)) } })
+                put("runningTargets", buildJsonArray { diagnostics.runningTargets.forEach { add(it.toJson()) } })
+            }
+        } ?: JsonNull
         "apps.list" -> listApps(request)
         "apps.get" -> requireNotNull(apps.getAppAsUser(request.targetPackage())) { "Package is not in the app list" }.toJson()
         "profiles.list" -> request.page(store.configuredPackages.sorted(), ::JsonPrimitive)

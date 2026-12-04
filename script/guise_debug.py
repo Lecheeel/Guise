@@ -102,7 +102,9 @@ def main():
     parser.add_argument("-s", "--serial", help="USB serial or wireless IP:port from adb devices")
     parser.add_argument("--user", type=int, default=0, help="Android user ID (default: 0)")
     parser.add_argument("--root", action="store_true", help="run apps.clear-data via su on a rooted test device")
-    parser.add_argument("method", choices=("status", *PACKAGE_METHODS, *LIST_METHODS, *SETTINGS_METHODS, *RELOAD_METHODS))
+    parser.add_argument("method", choices=(
+        "status", "framework.diagnostics", *PACKAGE_METHODS, *LIST_METHODS, *SETTINGS_METHODS, *RELOAD_METHODS,
+    ))
     parser.add_argument("package", nargs="?", help="target Android package name")
     parser.add_argument("--profile", type=Path, help="UTF-8 JSON file for profiles.put or settings.profile.put")
     parser.add_argument("--scope", type=Path, help="UTF-8 JSON scope file for settings.scope.put")

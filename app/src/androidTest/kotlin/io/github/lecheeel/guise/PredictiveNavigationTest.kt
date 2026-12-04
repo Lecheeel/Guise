@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -19,6 +20,7 @@ import io.github.lecheeel.guise.ui.DashboardDestination
 import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.EnvironmentDestination
 import io.github.lecheeel.guise.ui.EnvironmentDetailDestination
+import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.GuiseApp
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import org.junit.Assert.assertEquals
@@ -134,6 +136,16 @@ class PredictiveNavigationTest {
         compose.onNodeWithText(label(R.string.profile_carrier_search)).performTextInput("274/01")
         compose.onNodeWithText("Síminn (27401)", substring = true).performClick()
         compose.onAllNodesWithText("27401").assertCountEquals(2)
+    }
+
+    @Test
+    fun frameworkDiagnosticsOpensFromDashboardWithoutAFramework() {
+        compose.onNodeWithText(label(R.string.framework_diagnostics_title)).performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<FrameworkDiagnosticsDestination>() == true) }
+        compose.onNodeWithText(label(R.string.dashboard_framework_disconnected)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(label(R.string.framework_diagnostics_refresh)).assertIsNotEnabled()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
     }
 
     private fun label(resId: Int) = compose.activity.getString(resId)

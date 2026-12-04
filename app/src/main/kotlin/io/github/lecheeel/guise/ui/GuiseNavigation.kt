@@ -17,6 +17,7 @@ import io.github.lecheeel.guise.ui.screen.environment.EnvironmentDetailRoute
 import io.github.lecheeel.guise.ui.screen.launch.AppearanceRoute
 import io.github.lecheeel.guise.ui.screen.launch.AppScopeRoute
 import io.github.lecheeel.guise.ui.screen.launch.EnvironmentRoute
+import io.github.lecheeel.guise.ui.screen.launch.FrameworkDiagnosticsRoute
 import io.github.lecheeel.guise.ui.screen.launch.MainScreen
 import io.github.lecheeel.guise.ui.screen.launch.ProfileBackupRoute
 import io.github.lecheeel.guise.ui.screen.launch.home.HomeRoute
@@ -28,6 +29,7 @@ import kotlinx.serialization.Serializable
 @Serializable internal data object DashboardDestination
 @Serializable internal data object AppearanceDestination
 @Serializable internal data object ProfileBackupDestination
+@Serializable internal data object FrameworkDiagnosticsDestination
 @Serializable internal data object EnvironmentDestination
 @Serializable internal data class EnvironmentDetailDestination(val recordId: String)
 @Serializable internal data object AppScopeDestination
@@ -62,6 +64,7 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         composable<DashboardDestination> { MainScreen() }
         composable<AppearanceDestination> { AppearanceRoute() }
         composable<ProfileBackupDestination> { ProfileBackupRoute() }
+        composable<FrameworkDiagnosticsDestination> { FrameworkDiagnosticsRoute() }
         composable<EnvironmentDestination> { EnvironmentRoute() }
         composable<EnvironmentDetailDestination> { EnvironmentDetailRoute(it.toRoute<EnvironmentDetailDestination>().recordId) }
         composable<AppScopeDestination> { AppScopeRoute() }

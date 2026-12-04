@@ -32,6 +32,14 @@ object FrameworkClient {
     val approvedPackages = scope.asStateFlow()
     private val profileMutation = Mutex()
 
+    internal fun readDiagnostics(service: XposedService) = FrameworkDiagnostics(
+        name = service.frameworkName,
+        version = service.frameworkVersion,
+        apiVersion = service.apiVersion,
+        approvedPackages = service.scope.sorted(),
+        runningTargets = service.runningTargets.sortedWith(compareBy<HookedTarget> { it.processName }.thenBy { it.pid }),
+    )
+
     internal suspend fun saveProfile(
         store: ModuleStore.Hooker,
         profiles: HookProfiles,
@@ -153,6 +161,14 @@ object FrameworkClient {
         messages.trySend(R.string.scope_failed)
     }
 }
+
+internal data class FrameworkDiagnostics(
+    val name: String,
+    val version: String,
+    val apiVersion: Int,
+    val approvedPackages: List<String>,
+    val runningTargets: List<HookedTarget>,
+)
 
 internal enum class ProfileApplyStatus(val message: Int) {
     SAVED(R.string.settings_saved),

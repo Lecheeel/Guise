@@ -58,6 +58,7 @@ import io.github.lecheeel.guise.ui.DefaultProfileDestination
 import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.EnvironmentDestination
 import io.github.lecheeel.guise.ui.EnvironmentDetailDestination
+import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileBackupDestination
 import io.github.lecheeel.guise.ui.screen.environment.EnvironmentCaptureScreen
@@ -117,13 +118,11 @@ fun MainScreen() {
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                ListItem(
-                    content = {
-                        Text(stringResource(if (active) R.string.dashboard_framework_connected else R.string.dashboard_framework_disconnected))
-                    },
-                    leadingContent = { Icon(if (active) Icons.Outlined.CheckCircle else Icons.Outlined.Info, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+                SettingLink(
+                    if (active) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
+                    stringResource(R.string.framework_diagnostics_title),
+                    stringResource(if (active) R.string.dashboard_framework_connected else R.string.dashboard_framework_disconnected),
+                ) { nav.navigate(FrameworkDiagnosticsDestination) }
             }
         }
     }
