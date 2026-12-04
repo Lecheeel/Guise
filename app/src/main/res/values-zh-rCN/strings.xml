@@ -37,6 +37,7 @@
     <string name="settings_profile">伪装设置</string>
     <string name="settings_tab">伪装</string>
     <string name="navigate_back">返回</string>
+    <string name="profile_app_unavailable">当前无法读取此应用。</string>
     <string name="settings_profile_configured">已配置通用参数</string>
     <string name="settings_profile_empty">默认使用系统值</string>
     <string name="settings_profile_detail">通用参数用于范围内的应用。单应用覆盖可为某个应用单独设置一套参数。</string>
