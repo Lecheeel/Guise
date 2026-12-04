@@ -81,6 +81,15 @@ fun MainScreen() {
             modifier = content.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            if (config.environmentReplay != null) {
+                SettingGroup {
+                    SettingLink(
+                        Icons.Outlined.Sensors,
+                        stringResource(R.string.environment_replay_active),
+                        stringResource(R.string.environment_replay_locked),
+                    ) { nav.navigate(EnvironmentDestination) }
+                }
+            }
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -108,10 +117,15 @@ private fun DashboardAppProfiles(config: ModuleConfiguration, modifier: Modifier
             style = MaterialTheme.typography.titleMedium,
         )
         SettingGroup {
+            val replaying = config.environmentReplay != null
             SettingLink(
                 Icons.Outlined.Tune,
                 stringResource(R.string.dashboard_shared_profile),
-                stringResource(if (config.profile.isAvailable) R.string.settings_profile_configured else R.string.dashboard_system_values),
+                stringResource(when {
+                    replaying -> R.string.environment_replay_paused
+                    config.profile.isAvailable -> R.string.settings_profile_configured
+                    else -> R.string.dashboard_system_values
+                }),
             ) { nav.navigate(DefaultProfileDestination) }
             SettingDivider()
             val scopeSummary = if (config.scope.mode == ScopeMode.ALLOWLIST) {
@@ -126,7 +140,8 @@ private fun DashboardAppProfiles(config: ModuleConfiguration, modifier: Modifier
             SettingLink(
                 Icons.Outlined.Apps,
                 stringResource(R.string.settings_overrides),
-                stringResource(R.string.overrides_summary, config.overrides.size),
+                if (replaying) stringResource(R.string.environment_replay_paused)
+                else stringResource(R.string.overrides_summary, config.overrides.size),
             ) { nav.navigate(AppOverridesDestination) }
             SettingDivider()
             SettingLink(

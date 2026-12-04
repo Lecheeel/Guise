@@ -53,8 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.environment.EnvironmentCollector
+import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
 import io.github.lecheeel.guise.data.environment.EnvironmentRecord
 import io.github.lecheeel.guise.data.environment.EnvironmentStore
 import io.github.lecheeel.guise.data.environment.environmentPermissions
@@ -63,13 +65,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
 internal fun EnvironmentCaptureScreen(onOpenRecord: (String) -> Unit, wide: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val store = remember(context) { EnvironmentStore(context.applicationContext) }
+    val store = koinInject<EnvironmentStore>()
+    val playback = koinInject<EnvironmentPlayback>()
+    val configuration by playback.configuration.collectAsStateWithLifecycle()
+    val replayActions = rememberEnvironmentReplayActions(playback)
     val collector = remember(context) { EnvironmentCollector(context.applicationContext) }
     val scope = rememberCoroutineScope()
     val permissions = remember { environmentPermissions() }
@@ -86,7 +92,7 @@ internal fun EnvironmentCaptureScreen(onOpenRecord: (String) -> Unit, wide: Bool
     var failed by remember { mutableStateOf(false) }
 
     fun capture() {
-        if (captureJob != null) return
+        if (captureJob != null || playback.configuration.value.environmentReplay != null) return
         failed = false
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -119,9 +125,18 @@ internal fun EnvironmentCaptureScreen(onOpenRecord: (String) -> Unit, wide: Bool
         onPauseOrDispose { load.cancel() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { captureJob?.cancel() }
+    val replay = configuration.environmentReplay
+    LaunchedEffect(replay) { if (replay != null) captureJob?.cancel() }
 
     val capturePanel = @Composable {
-        CapturePanel(
+        if (replay != null) EnvironmentReplayPanel(
+            title = stringResource(R.string.environment_replay_active),
+            detail = observationDate(replay.recordedAt) + "\n" + stringResource(R.string.environment_replay_locked),
+            action = stringResource(R.string.environment_replay_stop),
+            enabled = !replayActions.busy,
+            active = true,
+            onAction = { replayActions.stop(replay.recordId) },
+        ) else CapturePanel(
             capturing = captureJob != null,
             failed = failed,
             onStart = {

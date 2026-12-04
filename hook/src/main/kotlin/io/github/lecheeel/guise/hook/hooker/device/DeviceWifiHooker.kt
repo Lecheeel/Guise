@@ -2,9 +2,14 @@ package io.github.lecheeel.guise.hook.hooker.device
 
 import android.net.NetworkCapabilities
 import android.net.TransportInfo
+import android.net.wifi.ScanResult
 import android.net.wifi.WifiInfo
+import android.os.Binder
+import android.os.Process
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.ReplayWifi
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import java.util.concurrent.ConcurrentHashMap
 
@@ -16,6 +21,7 @@ internal class DeviceWifiHooker(
     private val serviceLoaders: MutableSet<ClassLoader>,
 ) {
     private val installed = ConcurrentHashMap.newKeySet<Class<*>>()
+    private val scanAccess = ThreadLocal<ScanAccess>()
 
     fun install() {
         attach(runtime)
@@ -33,9 +39,7 @@ internal class DeviceWifiHooker(
                 val profile = source.profile
                 if (profile.overlaysWifi && original is WifiInfo) overlay(original, profile) else original
             }
-            host.after(type.name, "getScanResults") { original, _ ->
-                if (original is List<*> && source.profile.disableWifiLocation) emptyList<Any>() else original
-            }
+            installScanReplay(host, type.name)
         }
         host.findClass("com.android.server.ConnectivityService")?.takeIf(installed::add)?.let { type ->
             host.after(type.name, "createWithLocationInfoSanitizedIfNecessaryWhenParceled",
@@ -47,6 +51,71 @@ internal class DeviceWifiHooker(
                 val update = overlay(info, profile)
                 if (update === info) return@after original
                 NetworkCapabilities(capabilities).apply { setTransportInfo.invoke(this, update) }
+            }
+        }
+    }
+
+    private fun installScanReplay(host: HookRuntime, service: String) {
+        val checker = "com.android.server.wifi.util.WifiPermissionsUtil"
+        host.findClass(checker)?.takeIf(installed::add)?.let {
+            host.methods(checker, "enforceCanAccessScanResults")
+                .filter { method -> method.returnType == Void.TYPE }
+                .forEach { method ->
+                    host.after(method) { original, _ ->
+                        scanAccess.get()?.authorized = true
+                        original
+                    }
+                }
+        }
+        host.methods(service, "getScanResults").filter { List::class.java.isAssignableFrom(it.returnType) }.forEach { method ->
+            host.around(method) { chain ->
+                val configuration = source.configuration
+                val replay = configuration.replay?.wifi
+                if (replay == null || Binder.getCallingUid() == Process.myUid()) {
+                    val original = chain.proceed()
+                    if (original is List<*> && configuration.profile.disableWifiLocation) emptyList<ScanResult>()
+                    else original
+                } else {
+                    val previous = scanAccess.get()
+                    val access = ScanAccess()
+                    scanAccess.set(access)
+                    try {
+                        val original = chain.proceed()
+                        // Android also returns an empty list for denied callers on some releases.
+                        if (original is List<*> && (access.authorized || original.isNotEmpty())) {
+                            runCatching { scanResults(replay) }.getOrElse {
+                                host.warn("Cannot replay Wi-Fi scan results", it)
+                                original
+                            }
+                        } else original
+                    } finally {
+                        if (previous == null) scanAccess.remove() else scanAccess.set(previous)
+                    }
+                }
+            }
+        }
+    }
+
+    private class ScanAccess(var authorized: Boolean = false)
+
+    private val scanResultConstructor by lazy { ScanResult::class.java.getDeclaredConstructor() }
+    private val scanSsid by lazy { ScanResult::class.java.getField("wifiSsid") }
+
+    @Suppress("DEPRECATION")
+    private fun scanResults(readings: List<ReplayWifi>): List<ScanResult> {
+        val timestampMicros = SystemClock.elapsedRealtimeNanos() / 1_000
+        return readings.map { reading ->
+            scanResultConstructor.newInstance().apply {
+                val name = reading.ssid.orEmpty()
+                SSID = name
+                reading.ssid?.let { ssid ->
+                    fromBytes?.invoke(null, ssid.toByteArray())?.let { scanSsid.set(this, it) }
+                }
+                BSSID = reading.bssid
+                frequency = reading.frequencyMhz
+                level = reading.rssiDbm
+                capabilities = reading.capabilities
+                timestamp = timestampMicros
             }
         }
     }

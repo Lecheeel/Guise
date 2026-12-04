@@ -118,7 +118,7 @@ internal fun ProfileBackupRoute() {
     fun applyBackup(imported: ModuleConfiguration) {
         if (writing) return
         writing = true
-        val sections = checked.toSet()
+        val sections = checked.filterNot { current.environmentReplay != null && it.isApplicationProfile }.toSet()
         val replace = replaceOverrides
         scope.launch {
             try {
@@ -174,12 +174,15 @@ internal fun ProfileBackupRoute() {
                 if (writing || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (imported != null) {
                     Text(stringResource(R.string.backup_preview), style = MaterialTheme.typography.titleLarge)
+                    val replaying = current.environmentReplay != null
+                    val selected = checked.filterNot { replaying && it.isApplicationProfile }.toSet()
+                    if (replaying) Text(stringResource(R.string.environment_replay_locked))
                     BackupSection.entries.forEach { section ->
-                        BackupSectionRow(section, imported, current, section in checked, !writing) { selected ->
-                            checked = ArrayList(if (selected) checked + section else checked - section)
+                        BackupSectionRow(section, imported, current, section in selected, !writing && (!replaying || !section.isApplicationProfile)) { check ->
+                            checked = ArrayList(if (check) checked + section else checked - section)
                         }
                     }
-                    if (BackupSection.OVERRIDES in checked) {
+                    if (BackupSection.OVERRIDES in selected) {
                         ListItem(
                             content = { Text(stringResource(R.string.backup_replace_overrides)) },
                             supportingContent = { Text(stringResource(R.string.backup_replace_overrides_detail)) },
@@ -187,8 +190,8 @@ internal fun ProfileBackupRoute() {
                             modifier = Modifier.toggleable(replaceOverrides, !writing, Role.Checkbox) { replaceOverrides = it },
                         )
                     }
-                    val restored = remember(current, imported, checked, replaceOverrides) {
-                        ProfileBackup.restore(current, imported, checked.toSet(), replaceOverrides)
+                    val restored = remember(current, imported, selected, replaceOverrides) {
+                        ProfileBackup.restore(current, imported, selected, replaceOverrides)
                     }
                     Button(
                         onClick = { applyBackup(imported) },
@@ -200,6 +203,9 @@ internal fun ProfileBackupRoute() {
         }
     }
 }
+
+private val BackupSection.isApplicationProfile: Boolean
+    get() = this == BackupSection.PROFILE || this == BackupSection.OVERRIDES
 
 @Composable
 private fun BackupSectionRow(

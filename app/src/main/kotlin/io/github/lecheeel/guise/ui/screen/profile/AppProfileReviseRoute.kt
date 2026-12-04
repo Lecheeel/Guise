@@ -50,6 +50,10 @@ fun AppProfileReviseRoute(
     val configuration by moduleStore.configuration.collectAsStateWithLifecycle()
     val saved = configuration.overrideFor(packageName)
     val reviseState = rememberProfileReviseState(saved)
+    if (configuration.environmentReplay != null) {
+        ReplayLockedProfileRoute(R.string.settings_overrides)
+        return
+    }
     val profile by reviseState.profilesState
     val changed = profile != saved
     val pm = LocalContext.current.packageManager

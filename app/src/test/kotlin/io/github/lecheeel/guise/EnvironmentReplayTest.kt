@@ -1,0 +1,103 @@
+package io.github.lecheeel.guise
+
+import io.github.lecheeel.guise.data.environment.CarrierObservation
+import io.github.lecheeel.guise.data.environment.CellObservation
+import io.github.lecheeel.guise.data.environment.EnvironmentReading
+import io.github.lecheeel.guise.data.environment.EnvironmentSnapshot
+import io.github.lecheeel.guise.data.environment.GpsFix
+import io.github.lecheeel.guise.data.environment.ReadingStatus
+import io.github.lecheeel.guise.data.environment.WifiObservation
+import io.github.lecheeel.guise.data.environment.replay
+import io.github.lecheeel.guise.data.repository.profile.ProfileBackup
+import io.github.lecheeel.guise.hook.profile.AppScope
+import io.github.lecheeel.guise.hook.profile.DeviceProfile
+import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
+import io.github.lecheeel.guise.hook.profile.changedApprovedAppProfiles
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+
+class EnvironmentReplayTest {
+    @Test
+    fun recordedFieldsSelectSupportedSourcesWithoutInventingAWifiConnection() {
+        val wifi = WifiObservation("Network", "02:01:AB:00:00:01", 2437, -59, "[ESS]", 25)
+        val lte = CellObservation("LTE", 4, true, "234", "15", 100L, 200, 99, 500, listOf(3), -95, 2, 10, true)
+        val carrier = CarrierObservation(4, 0, "23415", "Carrier", "GB", 5, "23430", "Network", "gb", 13, 3, false)
+        val snapshot = empty.copy(
+            gps = captured(GpsFix(35.5, 139.5, 10f, 20.0, 0.5f, 90f, 10, 25, false)),
+            wifi = EnvironmentReading(ReadingStatus.CACHED, listOf(wifi, wifi.copy(rssiDbm = -68))),
+            cells = captured(listOf(lte.copy(registered = false), lte.copy(subscriptionId = 8, cellId = 200L), lte)),
+            carriers = captured(listOf(carrier.copy(slot = 1, simOperator = "44010"), carrier)),
+        )
+
+        val replay = requireNotNull(snapshot.replay("record", true, true, true, true))
+        assertEquals(10f, requireNotNull(replay.location).accuracyMeters)
+        assertEquals(139.5, replay.profile.longitude)
+        assertEquals("02:01:ab:00:00:01", replay.wifi?.single()?.bssid)
+        assertNull(replay.profile.wifiSsid)
+        assertEquals(100L, replay.profile.cid)
+        assertEquals("23415", replay.cell?.operatorCode)
+        assertEquals("23430", replay.profile.networkOperator)
+        assertEquals("gb", replay.profile.simCountryIso)
+    }
+
+    @Test
+    fun deniedUnavailableAndInvalidReadingsDifferFromAnObservedEmptyScan() {
+        val invalid = empty.copy(
+            gps = captured(GpsFix(Double.NaN, 129.0, null, null, null, null, 1, 10, false)),
+            wifi = EnvironmentReading(ReadingStatus.PERMISSION_REQUIRED, listOf(
+                WifiObservation("Network", "02:01:ab:00:00:01", 2437, -50, null, 25),
+            )),
+        )
+        assertNull(invalid.replay("record", true, true, true, true))
+        val observedEmpty = empty.copy(wifi = EnvironmentReading(ReadingStatus.EMPTY))
+        assertEquals(emptyList<Any>(), observedEmpty.replay("record", true, true, true, true)?.wifi)
+        assertNull(observedEmpty.replay("record", true, false, true, true))
+        assertNull(observedEmpty.copy(schemaVersion = 2).replay("record", true, true, true, true))
+    }
+
+    @Test
+    fun playbackPausesEffectiveProfilesAndJournalsApprovedAppsInBothDirections() {
+        val shared = "com.example.shared"
+        val individual = "com.example.individual"
+        val dormant = "com.example.dormant"
+        val before = ModuleConfiguration(
+            profile = HookProfiles(densityDpi = 320),
+            scope = AppScope(allowlist = setOf(shared, individual)),
+            overrides = mapOf(individual to HookProfiles(densityDpi = 288)),
+            device = DeviceProfile(true, HookProfiles(latitude = 12.0)),
+        )
+        val replay = requireNotNull(empty.copy(wifi = EnvironmentReading(ReadingStatus.EMPTY))
+            .replay("record", true, true, true, true))
+        val active = before.copy(environmentReplay = replay)
+        assertFalse(active.hasEffectiveProfile(shared))
+        assertFalse(active.effectiveProfile(individual).isAvailable)
+        assertEquals(before.overrides, active.overrides)
+        assertEquals(HookProfiles.Empty, active.activeDeviceProfile)
+        val approved = setOf(shared, individual, dormant)
+        val paused = setOf(shared, individual)
+        assertEquals(paused, changedApprovedAppProfiles(approved, before, active))
+        assertEquals(paused, changedApprovedAppProfiles(approved, active, before))
+        assertEquals(active, Json.decodeFromString<ModuleConfiguration>(Json.encodeToString(active)))
+        assertEquals(before, active.copy(environmentReplay = null))
+    }
+
+    @Test
+    fun backupOmitsReplaySessionAndRetainsTheStoredSettings() {
+        val before = ModuleConfiguration(profile = HookProfiles(densityDpi = 320))
+        val replay = requireNotNull(empty.copy(wifi = EnvironmentReading(ReadingStatus.EMPTY))
+            .replay("record", true, true, true, true))
+        val output = ByteArrayOutputStream()
+        ProfileBackup.write(output, before.copy(environmentReplay = replay))
+        assertEquals(before, ProfileBackup.read(output.toByteArray().inputStream()))
+    }
+
+    private fun <T> captured(value: T) = EnvironmentReading(ReadingStatus.CAPTURED, value)
+    private fun <T> unavailable() = EnvironmentReading<T>(ReadingStatus.UNAVAILABLE)
+    private val empty = EnvironmentSnapshot(1, 5, unavailable(), unavailable(), unavailable(),
+        unavailable(), unavailable(), unavailable(), unavailable())
+}

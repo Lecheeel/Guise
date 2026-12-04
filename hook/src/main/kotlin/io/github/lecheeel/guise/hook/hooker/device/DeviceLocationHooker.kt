@@ -105,17 +105,28 @@ internal class DeviceLocationHooker(
     }
 
     private fun locationOverlay(): Function<Location, Location>? {
-        val profile = source.profile
+        val configuration = source.configuration
+        val profile = configuration.profile
+        val replay = configuration.replay?.location
         val lat = profile.latitude?.takeIf { it in -90.0..90.0 }
         val lon = profile.longitude?.takeIf { it in -180.0..180.0 }
         if (lat == null && lon == null) return null
         return Function { location ->
-            if (location.isMock && location.extras == null &&
+            if (replay == null && location.isMock && location.extras == null &&
                 (lat == null || location.latitude == lat) && (lon == null || location.longitude == lon)
             ) return@Function location
             Location(location).apply {
                 lat?.let { latitude = it }
                 lon?.let { longitude = it }
+                if (replay != null) {
+                    replay.accuracyMeters?.let { accuracy = it }
+                    replay.altitudeMeters?.let { altitude = it } ?: removeAltitude()
+                    replay.speedMetersPerSecond?.let { speed = it } ?: removeSpeed()
+                    replay.bearingDegrees?.let { bearing = it } ?: removeBearing()
+                    removeVerticalAccuracy()
+                    removeSpeedAccuracy()
+                    removeBearingAccuracy()
+                }
                 extras = null
                 setMock.invoke(this, true)
             }

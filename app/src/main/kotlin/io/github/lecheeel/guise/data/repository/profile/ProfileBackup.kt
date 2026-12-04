@@ -18,13 +18,13 @@ internal object ProfileBackup {
     private data class Backup(val format: String, val version: Int, val configuration: ModuleConfiguration)
 
     fun write(output: OutputStream, configuration: ModuleConfiguration) {
-        output.writeProfileDocument(json.encodeToString(Backup(FORMAT, VERSION, configuration)))
+        output.writeProfileDocument(json.encodeToString(Backup(FORMAT, VERSION, configuration.copy(environmentReplay = null))))
     }
 
     fun read(input: InputStream): ModuleConfiguration {
         val backup = json.decodeFromString<Backup>(input.readProfileDocument())
         require(backup.format == FORMAT && backup.version == VERSION) { "Unsupported backup format" }
-        val configuration = backup.configuration
+        val configuration = backup.configuration.copy(environmentReplay = null)
         val packages = configuration.overrides.keys.asSequence() + configuration.scope.allowlist.orEmpty() + configuration.scope.blocklist
         require(packages.all { it.length <= 255 && packageName.matches(it) }) { "Invalid package name in backup" }
         return configuration

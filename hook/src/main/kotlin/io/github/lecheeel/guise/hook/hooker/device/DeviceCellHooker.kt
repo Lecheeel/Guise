@@ -8,6 +8,7 @@ import android.telephony.CellIdentity
 import android.telephony.CellInfo
 import androidx.annotation.RequiresApi
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.ReplayCell
 import io.github.lecheeel.guise.hook.util.HookRuntime
 
 /** Transform authorized results, including background callbacks, using detached Parcelable copies. */
@@ -19,7 +20,7 @@ internal class DeviceCellHooker(
     fun installPhone() {
         val phone = "com.android.phone.PhoneInterfaceManager"
         runtime.after(phone, "getAllCellInfo", "getCellLocation") { value, _ ->
-            if (Binder.getCallingUid() != Process.myUid()) overlay(value, source.profile) else value
+            if (Binder.getCallingUid() != Process.myUid()) overlay(value) else value
         }
         installCallback("android.telephony.ICellInfoCallback\$Stub\$Proxy", "onCellInfo")
         installCallback("com.android.internal.telephony.ICellInfoCallback\$Stub\$Proxy", "onCellInfo")
@@ -34,13 +35,15 @@ internal class DeviceCellHooker(
         runtime.methods(type, *names).filter { it.parameterCount >= 1 }.forEach { method ->
             runtime.before(method) { chain ->
                 val original = chain.args[0]
-                val updated = overlay(original, source.profile)
+                val updated = overlay(original)
                 if (updated === original) null else chain.args.toTypedArray().also { it[0] = updated }
             }
         }
     }
 
-    private fun overlay(value: Any?, profile: HookProfiles): Any? {
+    private fun overlay(value: Any?): Any? {
+        val configuration = source.configuration
+        val profile = configuration.profile
         if (profile.disableCellLocation) {
             return when (value) {
                 is List<*> -> emptyList<CellInfo>()
@@ -48,6 +51,8 @@ internal class DeviceCellHooker(
                 else -> value
             }
         }
+        val replay = configuration.replay
+        if (replay != null) return replay.cell?.let { overlayReplay(value, it, profile) } ?: value
         if (profile.cid == null && profile.lac == null && profile.pci == null &&
             profile.networkOperator == null && profile.simOperator == null
         ) return value
@@ -61,7 +66,32 @@ internal class DeviceCellHooker(
         }
     }
 
-    private fun setIdentity(identity: CellIdentity, profile: HookProfiles) {
+    private fun overlayReplay(value: Any?, cell: ReplayCell, profile: HookProfiles): Any? {
+        val type = when (cell.radio) {
+            "NR" -> "CellIdentityNr"
+            "LTE" -> "CellIdentityLte"
+            "GSM" -> "CellIdentityGsm"
+            "WCDMA" -> "CellIdentityWcdma"
+            "TD-SCDMA" -> "CellIdentityTdscdma"
+            else -> return value
+        }
+        return when (value) {
+            is CellIdentity -> if (value.javaClass.simpleName == type) {
+                detached(value, CellIdentity.CREATOR).also { setIdentity(it, profile, cell.operatorCode) }
+            } else value
+            is List<*> -> {
+                val index = value.indexOfFirst { it is CellInfo && it.isRegistered && it.cellIdentity.javaClass.simpleName == type }
+                if (index < 0) return value
+                val item = value[index] as CellInfo
+                value.toMutableList().apply {
+                    this[index] = detached(item, CellInfo.CREATOR).also { setIdentity(it.cellIdentity, profile, cell.operatorCode) }
+                }
+            }
+            else -> value
+        }
+    }
+
+    private fun setIdentity(identity: CellIdentity, profile: HookProfiles, operatorCode: String? = profile.networkOperator ?: profile.simOperator) {
         fun int(field: String, value: Long?, max: Long) {
             if (value == null || value !in 0..max) return
             identity.javaClass.getDeclaredField(field).apply {
@@ -92,7 +122,7 @@ internal class DeviceCellHooker(
             }
             else -> return
         }
-        val operator = (profile.networkOperator ?: profile.simOperator)
+        val operator = operatorCode
             ?.takeIf { it.length in 5..6 && it.all { digit -> digit in '0'..'9' } } ?: return
         fun plmn(field: String, value: String) {
             CellIdentity::class.java.getDeclaredField(field).apply {

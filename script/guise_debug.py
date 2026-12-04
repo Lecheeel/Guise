@@ -19,6 +19,7 @@ PACKAGE_METHODS = ("apps.get", "profiles.get", "profiles.put", "profiles.clear",
 LIST_METHODS = ("apps.list", "profiles.list", "profiles.options", "scope.list")
 SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put", "device.get", "device.put")
 RELOAD_METHODS = ("reload.targets", "reload.request")
+REPLAY_METHODS = ("replay.get", "replay.start", "replay.stop")
 
 
 def find_adb():
@@ -103,7 +104,8 @@ def main():
     parser.add_argument("--user", type=int, default=0, help="Android user ID (default: 0)")
     parser.add_argument("--root", action="store_true", help="run apps.clear-data via su on a rooted test device")
     parser.add_argument("method", choices=(
-        "status", "framework.diagnostics", "framework.work", *PACKAGE_METHODS, *LIST_METHODS, *SETTINGS_METHODS, *RELOAD_METHODS,
+        "status", "framework.diagnostics", "framework.work", *PACKAGE_METHODS, *LIST_METHODS,
+        *SETTINGS_METHODS, *RELOAD_METHODS, *REPLAY_METHODS,
     ))
     parser.add_argument("package", nargs="?", help="target Android package name")
     parser.add_argument("--profile", type=Path, help="UTF-8 JSON file for profiles.put or settings.profile.put")
@@ -114,6 +116,7 @@ def main():
     parser.add_argument("--offset", type=int, help="list offset (default: 0)")
     parser.add_argument("--limit", type=int, help="list page size (default: 50, max: 100)")
     parser.add_argument("--pid", type=int, help="running Guise target process from reload.targets")
+    parser.add_argument("--record", help="saved environment record ID for replay.start or replay.stop")
     args = parser.parse_args()
     if args.root and args.method != "apps.clear-data":
         parser.error("--root applies to apps.clear-data")
@@ -127,6 +130,8 @@ def main():
         parser.error("Specify --device for device.put")
     if (args.method == "reload.request") != (args.pid is not None) or (args.pid is not None and args.pid <= 0):
         parser.error("Specify a positive --pid for reload.request")
+    if (args.method in ("replay.start", "replay.stop")) != bool(args.record):
+        parser.error("Specify --record for replay.start or replay.stop")
     if args.kind is not None and args.method not in ("apps.list", "profiles.options"):
         parser.error("--kind applies to apps.list and profiles.options")
     if args.method == "profiles.options" and args.kind is None:
@@ -137,7 +142,8 @@ def main():
         parser.error("--offset and --limit apply to list methods")
 
     request = {"method": args.method}
-    for key, value in (("packageName", args.package), ("pid", args.pid), ("kind", args.kind), ("query", args.query),
+    for key, value in (("packageName", args.package), ("pid", args.pid), ("recordId", args.record),
+                       ("kind", args.kind), ("query", args.query),
                        ("offset", args.offset), ("limit", args.limit)):
         if value is not None:
             request[key] = value

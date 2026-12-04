@@ -2,6 +2,7 @@ package io.github.lecheeel.guise.hook.hooker.device
 
 import android.content.SharedPreferences
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.hook.util.HookRuntime
@@ -20,6 +21,8 @@ internal class DeviceProfileSource(
     initialConfiguration: String? = null,
     private val openPreferences: () -> SharedPreferences,
 ) {
+    data class DeviceConfiguration(val profile: HookProfiles, val replay: EnvironmentReplay?)
+
     private val refreshLock = ReentrantLock()
 
     @Volatile
@@ -30,8 +33,10 @@ internal class DeviceProfileSource(
         private set
 
     @Volatile
-    var profile: HookProfiles = decode(initialConfiguration)
+    var configuration: DeviceConfiguration = decode(initialConfiguration)
         private set
+
+    val profile: HookProfiles get() = configuration.profile
 
     @Synchronized
     fun start(reconcile: (HookProfiles) -> Boolean = { false }) {
@@ -101,7 +106,7 @@ internal class DeviceProfileSource(
                 }
                 val json = SharedPreferenceModuleStore.configurationJson(remote)
                 if (json != configurationJson) {
-                    profile = decode(json)
+                    configuration = decode(json)
                     configurationJson = json
                     runtime.debug("Device profile refreshed in ${runtime.packageName}; notified=$notified")
                 }
@@ -109,7 +114,7 @@ internal class DeviceProfileSource(
                 lastFailure = null
                 reconcileAgain || !listening
             } catch (error: Exception) {
-                profile = HookProfiles.Empty
+                configuration = EMPTY
                 configurationJson = null
                 disconnect()
                 val failure = error.javaClass.name
@@ -139,10 +144,13 @@ internal class DeviceProfileSource(
     }
 
     private companion object {
+        val EMPTY = DeviceConfiguration(HookProfiles.Empty, null)
         const val RETRY_SECONDS = 1L
         const val WATCHDOG_SECONDS = 10L
     }
 
-    private fun decode(value: String?): HookProfiles =
-        value?.let { Json.decodeFromString<ModuleConfiguration>(it).device.active } ?: HookProfiles.Empty
+    private fun decode(value: String?): DeviceConfiguration = value?.let {
+        val configuration = Json.decodeFromString<ModuleConfiguration>(it)
+        DeviceConfiguration(configuration.activeDeviceProfile, configuration.environmentReplay)
+    } ?: EMPTY
 }

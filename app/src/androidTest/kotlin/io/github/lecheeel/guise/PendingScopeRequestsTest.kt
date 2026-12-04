@@ -6,6 +6,7 @@ import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
+import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.profile.ScopeMode
@@ -82,6 +83,20 @@ class PendingScopeRequestsTest {
         pending.onDeviceProfileSaved(wasEnabled = true)
         pending.onFrameworkAvailable()
         assertTrue(submitted.isEmpty())
+    }
+
+    @Test
+    fun disconnectedReplayQueuesDeviceScopeAndPreservesExistingAppRequests() = runBlocking {
+        configuration = configuration.copy(device = DeviceProfile())
+        val pending = requests()
+        pending.onAllowlistSaved(setOf(first))
+        configuration = configuration.copy(environmentReplay = EnvironmentReplay("record", 1, HookProfiles(latitude = 26.0)))
+        pending.onDeviceProfileSaved(wasEnabled = false)
+        assertTrue(pending.snapshot().device)
+        connected = true
+        pending.onFrameworkAvailable()
+        pending.onDeviceProfileSaved(wasEnabled = true)
+        assertEquals(listOf(setOf(first) to true), submitted)
     }
 
     @Test

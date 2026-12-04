@@ -54,7 +54,12 @@ object SharedPreferenceModuleStore {
         }
 
         override fun updateConfiguration(transform: (ModuleConfiguration) -> ModuleConfiguration) = synchronized(lock) {
-            val updated = transform(read(prefs))
+            val current = read(prefs)
+            val updated = transform(current)
+            check(current.environmentReplay == null ||
+                (updated.profile == current.profile && updated.overrides == current.overrides)) {
+                "Application profiles are locked during environment replay"
+            }
             val json = Json.encodeToString(updated)
             check(prefs.edit().clear().putString(CONFIGURATION_KEY, json).commit()) { "Could not save configuration" }
             state.value = updated
@@ -74,7 +79,8 @@ object SharedPreferenceModuleStore {
             if (previous == current && CONFIGURATION_KEY in values) return@synchronized pending
 
             if (previous == null || previous.profile != current.profile ||
-                previous.scope != current.scope || previous.overrides != current.overrides
+                previous.scope != current.scope || previous.overrides != current.overrides ||
+                (previous.environmentReplay == null) != (current.environmentReplay == null)
             ) {
                 val changed = changedApprovedAppProfiles(service.scope.toSet(), previous, current)
                 if (changed.isNotEmpty()) {

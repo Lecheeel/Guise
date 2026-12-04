@@ -48,12 +48,12 @@ internal class PendingScopeRequests(
         val current = configuration()
         val allowlist = if (current.scope.mode == ScopeMode.ALLOWLIST) requested.allowlist else emptySet()
         val applications = (allowlist + requested.individual).filterTo(mutableSetOf()) { packageName ->
-            current.effectiveProfile(packageName).isAvailable && isInstalled(packageName)
+            current.hasConfiguredProfile(packageName) && isInstalled(packageName)
         }
         val pending = Requests(
             allowlist = allowlist.intersect(applications),
             individual = requested.individual.intersect(applications),
-            device = requested.device && current.device.enabled,
+            device = requested.device && (current.device.enabled || current.environmentReplay != null),
         )
         if (pending != stored) persist(pending)
         if (pending != EMPTY && submit(applications, pending.device)) persist(EMPTY)

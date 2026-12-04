@@ -8,8 +8,8 @@ internal fun newlyEffectiveAllowlistedApps(before: ModuleConfiguration, after: M
     if (after.scope.mode != ScopeMode.ALLOWLIST) return emptySet()
     val previousAllowlist = if (before.scope.mode == ScopeMode.ALLOWLIST) before.allowedPackages else emptySet()
     return after.allowedPackages.filterTo(mutableSetOf()) { packageName ->
-        after.effectiveProfile(packageName).isAvailable &&
-            (packageName !in previousAllowlist || !before.effectiveProfile(packageName).isAvailable)
+        after.hasConfiguredProfile(packageName) &&
+            (packageName !in previousAllowlist || !before.hasConfiguredProfile(packageName))
     }
 }
 

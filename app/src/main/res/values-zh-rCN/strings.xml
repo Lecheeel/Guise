@@ -354,4 +354,14 @@
     <string name="profile_wifi_bssid">Wi-Fi BSSID</string>
     <string name="profile_wifi_mac">Wi-Fi MAC 地址</string>
     <string name="profile_invalid_value">请输入有效值</string>
+    <string name="environment_replay_title">环境回放</string>
+    <string name="environment_replay_start">模拟此环境</string>
+    <string name="environment_replay_stop">停止回放</string>
+    <string name="environment_replay_active">已选择环境回放</string>
+    <string name="environment_replay_paused">环境回放期间已暂停</string>
+    <string name="environment_replay_locked">停止回放后可继续编辑通用参数和单应用覆盖。</string>
+    <string name="environment_replay_unavailable">这条记录暂无可在此设备回放的数据。</string>
+    <string name="environment_replay_coverage">可回放 · %1$s</string>
+    <string name="environment_replay_failed">无法更改环境回放状态。</string>
+    <string name="environment_replay_confirm">回放使用记录中可用的定位、Wi-Fi 扫描、同制式已注册小区和第一卡槽运营商数据。Android 权限仍然有效。停止回放后会自动恢复通用参数和单应用覆盖。卫星、原始 GNSS 和蓝牙数据可在记录中查看。</string>
 </resources>

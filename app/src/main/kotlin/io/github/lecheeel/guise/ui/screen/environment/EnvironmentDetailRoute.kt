@@ -46,15 +46,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
 import io.github.lecheeel.guise.data.environment.EnvironmentSnapshot
 import io.github.lecheeel.guise.data.environment.EnvironmentStore
 import io.github.lecheeel.guise.data.environment.ReadingStatus
+import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,7 +66,10 @@ import java.util.Locale
 fun EnvironmentDetailRoute(recordId: String) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val store = remember(context) { EnvironmentStore(context.applicationContext) }
+    val store = koinInject<EnvironmentStore>()
+    val playback = koinInject<EnvironmentPlayback>()
+    val configuration by playback.configuration.collectAsStateWithLifecycle()
+    val actions = rememberEnvironmentReplayActions(playback)
     val nav = LocalNavHostController.current
     val snackbar = LocalSnackBarHostState.current
     val scope = rememberCoroutineScope()
@@ -70,6 +77,9 @@ fun EnvironmentDetailRoute(recordId: String) {
     var failed by remember(recordId) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var confirmReplay by rememberSaveable { mutableStateOf(false) }
+    val preview = remember(snapshot, recordId) { snapshot?.let { playback.preview(recordId, it) } }
+    val active = configuration.environmentReplay?.recordId == recordId
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             busy = true
@@ -103,11 +113,11 @@ fun EnvironmentDetailRoute(recordId: String) {
             actions = {
                 IconButton(
                     onClick = { export.launch("guise-environment-${snapshot?.startedAtMillis}.json") },
-                    enabled = snapshot != null && !busy,
+                    enabled = snapshot != null && !busy && !actions.busy,
                 ) { Icon(Icons.Outlined.FileDownload, stringResource(R.string.environment_export)) }
                 IconButton(
                     onClick = { confirmDelete = true },
-                    enabled = snapshot != null && !busy,
+                    enabled = snapshot != null && !active && !busy && !actions.busy,
                 ) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.environment_delete)) }
             },
         )
@@ -115,12 +125,38 @@ fun EnvironmentDetailRoute(recordId: String) {
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val data = snapshot
             when {
-                data != null -> EnvironmentReadings(data, Modifier.widthIn(max = 680.dp))
+                data != null -> EnvironmentReadings(data, Modifier.widthIn(max = 680.dp)) {
+                    val coverage = preview?.let { replayCoverage(it) }
+                    EnvironmentReplayPanel(
+                        title = stringResource(if (active) R.string.environment_replay_active else R.string.environment_replay_title),
+                        detail = coverage ?: stringResource(R.string.environment_replay_unavailable),
+                        action = when {
+                            active -> stringResource(R.string.environment_replay_stop)
+                            preview != null -> stringResource(R.string.environment_replay_start)
+                            else -> null
+                        },
+                        enabled = !busy && !actions.busy,
+                        active = active,
+                        onAction = { if (active) actions.stop(recordId) else confirmReplay = true },
+                    )
+                }
                 failed -> Text(stringResource(R.string.environment_read_failed), Modifier.padding(20.dp))
                 else -> CircularProgressIndicator(Modifier.padding(20.dp))
             }
         }
     }
+    if (confirmReplay && preview != null) AlertDialog(
+        onDismissRequest = { confirmReplay = false },
+        title = { Text(stringResource(R.string.environment_replay_start)) },
+        text = { Text(stringResource(R.string.environment_replay_confirm)) },
+        dismissButton = { TextButton(onClick = { confirmReplay = false }) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmReplay = false
+                actions.start(recordId)
+            }) { Text(stringResource(R.string.confirm)) }
+        },
+    )
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text(stringResource(R.string.environment_delete)) },
@@ -132,7 +168,7 @@ fun EnvironmentDetailRoute(recordId: String) {
                 busy = true
                 scope.launch {
                     try {
-                        store.delete(recordId)
+                        playback.delete(recordId)
                         nav.popBackStack()
                     } catch (error: CancellationException) {
                         throw error
@@ -148,7 +184,7 @@ fun EnvironmentDetailRoute(recordId: String) {
 }
 
 @Composable
-private fun EnvironmentReadings(snapshot: EnvironmentSnapshot, modifier: Modifier) {
+private fun EnvironmentReadings(snapshot: EnvironmentSnapshot, modifier: Modifier, replay: @Composable () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     val toggle: (String) -> Unit = { expanded = if (expanded == it) null else it }
     LazyColumn(
@@ -159,6 +195,7 @@ private fun EnvironmentReadings(snapshot: EnvironmentSnapshot, modifier: Modifie
         item(key = "date") {
             Text(observationDate(snapshot.startedAtMillis), Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium)
         }
+        item(key = "replay", content = { replay() })
         source("wifi", R.string.environment_wifi, snapshot.wifi.status, snapshot.wifi.data.orEmpty(), expanded, toggle) { wifi ->
             ReadingRow(
                 wifi.ssid ?: stringResource(R.string.environment_unnamed_wifi),
@@ -240,6 +277,22 @@ private fun EnvironmentReadings(snapshot: EnvironmentSnapshot, modifier: Modifie
             )
         }
     }
+}
+
+@Composable
+private fun replayCoverage(replay: EnvironmentReplay): String {
+    val resources = LocalResources.current
+    val profile = replay.profile
+    val sources = buildList {
+        if (replay.location != null) add(R.string.environment_gps)
+        if (replay.wifi != null) add(R.string.environment_wifi)
+        if (replay.cell != null || profile.disableCellLocation) add(R.string.environment_cells)
+        if (profile.simOperator != null || profile.simOperatorName != null || profile.simCountryIso != null ||
+            profile.networkOperator != null || profile.networkOperatorName != null || profile.networkCountryIso != null ||
+            profile.mobileNetType != null
+        ) add(R.string.environment_carriers)
+    }
+    return stringResource(R.string.environment_replay_coverage, sources.joinToString(" · ") { resources.getString(it) })
 }
 
 private fun <T> LazyListScope.source(

@@ -354,4 +354,14 @@
     <string name="profile_wifi_bssid">معرّف نقطة اتصال Wi-Fi ‏(BSSID)</string>
     <string name="profile_wifi_mac">عنوان MAC لشبكة Wi-Fi</string>
     <string name="profile_invalid_value">أدخل قيمة صالحة</string>
+    <string name="environment_replay_title">إعادة تشغيل البيئة</string>
+    <string name="environment_replay_start">محاكاة هذه البيئة</string>
+    <string name="environment_replay_stop">إيقاف إعادة التشغيل</string>
+    <string name="environment_replay_active">تم اختيار إعادة تشغيل البيئة</string>
+    <string name="environment_replay_paused">متوقف مؤقتًا أثناء إعادة تشغيل البيئة</string>
+    <string name="environment_replay_locked">أوقف إعادة تشغيل البيئة لتعديل المعلمات المشتركة وإعدادات التطبيقات الفردية.</string>
+    <string name="environment_replay_unavailable">لا يحتوي هذا السجل على بيانات يمكن إعادة تشغيلها على هذا الجهاز.</string>
+    <string name="environment_replay_coverage">متاح لإعادة التشغيل · %1$s</string>
+    <string name="environment_replay_failed">تعذّر تغيير حالة إعادة تشغيل البيئة.</string>
+    <string name="environment_replay_confirm">تستخدم المحاكاة بيانات الموقع ومسح Wi-Fi المتاحة وخلية مسجّلة من نوع الشبكة نفسه وبيانات شركة الاتصالات للشريحة الأولى. تظل أذونات Android سارية. تُستأنف المعلمات المشتركة وإعدادات التطبيقات الفردية عند إيقاف المحاكاة. يمكنك عرض بيانات الأقمار الصناعية وقياسات GNSS الأولية وBluetooth في السجل.</string>
 </resources>

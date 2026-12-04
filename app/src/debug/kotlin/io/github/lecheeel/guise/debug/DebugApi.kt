@@ -7,6 +7,7 @@ import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
+import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
 import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.MobileNetworkTypeRepo
 import io.github.lecheeel.guise.data.repository.profile.NetworkType
@@ -48,6 +49,7 @@ internal data class DebugRequest(
     val query: String? = null,
     val offset: Int = 0,
     val limit: Int = 50,
+    val recordId: String? = null,
 ) {
     fun targetPackage(): String {
         require(packageName != null && packageNamePattern.matches(packageName)) { "A valid packageName is required" }
@@ -115,6 +117,15 @@ internal object DebugApi {
             settings(apply)
         }
         "settings.effective" -> effective(request.targetPackage())
+        "replay.get" -> replayState()
+        "replay.start", "replay.stop" -> {
+            val id = requireNotNull(request.recordId) { "A record ID is required" }
+            val playback = GlobalContext.get().get<EnvironmentPlayback>()
+            val apply = runBlocking {
+                if (request.method == "replay.start") playback.start(id) else playback.stop(id)
+            }
+            replayState(apply)
+        }
         "scope.request" -> {
             val packageName = request.targetPackage()
             require(store.isEnabled(packageName)) { "Package has no active profile in the current app scope" }
@@ -127,6 +138,13 @@ internal object DebugApi {
         } ?: JsonNull
         "reload.request" -> reload(request.pid)
         else -> throw IllegalArgumentException("Unknown method: ${request.method}")
+    }
+
+    private fun replayState(apply: ProfileApplyStatus? = null) = buildJsonObject {
+        val replay = store.configuration.value.environmentReplay
+        put("recordId", replay?.recordId?.let(::JsonPrimitive) ?: JsonNull)
+        replay?.let { put("recordedAt", it.recordedAt) }
+        apply?.let { put("applyStatus", it.name) }
     }
 
     private fun reload(pid: Int?): JsonElement {

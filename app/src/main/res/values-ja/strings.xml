@@ -354,4 +354,14 @@
     <string name="profile_wifi_bssid">Wi-Fi の BSSID</string>
     <string name="profile_wifi_mac">Wi-Fi の MAC アドレス</string>
     <string name="profile_invalid_value">有効な値を入力してください</string>
+    <string name="environment_replay_title">環境の再現</string>
+    <string name="environment_replay_start">この環境を再現</string>
+    <string name="environment_replay_stop">再現を停止</string>
+    <string name="environment_replay_active">環境の再現を選択中</string>
+    <string name="environment_replay_paused">環境の再現中は一時停止</string>
+    <string name="environment_replay_locked">共通パラメータやアプリ別設定を編集するには、環境の再現を停止してください。</string>
+    <string name="environment_replay_unavailable">この端末で再現できるデータが記録にありません。</string>
+    <string name="environment_replay_coverage">再現できる項目 · %1$s</string>
+    <string name="environment_replay_failed">環境の再現状態を変更できませんでした。</string>
+    <string name="environment_replay_confirm">測位結果、Wi-Fi のスキャン結果、同じ無線方式の登録済みセル、第1スロットの通信事業者情報を再現します。Android の権限は引き続き適用されます。再現を停止すると共通パラメータとアプリ別設定が復帰します。衛星、生 GNSS、Bluetooth のデータは記録から確認できます。</string>
 </resources>

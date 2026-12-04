@@ -35,6 +35,10 @@ fun DefaultProfileRoute() {
     val store = koinInject<ModuleStore.Hooker>()
     val configuration by store.configuration.collectAsStateWithLifecycle()
     val state = rememberProfileReviseState(configuration.profile)
+    if (configuration.environmentReplay != null) {
+        ReplayLockedProfileRoute(R.string.settings_profile)
+        return
+    }
     val profile by state.profilesState
     val changed = profile != configuration.profile
     val pm = LocalContext.current.packageManager
