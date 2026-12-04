@@ -16,11 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.ProfileApplyStatus
+import io.github.lecheeel.guise.client.replaysCarrier
 import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
+import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.ui.LocalShowMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -88,4 +91,19 @@ internal fun EnvironmentReplayPanel(
             }
         }
     }
+}
+
+@Composable
+internal fun environmentReplayCoverage(replay: EnvironmentReplay): String {
+    val resources = LocalResources.current
+    val profile = replay.profile
+    val sources = buildList {
+        if (replay.location != null) add(R.string.environment_gps)
+        if (replay.satellites != null) add(R.string.environment_satellites)
+        if (replay.gnssMeasurements != null) add(R.string.environment_gnss_raw)
+        if (replay.wifi != null) add(R.string.environment_wifi)
+        if (replay.cell != null || profile.disableCellLocation) add(R.string.environment_cells)
+        if (replay.replaysCarrier) add(R.string.environment_carriers)
+    }
+    return stringResource(R.string.environment_replay_coverage, sources.joinToString(" · ") { resources.getString(it) })
 }
