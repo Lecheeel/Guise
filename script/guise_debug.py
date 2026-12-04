@@ -17,7 +17,7 @@ APP_ACTIONS = ("apps.launch", "apps.restart", "apps.stop", "apps.details", "apps
 PACKAGE_METHODS = ("apps.get", "profiles.get", "profiles.put", "profiles.clear", "settings.effective",
                    "scope.request", *APP_ACTIONS)
 LIST_METHODS = ("apps.list", "profiles.list", "profiles.options", "scope.list")
-SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put")
+SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put", "device.get", "device.put")
 
 
 def find_adb():
@@ -105,6 +105,7 @@ def main():
     parser.add_argument("package", nargs="?", help="target Android package name")
     parser.add_argument("--profile", type=Path, help="UTF-8 JSON file for profiles.put or settings.profile.put")
     parser.add_argument("--scope", type=Path, help="UTF-8 JSON scope file for settings.scope.put")
+    parser.add_argument("--device", type=Path, help="UTF-8 JSON device profile file for device.put")
     parser.add_argument("--kind", help="app list filter or profile option type")
     parser.add_argument("--query", help="app label or package substring for apps.list")
     parser.add_argument("--offset", type=int, help="list offset (default: 0)")
@@ -118,6 +119,8 @@ def main():
         parser.error("Specify --profile for profiles.put or settings.profile.put")
     if (args.method == "settings.scope.put") != bool(args.scope):
         parser.error("Specify --scope for settings.scope.put")
+    if (args.method == "device.put") != bool(args.device):
+        parser.error("Specify --device for device.put")
     if args.kind is not None and args.method not in ("apps.list", "profiles.options"):
         parser.error("--kind applies to apps.list and profiles.options")
     if args.method == "profiles.options" and args.kind is None:
@@ -137,6 +140,8 @@ def main():
             request["profile"] = json.loads(args.profile.read_text(encoding="utf-8-sig"))
         if args.scope:
             request["scope"] = json.loads(args.scope.read_text(encoding="utf-8-sig"))
+        if args.device:
+            request["device"] = json.loads(args.device.read_text(encoding="utf-8-sig"))
         response = call(args.adb, args.serial, args.user, request, root=args.root)
     except (OSError, subprocess.TimeoutExpired, ValueError) as error:
         print(f"Guise Debug: {error}", file=sys.stderr)

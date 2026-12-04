@@ -264,6 +264,14 @@ private val BaseStationReviseItems = listOf(
     )
 )
 
+private val mobileNetworkTypeEditor = ProfileReviseEditor.TextNumber(
+    label = { stringResource(id = R.string.mobile_network_type) },
+    value = { mobileNetType },
+    onValueChange = { copy(mobileNetType = it) },
+    stringToNumber = { it.toIntOrNull() },
+    suggestRepo = MobileNetworkTypeRepo
+)
+
 private val NetworkReviseItems = listOf(
     ProfileReviseHeader(R.string.network_info),
     ProfileReviseEditor.TextNumber(
@@ -273,13 +281,7 @@ private val NetworkReviseItems = listOf(
         stringToNumber = { it.toIntOrNull() },
         suggestRepo = inject<NetworkType>(NetworkType::class.java).value
     ),
-    ProfileReviseEditor.TextNumber(
-        label = { stringResource(id = R.string.mobile_network_type) },
-        value = { mobileNetType },
-        onValueChange = { copy(mobileNetType = it) },
-        stringToNumber = { it.toIntOrNull() },
-        suggestRepo = MobileNetworkTypeRepo
-    ),
+    mobileNetworkTypeEditor,
     ProfileReviseEditor.Text(
         label = { stringResource(R.string.profile_wifi_ssid) },
         value = { wifiSsid },
@@ -303,15 +305,17 @@ private val NetworkReviseItems = listOf(
 private fun isOperatorCode(value: String?) =
     value == null || (value.length in 5..6 && value.all { it in '0'..'9' })
 
+private val simPresenceEditor = ProfileReviseEditor.BooleanEnum(
+    label = { stringResource(R.string.profile_sim_present) },
+    value = { simPresent },
+    onValueClear = { copy(simPresent = null) },
+    onSelectedChange = { copy(simPresent = it.value) },
+)
+
 private val CarrierReviseItems = listOf(
     ProfileReviseHeader(R.string.profile_carrier_title),
     ProfileReviseEditor.CarrierPreset,
-    ProfileReviseEditor.BooleanEnum(
-        label = { stringResource(R.string.profile_sim_present) },
-        value = { simPresent },
-        onValueClear = { copy(simPresent = null) },
-        onSelectedChange = { copy(simPresent = it.value) },
-    ),
+    simPresenceEditor,
     ProfileReviseEditor.Enum(
         label = { stringResource(R.string.profile_sim_country) },
         value = { simCountryIso },
@@ -370,6 +374,10 @@ val ProfilesReviseItemsDef = listOf(
     PackageInfoReviseItems,
     ResourceConfigReviseItems,
     IdentityReviseItems
+)
+
+internal val DeviceProfileItems = listOf(
+    (CarrierReviseItems - simPresenceEditor) + mobileNetworkTypeEditor,
 )
 
 private fun Profiles.properties(function: PropertiesProfile.() -> PropertiesProfile) =

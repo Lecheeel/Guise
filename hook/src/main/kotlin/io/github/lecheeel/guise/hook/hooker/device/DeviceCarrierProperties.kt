@@ -12,7 +12,7 @@ import java.io.FileNotFoundException
 import java.util.Locale
 
 /** A write-ahead journal for boot-scoped telephony properties. */
-internal class DeviceCarrierProperties(private val runtime: HookRuntime) {
+internal class DeviceCarrierProperties(private val runtime: HookRuntime, private val modulePackage: String) {
     private val properties = runtime.findClass("android.sysprop.TelephonyProperties")
     private val fields = mapOf<String, (HookProfiles) -> String?>(
         "icc_operator_numeric" to { it.simOperator },
@@ -31,24 +31,27 @@ internal class DeviceCarrierProperties(private val runtime: HookRuntime) {
             val store = journal ?: Journal(context).also { journal = it }
             for ((name, select) in fields) {
                 val desired = select(profile)
-                val owned = store.entries[name]
-                if (desired == null && owned == null) continue
+                val entry = store.entries[name]
+                if (desired == null && entry == null) continue
                 val getter = type.getMethod(name)
                 val setter = type.getMethod(name, List::class.java)
                 @Suppress("UNCHECKED_CAST")
                 val current = getter.invoke(null) as List<String?>
+                val owned = entry?.owner(current)
                 val original = owned?.restore(current) ?: current
                 if (desired == null) {
                     if (original != current) setter.invoke(null, original)
                     store.put(name, null)
-                } else if (desired != current.firstOrNull().orEmpty() || owned?.applied != desired) {
+                } else if (desired != current.firstOrNull().orEmpty() || owned?.applied != desired || entry?.pending != null) {
                     val updated = listOf(desired.ifEmpty { null }) + original.drop(1)
                     if (updated == original) {
                         store.put(name, null)
                         continue
                     }
-                    store.put(name, CarrierPropertyOverlay.create(original, desired))
+                    val overlay = CarrierPropertyOverlay.create(original, desired)
+                    store.put(name, CarrierPropertyEntry(owned, overlay))
                     if (updated != current) setter.invoke(null, updated)
+                    store.put(name, CarrierPropertyEntry(overlay))
                 }
             }
             lastFailure = null
@@ -60,13 +63,13 @@ internal class DeviceCarrierProperties(private val runtime: HookRuntime) {
     }
 
     @Serializable
-    private data class State(val boot: Int, val entries: Map<String, CarrierPropertyOverlay> = emptyMap())
+    private data class State(val boot: Int, val entries: Map<String, CarrierPropertyEntry> = emptyMap())
 
     private inner class Journal(context: Context) {
         private val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
             .also { check(it >= 0) }
         private val file = AtomicFile(File(context.createDeviceProtectedStorageContext().noBackupFilesDir,
-            "guise-${runtime.modulePackageName}-carrier.json"))
+            "guise-$modulePackage-carrier.json"))
         private var state = try {
             file.openRead().bufferedReader().use { reader ->
                 Json.decodeFromString<State>(reader.readText())
@@ -80,7 +83,7 @@ internal class DeviceCarrierProperties(private val runtime: HookRuntime) {
 
         val entries get() = state.entries
 
-        fun put(name: String, overlay: CarrierPropertyOverlay?) {
+        fun put(name: String, overlay: CarrierPropertyEntry?) {
             val next = state.copy(entries = if (overlay == null) state.entries - name else state.entries + (name to overlay))
             if (next == state) return
             val bytes = Json.encodeToString(State.serializer(), next).toByteArray()

@@ -9,6 +9,7 @@ import io.github.lecheeel.guise.data.repository.profile.NetworkType
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
+import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.util.app.App
@@ -33,6 +34,7 @@ internal data class DebugRequest(
     val packageName: String? = null,
     val profile: HookProfiles? = null,
     val scope: AppScope? = null,
+    val device: DeviceProfile? = null,
     val kind: String? = null,
     val query: String? = null,
     val offset: Int = 0,
@@ -62,6 +64,12 @@ internal object DebugApi {
         "profiles.clear" -> saveProfile(request.targetPackage(), HookProfiles.Empty)
         "profiles.options" -> request.page(options(request.kind), ::optionJson)
         "settings.get" -> settings()
+        "device.get" -> Json.encodeToJsonElement(store.configuration.value.device)
+        "device.put" -> {
+            val device = requireNotNull(request.device) { "A device profile is required" }
+            store.setDeviceProfile(device)
+            Json.encodeToJsonElement(store.configuration.value.device)
+        }
         "settings.profile.put" -> {
             store.setDefaultProfile(requireNotNull(request.profile) { "A profile object is required" })
             settings()

@@ -41,7 +41,11 @@ object FrameworkClient {
             .getOrNull()
     }
 
-    fun requestScope(packages: Set<String>) {
+    fun requestScope(packages: Set<String>) = requestFrameworkScope(packages.filter(AppScope::supports).toSet())
+
+    fun requestDeviceScope() = requestFrameworkScope(setOf("com.android.phone"))
+
+    private fun requestFrameworkScope(packages: Set<String>) {
         if (packages.isEmpty()) return
         val service = ModuleStatus.service
         if (service == null) {
@@ -51,7 +55,7 @@ object FrameworkClient {
         runCatching {
             val approved = service.scope.toSet()
             scope.value = approved
-            val missing = packages.filter { AppScope.supports(it) && it !in approved }
+            val missing = packages.filter { it !in approved }
             if (missing.isNotEmpty()) {
                 service.requestScope(missing, object : XposedService.OnScopeEventListener {
                     override fun onScopeRequestApproved(approved: List<String>) {

@@ -62,14 +62,18 @@ fun ProfileRevise(
     modifier: Modifier = Modifier,
     app: App? = null,
     description: String? = null,
+    groups: List<List<ProfileReviseContract>> = ProfilesReviseItemsDef,
+    simulateSimPresence: Boolean = true,
+    headerContent: @Composable (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf<Int?>(0) }
     val profile by state.profilesState
     LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 20.dp)) {
+        headerContent?.let { item(key = "header") { it() } }
         description?.let {
             item { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium) }
         }
-        ProfilesReviseItemsDef.forEachIndexed { index, group ->
+        groups.forEachIndexed { index, group ->
             val heading = group.first() as ProfileReviseHeader
             val editors = group.filterIsInstance<ProfileReviseEditor.Editor<*>>()
             val count = editors.count { it.isEdited(profile) }
@@ -114,7 +118,7 @@ fun ProfileRevise(
             ),
         ) {
             Column(Modifier.imePadding().padding(horizontal = 16.dp)) {
-                if (editor == ProfileReviseEditor.CarrierPreset) CarrierPresetEditor(state)
+                if (editor == ProfileReviseEditor.CarrierPreset) CarrierPresetEditor(state, simulateSimPresence)
                 else CarrierPhoneNumberEditor(state)
             }
         }

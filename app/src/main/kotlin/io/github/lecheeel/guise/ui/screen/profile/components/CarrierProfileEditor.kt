@@ -39,7 +39,7 @@ import java.io.IOException
 import java.util.Locale
 
 @Composable
-internal fun CarrierPresetEditor(state: ProfileReviseState) {
+internal fun CarrierPresetEditor(state: ProfileReviseState, simulateSimPresence: Boolean) {
     val profile by state.profilesState
     val countries = koinInject<ProfilesSuggestRepo_Enum>().carrierCountries
     val regions = remember(countries) { countries.filter { country -> carrierPresets.any { it.country == country.value } } }
@@ -61,7 +61,8 @@ internal fun CarrierPresetEditor(state: ProfileReviseState) {
         }
         key(selectedRegion.value) {
             ProfileOptionList(options, options.firstOrNull { it.value.plmn == profile.simOperator }?.value) {
-                state.updateAndDone(it.value.applyTo(profile))
+                val applied = it.value.applyTo(profile)
+                state.updateAndDone(if (simulateSimPresence) applied else applied.copy(simPresent = profile.simPresent))
             }
         }
     }

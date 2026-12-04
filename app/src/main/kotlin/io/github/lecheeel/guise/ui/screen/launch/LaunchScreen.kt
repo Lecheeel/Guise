@@ -48,6 +48,7 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.generated.destinations.AppScopeRouteDestination
 import com.ramcosta.composedestinations.generated.destinations.DefaultProfileRouteDestination
+import com.ramcosta.composedestinations.generated.destinations.DeviceProfileRouteDestination
 import com.ramcosta.composedestinations.generated.destinations.EnvironmentDetailRouteDestination
 import com.ramcosta.composedestinations.generated.destinations.HomeRouteDestination
 import io.github.lecheeel.guise.R
@@ -127,6 +128,12 @@ fun MainScreen() {
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
+                        SettingLink(
+                            Icons.Outlined.Settings,
+                            stringResource(R.string.device_profile_title),
+                            stringResource(if (config.device.enabled) R.string.turn_on else R.string.turn_off)
+                        ) { nav.navigateDirection(DeviceProfileRouteDestination) }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SettingLink(
                             Icons.Outlined.Tune,
                             stringResource(R.string.settings_profile),

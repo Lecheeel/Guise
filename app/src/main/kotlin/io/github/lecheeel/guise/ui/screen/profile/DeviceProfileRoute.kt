@@ -1,0 +1,103 @@
+package io.github.lecheeel.guise.ui.screen.profile
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ramcosta.composedestinations.annotation.Destination
+import com.ramcosta.composedestinations.annotation.RootGraph
+import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.hook.profile.DeviceProfile
+import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.ui.LocalSnackBarHostState
+import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
+import io.github.lecheeel.guise.ui.screen.profile.components.DeviceProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileRevise
+import io.github.lecheeel.guise.ui.screen.profile.components.rememberProfileReviseState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Destination<RootGraph>
+@Composable
+fun DeviceProfileRoute() {
+    val store = koinInject<ModuleStore.Hooker>()
+    val configuration by store.configuration.collectAsStateWithLifecycle()
+    val approved by FrameworkClient.approvedPackages.collectAsStateWithLifecycle()
+    val state = rememberProfileReviseState(configuration.device.profile)
+    val profile by state.profilesState
+    var enabled by rememberSaveable { mutableStateOf(configuration.device.enabled) }
+    var saving by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackBarHostState.current
+    val resources = LocalResources.current
+    val draft = DeviceProfile(enabled, profile)
+    val phoneApproved = "com.android.phone" in approved.orEmpty()
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
+
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.device_profile_title)) },
+            navigationIcon = { ArrowBackButton() },
+            actions = {
+                if (profile.isAvailable) {
+                    TextButton(onClick = { state.update(HookProfiles.Empty) }, enabled = !saving) {
+                        Text(stringResource(R.string.settings_reset_all))
+                    }
+                }
+                TextButton(enabled = !saving && draft != configuration.device, onClick = {
+                    saving = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { store.setDeviceProfile(draft) } }
+                        saving = false
+                        snackbar.showSnackbar(resources.getString(
+                            if (result.isSuccess) R.string.device_profile_saved else R.string.profile_save_failed
+                        ))
+                    }
+                }) { Text(stringResource(R.string.settings_save)) }
+            },
+        )
+    }) { padding ->
+        ProfileRevise(
+            state = state,
+            modifier = Modifier.padding(padding),
+            groups = DeviceProfileItems,
+            simulateSimPresence = false,
+            headerContent = {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.device_profile_enable)) },
+                    supportingContent = { Text(stringResource(R.string.device_profile_detail)) },
+                    trailingContent = { Switch(checked = enabled, onCheckedChange = { enabled = it }, enabled = !saving) },
+                )
+                if (!phoneApproved) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.device_profile_phone_scope)) },
+                        supportingContent = { Text(stringResource(R.string.device_profile_phone_scope_detail)) },
+                    )
+                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope() } }) {
+                        Text(stringResource(R.string.device_profile_request_scope))
+                    }
+                }
+            },
+        )
+    }
+}

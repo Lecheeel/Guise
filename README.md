@@ -12,6 +12,8 @@
 [![Xposed](https://img.shields.io/badge/Lsposed%2FVector-Supported-brightgreen)](https://github.com/Lecheeel/Guise/releases)
 [![](https://img.shields.io/badge/The%20King%20of-Shit-yellow)](https://github.com/Lecheeel/Guise/releases)
 
+Based on [Guise](https://github.com/Houvven/Guise) [@Lortunate](https://github.com/Lortunate)
+
 Put a sheep's skin on your Android app
 
 </div>

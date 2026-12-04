@@ -1,7 +1,10 @@
 package io.github.lecheeel.guise.hook
 
 import android.util.Log
+import android.os.Process
 import io.github.lecheeel.guise.hook.hooker.*
+import io.github.lecheeel.guise.hook.hooker.device.DeviceProfileSource
+import io.github.lecheeel.guise.hook.hooker.device.DeviceTelephonyHooker
 import io.github.lecheeel.guise.hook.hooker.location.*
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
@@ -11,6 +14,13 @@ import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 
 class HookEntry : XposedModule() {
     override fun onPackageReady(param: PackageReadyParam) {
+        if (param.packageName == "com.android.phone" && Process.myUid() == 1001) {
+            val runtime = HookRuntime(this, param.classLoader, param.packageName)
+            val source = DeviceProfileSource(runtime) { getRemotePreferences(SharedPreferenceModuleStore.NAME) }
+            runCatching { DeviceTelephonyHooker(runtime, source, moduleApplicationInfo.packageName).install() }
+                .onFailure { runtime.warn("Device telephony hook installation failed", it) }
+            return
+        }
         if (!param.isFirstPackage || !AppScope.supports(param.packageName) ||
             param.packageName == moduleApplicationInfo.packageName) return
         val profiles = runCatching {
