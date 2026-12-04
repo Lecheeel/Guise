@@ -101,6 +101,10 @@
     <string name="template_delete">删除模板</string>
     <string name="template_actions">%1$s 的操作</string>
     <string name="template_rename">重命名模板</string>
+    <string name="template_edit_values">编辑模板参数</string>
+    <string name="template_edit_detail">更改只保存到此模板。可将模板应用到配置，再保存配置使其生效。</string>
+    <string name="template_edit_empty">模板至少需要一项已配置的参数。</string>
+    <string name="template_values_saved">已更新模板。</string>
     <string name="template_delete_named">删除「%1$s」？</string>
     <string name="template_no_changes">草稿中的对应字段已与模板一致。</string>
     <string name="template_no_supported_values">此模板没有适用于当前编辑器的有效参数。</string>

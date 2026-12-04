@@ -2,6 +2,7 @@ package io.github.lecheeel.guise.ui.compontent
 
 import android.util.Log
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -31,6 +32,9 @@ internal class DraftEditorActions(val saving: Boolean, val save: () -> Unit, val
 internal fun rememberDraftEditor(
     changed: Boolean,
     fieldEditorOpen: Boolean = false,
+    canSave: Boolean = true,
+    @StringRes failureMessage: Int = R.string.profile_save_failed,
+    @StringRes unsavedMessage: Int = R.string.draft_unsaved_detail,
     onSaved: () -> Unit = {},
     write: suspend () -> Int,
 ): DraftEditorActions {
@@ -43,7 +47,7 @@ internal fun rememberDraftEditor(
     var confirm by rememberSaveable { mutableStateOf(false) }
 
     fun save(leave: Boolean) {
-        if (saving || !changed) return
+        if (saving || !changed || !canSave) return
         saving = true
         scope.launch {
             try {
@@ -57,7 +61,7 @@ internal fun rememberDraftEditor(
             } catch (error: Exception) {
                 Log.e("GuiseEditor", "Could not save profile", error)
                 confirm = false
-                showMessage(R.string.profile_save_failed)
+                showMessage(failureMessage)
             } finally {
                 saving = false
             }
@@ -79,7 +83,7 @@ internal fun rememberDraftEditor(
     if (confirm && (changed || saving)) AlertDialog(
         onDismissRequest = { if (!saving) confirm = false },
         title = { Text(stringResource(R.string.draft_unsaved_title)) },
-        text = { Text(stringResource(R.string.draft_unsaved_detail)) },
+        text = { Text(stringResource(unsavedMessage)) },
         dismissButton = {
             FlowRow {
                 TextButton(enabled = !saving, onClick = { confirm = false }) {
@@ -92,8 +96,10 @@ internal fun rememberDraftEditor(
             }
         },
         confirmButton = {
-            TextButton(enabled = !saving, onClick = { save(leave = true) }) {
-                Text(stringResource(R.string.draft_save_and_leave))
+            if (canSave) {
+                TextButton(enabled = !saving, onClick = { save(leave = true) }) {
+                    Text(stringResource(R.string.draft_save_and_leave))
+                }
             }
         },
     )

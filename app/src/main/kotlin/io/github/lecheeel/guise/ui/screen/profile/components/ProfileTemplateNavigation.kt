@@ -35,10 +35,12 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileTemplateHiddenDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
+import io.github.lecheeel.guise.ui.ProfileTemplateReviseDestination
 import io.github.lecheeel.guise.ui.ProfileTemplateScannerDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
 import io.github.lecheeel.guise.ui.screen.launch.InformationScaffold
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -59,8 +61,8 @@ internal class TemplateLibraryModel(
     val kind: ProfileTemplateKind,
     val draft: Profiles?,
 ) : ViewModel() {
-    val editors = (if (kind == ProfileTemplateKind.DEVICE) SupportedDeviceProfileGroups else ProfilesReviseItemsDef)
-        .flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>()
+    val groups = if (kind == ProfileTemplateKind.DEVICE) SupportedDeviceProfileGroups else ProfilesReviseItemsDef
+    val editors = groups.flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>()
     val presets = BuiltInProfileTemplate.entries.mapNotNull { preset ->
         val supported = editors.applyTemplate(HookProfiles.Empty, preset.profile)
         if (supported.isAvailable) preset to supported else null
@@ -81,6 +83,11 @@ internal class TemplateLibraryModel(
 
     fun update(templates: List<ProfileTemplate>) {
         state.value = TemplateLibraryState.Ready(templates)
+    }
+
+    suspend fun replaceProfile(id: String, original: Profiles, profile: Profiles) {
+        // Keep the library and disk in sync if the editor is recreated during the write.
+        viewModelScope.async { update(store.replaceProfile(id, original, profile)) }.await()
     }
 
     private fun load() {
@@ -122,6 +129,7 @@ internal fun ProfileTemplatesRoute(entry: NavBackStackEntry) {
             ProfileTemplateEditor(model, model.draft, modifier,
                 onScan = { nav.navigate(ProfileTemplateScannerDestination) { launchSingleTop = true } },
                 onShowHidden = { nav.navigate(ProfileTemplateHiddenDestination) { launchSingleTop = true } },
+                onEdit = { id -> nav.navigate(ProfileTemplateReviseDestination(id)) { launchSingleTop = true } },
                 onPreview = { id, builtIn ->
                     nav.navigate(ProfileTemplatePreviewDestination(id, builtIn)) { launchSingleTop = true }
                 },

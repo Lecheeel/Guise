@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.QrCode
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -96,6 +97,7 @@ internal fun ProfileTemplateEditor(
     modifier: Modifier,
     onScan: () -> Unit,
     onShowHidden: () -> Unit,
+    onEdit: (String) -> Unit,
     onPreview: (id: String, builtIn: Boolean) -> Unit,
 ) {
     val store = model.store
@@ -310,6 +312,7 @@ internal fun ProfileTemplateEditor(
                                 TemplateActions(
                                     template.name, !busy,
                                     TemplateAction(R.string.template_qr_show, Icons.Outlined.QrCode) { qrId = template.id },
+                                    TemplateAction(R.string.template_edit_values, Icons.Outlined.Tune) { onEdit(template.id) },
                                     TemplateAction(R.string.template_rename, Icons.Outlined.Edit) {
                                         nameDraft = TemplateNameDraft(template.name, templateId = template.id)
                                         duplicate = false

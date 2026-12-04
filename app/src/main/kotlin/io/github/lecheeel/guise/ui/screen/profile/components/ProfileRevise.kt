@@ -94,18 +94,20 @@ internal fun ProfileRevise(
     app: App? = null,
     description: String? = null,
     groups: List<List<ProfileReviseContract>> = ProfilesReviseItemsDef,
-    templateKind: ProfileTemplateKind = ProfileTemplateKind.APP,
+    templateKind: ProfileTemplateKind? = ProfileTemplateKind.APP,
     simulateSimPresence: Boolean = true,
     enabled: Boolean = true,
     headerContent: @Composable (() -> Unit)? = null,
 ) {
     val nav = LocalNavHostController.current
-    val entry = LocalLifecycleOwner.current as NavBackStackEntry
-    val templateResult by entry.savedStateHandle.getStateFlow<String?>(TEMPLATE_RESULT, null).collectAsStateWithLifecycle()
-    LaunchedEffect(templateResult) {
-        templateResult?.let { result ->
-            state.update(Profiles.fromJsonStr(result).copy(packageName = state.profilesState.value.packageName))
-            entry.savedStateHandle.set<String?>(TEMPLATE_RESULT, null)
+    if (templateKind != null) {
+        val entry = LocalLifecycleOwner.current as NavBackStackEntry
+        val templateResult by entry.savedStateHandle.getStateFlow<String?>(TEMPLATE_RESULT, null).collectAsStateWithLifecycle()
+        LaunchedEffect(templateResult) {
+            templateResult?.let { result ->
+                state.update(Profiles.fromJsonStr(result).copy(packageName = state.profilesState.value.packageName))
+                entry.savedStateHandle.set<String?>(TEMPLATE_RESULT, null)
+            }
         }
     }
     val resources = LocalResources.current
@@ -153,16 +155,18 @@ internal fun ProfileRevise(
             description?.let {
                 Text(it, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
             }
-            ListItem(
-                content = { Text(stringResource(R.string.templates_title)) },
-                leadingContent = { Icon(Icons.Outlined.Bookmarks, null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                modifier = Modifier.clickable(enabled = enabled, role = Role.Button) {
-                    focus.clearFocus()
-                    nav.navigate(ProfileTemplatesDestination(device = templateKind == ProfileTemplateKind.DEVICE)) { launchSingleTop = true }
-                    nav.currentBackStackEntry?.savedStateHandle?.set(TEMPLATE_DRAFT, profile.toJsonStr())
-                },
-            )
+            if (templateKind != null) {
+                ListItem(
+                    content = { Text(stringResource(R.string.templates_title)) },
+                    leadingContent = { Icon(Icons.Outlined.Bookmarks, null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                    modifier = Modifier.clickable(enabled = enabled, role = Role.Button) {
+                        focus.clearFocus()
+                        nav.navigate(ProfileTemplatesDestination(device = templateKind == ProfileTemplateKind.DEVICE)) { launchSingleTop = true }
+                        nav.currentBackStackEntry?.savedStateHandle?.set(TEMPLATE_DRAFT, profile.toJsonStr())
+                    },
+                )
+            }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 OutlinedTextField(
                     value = query,

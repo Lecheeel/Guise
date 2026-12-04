@@ -61,6 +61,15 @@ internal class ProfileTemplateStore(context: Context) {
         }
     }
 
+    suspend fun replaceProfile(id: String, original: HookProfiles, profile: HookProfiles): List<ProfileTemplate> {
+        require(profile.isAvailable)
+        return update { templates ->
+            val template = templates.single { it.id == id }
+            check(template.profile == original) { "Template values changed while editing" }
+            templates.map { if (it.id == id) template.copy(profile = profile.copy(packageName = null)) else it }
+        }
+    }
+
     suspend fun remove(id: String): List<ProfileTemplate> = update { it.filterNot { template -> template.id == id } }
 
     suspend fun merge(incoming: List<ProfileTemplate>): List<ProfileTemplate> = update { templates ->

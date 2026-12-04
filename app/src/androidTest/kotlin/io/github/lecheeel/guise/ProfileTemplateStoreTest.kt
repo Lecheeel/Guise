@@ -57,6 +57,30 @@ class ProfileTemplateStoreTest {
     }
 
     @Test
+    fun updatingValuesPreservesTemplateIdentityAndRejectsStaleOrEmptyEdits() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = Files.createTempDirectory(target.cacheDir.toPath(), "guise-template-values-test").toFile()
+        val context = object : ContextWrapper(target) {
+            override fun getFilesDir(): File = directory
+        }
+        val store = ProfileTemplateStore(context)
+        try {
+            val values = HookProfiles(densityDpi = 288, timezone = "Etc/UTC")
+            val template = store.add("Values", ProfileTemplateKind.APP, values).first()
+            val other = store.add("Other", ProfileTemplateKind.DEVICE, HookProfiles(wifiSsid = "Test")).first()
+            store.rename(template.id, "Renamed")
+            val changed = values.copy(densityDpi = 344)
+            val after = listOf(other, template.copy(name = "Renamed", profile = changed))
+            assertEquals(after, store.replaceProfile(template.id, values, changed.copy(packageName = "example.test")))
+            assertTrue(runCatching { store.replaceProfile(template.id, values, values.copy(densityDpi = 400)) }.isFailure)
+            assertTrue(runCatching { store.replaceProfile(template.id, changed, HookProfiles.Empty) }.isFailure)
+            assertEquals(after, ProfileTemplateStore(context).list())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun renamingKeepsTemplateIdentityOrderAndData() = runBlocking {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = Files.createTempDirectory(target.cacheDir.toPath(), "guise-template-rename-test").toFile()
