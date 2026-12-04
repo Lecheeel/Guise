@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Parcelable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +18,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.QrCode
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -42,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -82,12 +86,16 @@ internal data class TemplateImport(val type: TemplateImportType, val values: Lis
     constructor(type: TemplateImportType, value: String) : this(type, listOf(value))
 }
 
+@Parcelize
+private data class TemplateNameDraft(val name: String, val templateId: String? = null, val presetId: String? = null) : Parcelable
+
 @Composable
 internal fun ProfileTemplateEditor(
     model: TemplateLibraryModel,
     profile: Profiles,
     modifier: Modifier,
     onScan: () -> Unit,
+    onShowHidden: () -> Unit,
     onPreview: (id: String, builtIn: Boolean) -> Unit,
 ) {
     val store = model.store
@@ -97,16 +105,14 @@ internal fun ProfileTemplateEditor(
     val scope = rememberCoroutineScope()
     val showMessage = LocalShowMessage.current
     val capture = remember(editors, profile) { editors.applyTemplate(HookProfiles.Empty, profile) }
-    val presets = remember(editors) {
-        BuiltInProfileTemplate.entries.filter { editors.applyTemplate(HookProfiles.Empty, it.profile).isAvailable }
-    }
+    val hiddenPresets by model.visibility.hidden.collectAsStateWithLifecycle()
+    val (hidden, presets) = model.presets.keys.partition { it.id in hiddenPresets.getValue(kind) }
     val library by model.library.collectAsStateWithLifecycle()
     val saved = (library as? TemplateLibraryState.Ready)?.templates
     val visible = remember(saved, kind) { saved?.filter { it.kind == kind } }
     val listState = rememberLazyListState()
     var writing by remember { mutableStateOf(false) }
-    var name by rememberSaveable { mutableStateOf<String?>(null) }
-    var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var nameDraft by rememberSaveable { mutableStateOf<TemplateNameDraft?>(null) }
     var duplicate by rememberSaveable { mutableStateOf(false) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var qrId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -237,8 +243,7 @@ internal fun ProfileTemplateEditor(
         FlowRow(Modifier.padding(horizontal = 8.dp)) {
             TextButton(
                 onClick = {
-                    renamingId = null
-                    name = ""
+                    nameDraft = TemplateNameDraft("")
                     duplicate = false
                 },
                 enabled = visible != null && capture.isAvailable && !busy,
@@ -303,15 +308,13 @@ internal fun ProfileTemplateEditor(
                             content = { Text(template.name) },
                             trailingContent = {
                                 TemplateActions(
-                                    name = template.name,
-                                    enabled = !busy,
-                                    onRename = {
-                                        renamingId = template.id
-                                        name = template.name
+                                    template.name, !busy,
+                                    TemplateAction(R.string.template_qr_show, Icons.Outlined.QrCode) { qrId = template.id },
+                                    TemplateAction(R.string.template_rename, Icons.Outlined.Edit) {
+                                        nameDraft = TemplateNameDraft(template.name, templateId = template.id)
                                         duplicate = false
                                     },
-                                    onDelete = { deleteId = template.id },
-                                    onShare = { qrId = template.id },
+                                    TemplateAction(R.string.template_delete, Icons.Outlined.DeleteOutline) { deleteId = template.id },
                                 )
                             },
                             modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { onPreview(template.id, false) },
@@ -319,13 +322,34 @@ internal fun ProfileTemplateEditor(
                     }
                 }
             }
-            if (presets.isNotEmpty()) item(key = "presets") { TemplateSectionTitle(stringResource(R.string.template_preset_section)) }
-            items(presets, key = BuiltInProfileTemplate::name) { preset ->
+            if (model.presets.isNotEmpty()) {
+                item(key = "presets") { TemplateSectionTitle(stringResource(R.string.template_preset_section)) }
+            }
+            items(presets, key = BuiltInProfileTemplate::id) { preset ->
+                val title = stringResource(preset.title)
+                val copyName = stringResource(R.string.template_preset_copy_name, title)
                 ListItem(
-                    content = { Text(stringResource(preset.title)) },
+                    content = { Text(title) },
                     supportingContent = { Text(stringResource(preset.description)) },
-                    modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { onPreview(preset.name, true) },
+                    trailingContent = {
+                        TemplateActions(
+                            title, !busy,
+                            TemplateAction(R.string.template_copy_preset, Icons.Outlined.ContentCopy) {
+                                nameDraft = TemplateNameDraft(copyName, presetId = preset.id)
+                                duplicate = false
+                            },
+                            TemplateAction(R.string.template_hide_preset, Icons.Outlined.VisibilityOff) {
+                                model.visibility.setHidden(kind, preset, true)
+                            },
+                        )
+                    },
+                    modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { onPreview(preset.id, true) },
                 )
+            }
+            if (hidden.isNotEmpty()) item(key = "hidden-presets") {
+                TextButton(onClick = onShowHidden, enabled = !busy, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.template_hidden_presets))
+                }
             }
         }
     }
@@ -385,22 +409,28 @@ internal fun ProfileTemplateEditor(
         )
     }
 
-    name?.let { draftName ->
-        val id = renamingId
+    nameDraft?.let { draft ->
+        val id = draft.templateId
+        val presetId = draft.presetId
         val original = visible?.firstOrNull { it.id == id }
-        val canSave = if (id == null) capture.isAvailable else original != null && draftName.trim() != original.name
+        val inputs = if (presetId == null) capture else model.presets.entries.firstOrNull { it.key.id == presetId }?.value
+        val canSave = if (id == null) inputs?.isAvailable == true else original != null && draft.name.trim() != original.name
         fun closeNameEditor() {
-            name = null
-            renamingId = null
+            nameDraft = null
+        }
+        val title = when {
+            id != null -> R.string.template_rename
+            presetId != null -> R.string.template_copy_preset
+            else -> R.string.template_save_current
         }
         AlertDialog(
             onDismissRequest = { if (!writing) closeNameEditor() },
-            title = { Text(stringResource(if (id == null) R.string.template_save_current else R.string.template_rename)) },
+            title = { Text(stringResource(title)) },
             text = {
                 OutlinedTextField(
-                    value = draftName,
+                    value = draft.name,
                     onValueChange = {
-                        if (it.length <= ProfileTemplateStore.MAX_NAME_LENGTH) name = it
+                        if (it.length <= ProfileTemplateStore.MAX_NAME_LENGTH) nameDraft = draft.copy(name = it)
                         duplicate = false
                     },
                     label = { Text(stringResource(R.string.template_name)) },
@@ -415,9 +445,11 @@ internal fun ProfileTemplateEditor(
             },
             confirmButton = {
                 TextButton(
-                    enabled = draftName.isNotBlank() && canSave && !duplicate && !writing,
+                    enabled = draft.name.isNotBlank() && canSave && !duplicate && !writing,
                     onClick = {
-                        update({ if (id == null) store.add(draftName, kind, capture) else store.rename(id, draftName) }, ::closeNameEditor)
+                        update({
+                            if (id == null) store.add(draft.name, kind, checkNotNull(inputs)) else store.rename(id, draft.name)
+                        }, ::closeNameEditor)
                     },
                 ) { Text(stringResource(R.string.settings_save)) }
             },
@@ -443,38 +475,26 @@ internal fun ProfileTemplateEditor(
     }
 }
 
+private data class TemplateAction(@StringRes val label: Int, val icon: ImageVector, val select: () -> Unit)
+
 @Composable
-private fun TemplateActions(name: String, enabled: Boolean, onRename: () -> Unit, onDelete: () -> Unit, onShare: () -> Unit) {
+private fun TemplateActions(name: String, enabled: Boolean, vararg actions: TemplateAction) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(enabled = enabled, onClick = { expanded = true }) {
             Icon(Icons.Outlined.MoreVert, stringResource(R.string.template_actions, name))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.template_qr_show)) },
-                leadingIcon = { Icon(Icons.Outlined.QrCode, contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    onShare()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.template_rename)) },
-                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    onRename()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.template_delete)) },
-                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    onDelete()
-                },
-            )
+            actions.forEach { action ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(action.label)) },
+                    leadingIcon = { Icon(action.icon, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        action.select()
+                    },
+                )
+            }
         }
     }
 }

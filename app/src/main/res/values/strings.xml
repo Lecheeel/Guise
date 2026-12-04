@@ -154,6 +154,13 @@
     <string name="template_exported">Template file saved.</string>
     <string name="template_saved_section">My templates</string>
     <string name="template_preset_section">Built-in templates</string>
+    <string name="template_copy_preset">Save a copy</string>
+    <string name="template_preset_copy_name">%1$s copy</string>
+    <string name="template_hide_preset">Hide template</string>
+    <string name="template_hidden_presets">Hidden templates</string>
+    <string name="template_no_hidden_presets">There are no hidden templates in this library.</string>
+    <string name="template_restore_preset">Restore</string>
+    <string name="template_restore_named_preset">Restore %1$s</string>
     <string name="template_preset_network_privacy">Hide nearby network identifiers</string>
     <string name="template_preset_network_privacy_detail">Uses the Wi-Fi and cell information controls available in this editor.</string>
     <string name="template_preset_large_text">Larger text</string>

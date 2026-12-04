@@ -1,7 +1,10 @@
 package io.github.lecheeel.guise
 
 import android.content.ContextWrapper
+import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
+import io.github.lecheeel.guise.data.repository.profile.BuiltInTemplateVisibility
 import io.github.lecheeel.guise.data.repository.profile.DuplicateProfileTemplateName
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
@@ -20,6 +23,39 @@ import java.util.Locale
 import java.util.UUID
 
 class ProfileTemplateStoreTest {
+    @Test
+    fun hiddenPresetIdsPersistInTheirOwnLibraryAndRestoreIndividually() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val name = "guise-template-visibility-test-${UUID.randomUUID()}"
+        val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+        val preset = BuiltInProfileTemplate.NEARBY_NETWORK_PRIVACY
+        val other = BuiltInProfileTemplate.UTC
+        val app = ProfileTemplateKind.APP
+        val device = ProfileTemplateKind.DEVICE
+        try {
+            val visibility = BuiltInTemplateVisibility(preferences)
+            assertEquals(emptySet<String>(), visibility.hidden.value.getValue(app))
+            instrumentation.runOnMainSync {
+                visibility.setHidden(app, preset, true)
+                visibility.setHidden(app, other, true)
+            }
+            val reopened = BuiltInTemplateVisibility(preferences)
+            assertEquals(setOf(preset.id, other.id), reopened.hidden.value.getValue(app))
+            assertEquals(emptySet<String>(), reopened.hidden.value.getValue(device))
+            instrumentation.runOnMainSync {
+                reopened.setHidden(device, preset, true)
+                reopened.setHidden(app, preset, false)
+            }
+            val restored = BuiltInTemplateVisibility(preferences).hidden.value
+            assertEquals(setOf(other.id), restored.getValue(app))
+            assertEquals(setOf(preset.id), restored.getValue(device))
+        } finally {
+            preferences.edit().clear().commit()
+            context.deleteSharedPreferences(name)
+        }
+    }
+
     @Test
     fun renamingKeepsTemplateIdentityOrderAndData() = runBlocking {
         val target = InstrumentationRegistry.getInstrumentation().targetContext

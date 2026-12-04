@@ -8,6 +8,7 @@ import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.data.AppsStore
+import io.github.lecheeel.guise.data.repository.profile.BuiltInTemplateVisibility
 import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
 import io.github.lecheeel.guise.data.repository.profile.NetworkType
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
@@ -45,6 +46,7 @@ val commonModule = module {
 val storeModule = module {
     single { AppearancePreferences(androidContext()) }
     single { ProfileTemplateStore(androidContext()) }
+    single { BuiltInTemplateVisibility(androidContext()) }
     single {
         val context = androidContext()
         FrameworkActivityLog {

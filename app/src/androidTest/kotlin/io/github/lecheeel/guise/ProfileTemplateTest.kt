@@ -21,11 +21,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasContentDescription
 import androidx.navigation.NavHostController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.rememberNavController
 import androidx.test.espresso.Espresso
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
+import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
+import io.github.lecheeel.guise.data.repository.profile.BuiltInTemplateVisibility
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateQr
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
@@ -56,6 +59,69 @@ import kotlin.random.Random
 class ProfileTemplateTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun copiesAndHidesABuiltInTemplateThenRestoresItThroughTheBackStack() {
+        val services = GlobalContext.get()
+        val profiles = services.get<ModuleStore.Hooker>()
+        val templates = services.get<ProfileTemplateStore>()
+        val visibility = services.get<BuiltInTemplateVisibility>()
+        val original = profiles.configuration.value
+        val preset = BuiltInProfileTemplate.NEARBY_NETWORK_PRIVACY
+        val kind = ProfileTemplateKind.DEVICE
+        val wasHidden = preset.id in visibility.hidden.value.getValue(kind)
+        val title = label(preset.title)
+        val copyName = "Preset ${UUID.randomUUID().toString().take(8)}"
+        lateinit var nav: NavHostController
+        try {
+            compose.runOnIdle { visibility.setHidden(kind, preset, false) }
+            compose.setContent {
+                nav = rememberNavController()
+                GuiseApp(navController = nav)
+            }
+            compose.runOnIdle { nav.navigate(DeviceProfileDestination) }
+            openTemplates()
+            val actions = compose.activity.getString(R.string.template_actions, title)
+            fun openActions() {
+                compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+                    .performScrollToNode(hasContentDescription(actions))
+                compose.onNodeWithContentDescription(actions).performClick()
+            }
+            openActions()
+            compose.onNodeWithText(label(R.string.template_copy_preset)).performClick()
+            compose.onNodeWithText(label(R.string.template_name)).performTextReplacement(copyName)
+            compose.onNode(hasText(label(R.string.settings_save)) and isEnabled()).performClick()
+            val list = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+            list.performScrollToNode(hasText(copyName))
+            val saved = runBlocking { templates.list().single { it.name == copyName } }
+            assertEquals(HookProfiles(disableWifiLocation = true, disableCellLocation = true), saved.profile)
+            assertEquals(kind, saved.kind)
+
+            openActions()
+            compose.onNodeWithText(label(R.string.template_hide_preset)).performClick()
+            list.performScrollToNode(hasText(label(R.string.template_hidden_presets)))
+            compose.onNodeWithText(title).assertDoesNotExist()
+            compose.onNodeWithText(label(R.string.template_hidden_presets)).performClick()
+            val restore = compose.onNodeWithContentDescription(compose.activity.getString(R.string.template_restore_named_preset, title))
+            restore.assertIsDisplayed()
+            val back = compose.activity.onBackPressedDispatcher
+            compose.runOnIdle { back.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT)) }
+            compose.runOnIdle { back.dispatchOnBackProgressed(BackEventCompat(0f, 0f, 0.28f, BackEventCompat.EDGE_LEFT)) }
+            compose.runOnIdle { back.dispatchOnBackCancelled() }
+            restore.assertIsDisplayed().performClick()
+            compose.onNodeWithText(label(R.string.template_no_hidden_presets)).assertIsDisplayed()
+            compose.runOnIdle { back.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_RIGHT)) }
+            compose.runOnIdle { back.dispatchOnBackProgressed(BackEventCompat(0f, 0f, 0.28f, BackEventCompat.EDGE_RIGHT)) }
+            compose.runOnIdle { back.onBackPressed() }
+            list.performScrollToNode(hasText(title))
+            compose.onNodeWithText(title).assertIsDisplayed()
+            assertEquals(saved, runBlocking { templates.list().single { it.name == copyName } })
+            assertEquals(original, profiles.configuration.value)
+        } finally {
+            compose.runOnIdle { visibility.setHidden(kind, preset, wasHidden) }
+            runBlocking { templates.list().filter { it.name == copyName }.forEach { templates.remove(it.id) } }
+        }
+    }
 
     @Test
     fun templateLinkRequiresHttpsBeforeDownloading() {

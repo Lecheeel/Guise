@@ -151,6 +151,13 @@
     <string name="template_exported">模板文件已保存。</string>
     <string name="template_saved_section">我的模板</string>
     <string name="template_preset_section">内置模板</string>
+    <string name="template_copy_preset">另存副本</string>
+    <string name="template_preset_copy_name">%1$s的副本</string>
+    <string name="template_hide_preset">隐藏模板</string>
+    <string name="template_hidden_presets">已隐藏的模板</string>
+    <string name="template_no_hidden_presets">此模板库没有已隐藏的模板。</string>
+    <string name="template_restore_preset">恢复</string>
+    <string name="template_restore_named_preset">恢复%1$s</string>
     <string name="template_preset_network_privacy">隐藏附近网络标识</string>
     <string name="template_preset_network_privacy_detail">使用当前编辑器支持的 Wi-Fi 和基站信息限制。</string>
     <string name="template_preset_large_text">放大文字</string>
