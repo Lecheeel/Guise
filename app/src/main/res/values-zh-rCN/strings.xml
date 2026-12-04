@@ -171,6 +171,10 @@
     <string name="updates_title">应用更新</string>
     <string name="update_installed_version">已安装版本 %1$s</string>
     <string name="update_check">检查更新</string>
+    <string name="update_automatic">自动检查更新</string>
+    <string name="update_automatic_detail">打开 Guise 时检查，并在设置中提示新版本。</string>
+    <string name="update_ignore_reminder">忽略此版本</string>
+    <string name="update_restore_reminder">恢复此版本提醒</string>
     <string name="update_open_releases">打开 GitHub 发布页</string>
     <string name="update_check_failed">无法检查官方发布版本，请重试。</string>
     <string name="update_open_failed">无法打开 GitHub 发布页。</string>

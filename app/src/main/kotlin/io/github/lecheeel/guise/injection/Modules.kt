@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.injection
 
 import android.content.Context
+import android.os.Build
 import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.client.FrameworkActivityLog
 import io.github.lecheeel.guise.client.FrameworkClient
@@ -17,11 +18,16 @@ import io.github.lecheeel.guise.ui.screen.launch.home.HomeViewModel
 import io.github.lecheeel.guise.ui.screen.launch.person.PersonViewModel
 import io.github.lecheeel.guise.ui.theme.AppearancePreferences
 import io.github.lecheeel.guise.update.GithubUpdates
+import io.github.lecheeel.guise.update.UpdateChecks
 import io.github.lecheeel.guise.update.UpdateDownloads
+import io.github.lecheeel.guise.update.apkAbis
 import io.github.lecheeel.guise.util.app.AppScanner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import java.io.File
 
 val commonModule = module {
     // Provide the AppScanner
@@ -62,6 +68,25 @@ val storeModule = module {
         )
     }
     single { GithubUpdates(BuildConfig.RELEASE_CERTIFICATE_SHA256) }
+    single {
+        val context = androidContext()
+        val source = get<GithubUpdates>()
+        val installedAbi by lazy {
+            runCatching { apkAbis(File(context.applicationInfo.sourceDir)).singleOrNull() }.getOrNull()
+        }
+        UpdateChecks(
+            preferences = context.getSharedPreferences("guise.update-checks", Context.MODE_PRIVATE),
+            installedCode = BuildConfig.VERSION_CODE.toLong(),
+            query = {
+                source.check(
+                    allowPrereleases = '-' in BuildConfig.VERSION_NAME.removeSuffix("-debug"),
+                    installedCode = BuildConfig.VERSION_CODE.toLong(),
+                    supportedAbis = Build.SUPPORTED_ABIS.toList(),
+                    installedAbi = withContext(Dispatchers.IO) { installedAbi },
+                )
+            },
+        )
+    }
     single { UpdateDownloads(androidContext()) }
     // Provide the AppsStore
     single<AppsStore> {

@@ -55,6 +55,7 @@ import io.github.lecheeel.guise.ui.LocalShowMessage
 import io.github.lecheeel.guise.ui.UpdatesDestination
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.theme.AppearancePreferences
+import io.github.lecheeel.guise.update.UpdateChecks
 import org.koin.compose.koinInject
 
 @Composable
@@ -62,6 +63,8 @@ internal fun SettingsRoute() {
     val nav = LocalNavHostController.current
     val preferences = koinInject<AppearancePreferences>()
     val appearance by preferences.appearance.collectAsStateWithLifecycle()
+    val updates = koinInject<UpdateChecks>()
+    val updateStatus by updates.state.collectAsStateWithLifecycle()
     InformationScaffold(stringResource(R.string.app_settings_title)) { content ->
         InformationColumn(content) {
             SettingGroup {
@@ -78,7 +81,8 @@ internal fun SettingsRoute() {
                 SettingLink(
                     Icons.Outlined.SystemUpdateAlt,
                     stringResource(R.string.updates_title),
-                    stringResource(R.string.update_installed_version, BuildConfig.VERSION_NAME),
+                    updateStatus.reminder?.let { stringResource(R.string.update_available, it.name) }
+                        ?: stringResource(R.string.update_installed_version, BuildConfig.VERSION_NAME),
                 ) { nav.navigate(UpdatesDestination) }
                 SettingDivider()
                 SettingLink(
