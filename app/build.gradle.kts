@@ -86,8 +86,7 @@ android {
         buildConfig = true
     }
     androidResources {
-        // The application currently provides English and Simplified Chinese.
-        localeFilters += listOf("en", "zh-rCN")
+        localeFilters += listOf("en", "zh-rCN", "ja")
     }
     splits {
         abi {

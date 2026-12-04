@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="system_properties">システムプロパティ</string>
+    <string name="brand">ブランド</string>
+    <string name="model">モデル</string>
+    <string name="device">デバイス名</string>
+    <string name="characteristic">端末の種別</string>
+    <string name="app_info">アプリ情報</string>
+    <string name="version_code">バージョンコード</string>
+    <string name="version_name">バージョン名</string>
+    <string name="manufacturer">メーカー</string>
+    <string name="language">言語</string>
+    <string name="night_mode">ダークモード</string>
+    <string name="product">製品名</string>
+    <string name="build_display_id">ビルド ID</string>
+    <string name="font_scale">文字サイズの倍率</string>
+    <string name="resource_configuration">リソース設定</string>
+    <string name="longitude">経度</string>
+    <string name="latitude">緯度</string>
+    <string name="location">位置情報</string>
+    <string name="base_station">基地局</string>
+    <string name="network_type_none">なし</string>
+    <string name="network_type_cellular">モバイル回線</string>
+    <string name="network_type_bluetooth">Bluetooth</string>
+    <string name="network_type_ethernet">イーサネット</string>
+    <string name="network_info">ネットワーク情報</string>
+    <string name="network_type">ネットワークの種類</string>
+    <string name="identity">識別情報</string>
+    <string name="mobile_network_type">モバイルネットワークの種類</string>
+</resources>
