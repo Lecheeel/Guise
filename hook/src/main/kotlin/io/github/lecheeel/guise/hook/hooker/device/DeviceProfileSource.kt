@@ -1,9 +1,14 @@
 package io.github.lecheeel.guise.hook.hooker.device
 
 import android.content.SharedPreferences
+import android.location.GnssStatus
+import android.os.Build
+import androidx.annotation.RequiresApi
+import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
+import io.github.lecheeel.guise.hook.profile.ReplaySatellite
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import kotlinx.serialization.json.Json
@@ -21,7 +26,11 @@ internal class DeviceProfileSource(
     initialConfiguration: String? = null,
     private val openPreferences: () -> SharedPreferences,
 ) {
-    data class DeviceConfiguration(val profile: HookProfiles, val replay: EnvironmentReplay?)
+    data class DeviceConfiguration(
+        val profile: HookProfiles,
+        val replay: EnvironmentReplay?,
+        val satelliteStatus: GnssStatus? = null,
+    )
 
     private val refreshLock = ReentrantLock()
 
@@ -151,6 +160,29 @@ internal class DeviceProfileSource(
 
     private fun decode(value: String?): DeviceConfiguration = value?.let {
         val configuration = Json.decodeFromString<ModuleConfiguration>(it)
-        DeviceConfiguration(configuration.activeDeviceProfile, configuration.environmentReplay)
+        val replay = configuration.environmentReplay
+        val satellites = if (runtime.packageName == DeviceServiceScope.SYSTEM && Build.VERSION.SDK_INT >= 30) {
+            replay?.satellites?.let { frame ->
+                runCatching { createSatelliteStatus(frame) }
+                    .onFailure { error -> runtime.warn("Could not prepare recorded satellite status", error) }
+                    .getOrNull()
+            }
+        } else null
+        DeviceConfiguration(configuration.activeDeviceProfile, replay, satellites)
     } ?: EMPTY
+
+    @RequiresApi(30)
+    private fun createSatelliteStatus(frame: List<ReplaySatellite>): GnssStatus {
+        val builder = GnssStatus.Builder()
+        frame.forEach { satellite ->
+            builder.addSatellite(
+                satellite.constellation, satellite.svid, satellite.cn0DbHz,
+                satellite.elevationDegrees, satellite.azimuthDegrees,
+                satellite.hasEphemeris, satellite.hasAlmanac, satellite.usedInFix,
+                satellite.carrierFrequencyHz != null, satellite.carrierFrequencyHz ?: 0f,
+                satellite.basebandCn0DbHz != null, satellite.basebandCn0DbHz ?: 0f,
+            )
+        }
+        return builder.build()
+    }
 }

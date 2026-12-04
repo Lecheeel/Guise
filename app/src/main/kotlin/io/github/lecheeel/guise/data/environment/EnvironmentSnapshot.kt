@@ -59,6 +59,9 @@ internal data class SatelliteObservation(
     val azimuthDegrees: Float?,
     val usedInFix: Boolean,
     val carrierFrequencyHz: Float?,
+    val hasEphemeris: Boolean? = null,
+    val hasAlmanac: Boolean? = null,
+    val basebandCn0DbHz: Float? = null,
 )
 
 @Serializable

@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.data.environment
 
 import android.content.pm.PackageManager
+import android.location.GnssStatus
 import android.os.Build
 import android.telephony.TelephonyManager
 import io.github.lecheeel.guise.client.FrameworkClient
@@ -10,6 +11,7 @@ import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ReplayCell
 import io.github.lecheeel.guise.hook.profile.ReplayLocation
+import io.github.lecheeel.guise.hook.profile.ReplaySatellite
 import io.github.lecheeel.guise.hook.profile.ReplayWifi
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import kotlinx.coroutines.NonCancellable
@@ -27,6 +29,7 @@ internal class EnvironmentPlayback(
     private val mutation = Mutex()
     private val telephony = packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
     private val wifi = packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI)
+    private val gnss = packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS)
     val configuration get() = store.configuration
 
     fun preview(id: String, snapshot: EnvironmentSnapshot): EnvironmentReplay? = snapshot.replay(
@@ -35,6 +38,7 @@ internal class EnvironmentPlayback(
         wifiSupported = Build.VERSION.SDK_INT >= 31 && wifi,
         cellsSupported = Build.VERSION.SDK_INT >= 30 && telephony,
         carrierSupported = telephony,
+        satellitesSupported = Build.VERSION.SDK_INT >= 31 && gnss,
     )
 
     suspend fun start(id: String): ProfileApplyStatus = mutation.withLock {
@@ -75,6 +79,7 @@ internal fun EnvironmentSnapshot.replay(
     wifiSupported: Boolean,
     cellsSupported: Boolean,
     carrierSupported: Boolean,
+    satellitesSupported: Boolean = locationSupported,
 ): EnvironmentReplay? {
     if (schemaVersion != 1) return null
     val fix = gps.usable()?.takeIf { locationSupported && it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
@@ -82,6 +87,11 @@ internal fun EnvironmentSnapshot.replay(
         ReadingStatus.EMPTY -> emptyList()
         else -> wifi.usable()?.asSequence()?.mapNotNull(WifiObservation::replay)
             ?.distinctBy { it.bssid }?.take(128)?.toList()?.takeIf { it.isNotEmpty() }
+    } else null
+    val satelliteFrame = if (satellitesSupported) when (satellites.status) {
+        ReadingStatus.EMPTY -> emptyList()
+        else -> satellites.usable()?.asSequence()?.mapNotNull(SatelliteObservation::replay)
+            ?.take(192)?.toList()?.takeIf { it.isNotEmpty() }
     } else null
     // The existing telephony overlay supports the first slot and registered NR, LTE, and 3G/2G identities.
     val carrier = carriers.usable()?.firstOrNull { carrierSupported && (it.slot == 0 || it.slot == null) }
@@ -104,7 +114,7 @@ internal fun EnvironmentSnapshot.replay(
         networkCountryIso = carrier?.networkCountryIso.validCountry(),
         mobileNetType = carrier?.dataNetworkType?.takeIf { it in TelephonyManager.NETWORK_TYPE_GPRS..TelephonyManager.NETWORK_TYPE_NR },
     )
-    if (!profile.isAvailable && scans == null && cell == null) return null
+    if (!profile.isAvailable && scans == null && cell == null && satelliteFrame == null) return null
     return EnvironmentReplay(
         recordId = id,
         recordedAt = startedAtMillis,
@@ -119,6 +129,26 @@ internal fun EnvironmentSnapshot.replay(
         },
         wifi = scans,
         cell = cell?.let { ReplayCell(it.radio, (it.mcc.orEmpty() + it.mnc.orEmpty()).validOperator()) },
+        satellites = satelliteFrame,
+    )
+}
+
+private fun SatelliteObservation.replay(): ReplaySatellite? {
+    if (constellation !in GnssStatus.CONSTELLATION_UNKNOWN..GnssStatus.CONSTELLATION_IRNSS || svid !in 1..4095) return null
+    val cn0 = cn0DbHz?.takeIf { it in 0f..63f } ?: return null
+    val elevation = elevationDegrees?.takeIf { it in -90f..90f } ?: return null
+    val azimuth = azimuthDegrees?.takeIf { it >= 0f && it < 360f } ?: return null
+    return ReplaySatellite(
+        constellation = constellation,
+        svid = svid,
+        cn0DbHz = cn0,
+        elevationDegrees = elevation,
+        azimuthDegrees = azimuth,
+        usedInFix = usedInFix,
+        carrierFrequencyHz = carrierFrequencyHz?.takeIf { it.isFinite() && it > 0f },
+        hasEphemeris = hasEphemeris == true,
+        hasAlmanac = hasAlmanac == true,
+        basebandCn0DbHz = basebandCn0DbHz?.takeIf { it in 0f..63f },
     )
 }
 

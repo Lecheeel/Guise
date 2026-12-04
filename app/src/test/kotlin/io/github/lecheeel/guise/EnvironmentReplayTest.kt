@@ -6,6 +6,7 @@ import io.github.lecheeel.guise.data.environment.EnvironmentReading
 import io.github.lecheeel.guise.data.environment.EnvironmentSnapshot
 import io.github.lecheeel.guise.data.environment.GpsFix
 import io.github.lecheeel.guise.data.environment.ReadingStatus
+import io.github.lecheeel.guise.data.environment.SatelliteObservation
 import io.github.lecheeel.guise.data.environment.WifiObservation
 import io.github.lecheeel.guise.data.environment.replay
 import io.github.lecheeel.guise.data.repository.profile.ProfileBackup
@@ -58,6 +59,36 @@ class EnvironmentReplayTest {
         assertEquals(emptyList<Any>(), observedEmpty.replay("record", true, true, true, true)?.wifi)
         assertNull(observedEmpty.replay("record", true, false, true, true))
         assertNull(observedEmpty.copy(schemaVersion = 2).replay("record", true, true, true, true))
+    }
+
+    @Test
+    fun satelliteOnlyReplayAcceptsOlderObservationsAndPreservesAvailableStatusFlags() {
+        val original = Json.decodeFromString<SatelliteObservation>(
+            """{"constellation":1,"svid":21,"cn0DbHz":0,"elevationDegrees":45,"azimuthDegrees":120,"usedInFix":false,"carrierFrequencyHz":null}""",
+        )
+        val current = original.copy(
+            svid = 25, cn0DbHz = 30f, usedInFix = true, carrierFrequencyHz = 1_575_420_000f,
+            hasEphemeris = true, hasAlmanac = true, basebandCn0DbHz = 28f,
+        )
+        val snapshot = empty.copy(satellites = captured(listOf(original, original.copy(elevationDegrees = null), current)))
+        val replay = requireNotNull(snapshot.replay("record", true, false, false, false))
+        val frame = requireNotNull(replay.satellites)
+        assertEquals(2, frame.size)
+        assertEquals(0f, frame.first().cn0DbHz)
+        assertFalse(frame.first().hasAlmanac)
+        assertNull(frame.first().basebandCn0DbHz)
+        assertEquals(28f, frame.last().basebandCn0DbHz)
+        assertEquals(current.carrierFrequencyHz, frame.last().carrierFrequencyHz)
+        assertEquals(true, frame.last().usedInFix && frame.last().hasEphemeris && frame.last().hasAlmanac)
+        assertNull(snapshot.replay("record", true, false, false, false, satellitesSupported = false))
+    }
+
+    @Test
+    fun satelliteTimeoutHasNoOverlayButAnObservedEmptyFrameCanBeReplayed() {
+        val noFrame = empty.copy(satellites = EnvironmentReading(ReadingStatus.TIMED_OUT))
+        val emptyFrame = empty.copy(satellites = EnvironmentReading(ReadingStatus.EMPTY))
+        assertNull(noFrame.replay("record", true, false, false, false))
+        assertEquals(emptyList<Any>(), emptyFrame.replay("record", true, false, false, false)?.satellites)
     }
 
     @Test

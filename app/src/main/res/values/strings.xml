@@ -369,5 +369,5 @@
     <string name="environment_replay_unavailable">This record has no data that can be replayed on this device.</string>
     <string name="environment_replay_coverage">Available for replay · %1$s</string>
     <string name="environment_replay_failed">Couldn’t change environment replay.</string>
-    <string name="environment_replay_confirm">Replay uses available location fixes, Wi-Fi scans, a registered cell of the same radio type, and first-slot carrier data. Android permissions still apply. Shared parameters and per-app overrides resume when replay stops. Satellite, raw GNSS, and Bluetooth readings are viewable in the record.</string>
+    <string name="environment_replay_confirm">Replay uses available location fixes, satellite status, Wi-Fi scans, a registered cell of the same radio type, and first-slot carrier data. Android permissions still apply. Shared parameters and per-app overrides resume when replay stops. Raw GNSS and Bluetooth readings are viewable in the record.</string>
 </resources>

@@ -285,6 +285,7 @@ private fun replayCoverage(replay: EnvironmentReplay): String {
     val profile = replay.profile
     val sources = buildList {
         if (replay.location != null) add(R.string.environment_gps)
+        if (replay.satellites != null) add(R.string.environment_satellites)
         if (replay.wifi != null) add(R.string.environment_wifi)
         if (replay.cell != null || profile.disableCellLocation) add(R.string.environment_cells)
         if (profile.simOperator != null || profile.simOperatorName != null || profile.simCountryIso != null ||

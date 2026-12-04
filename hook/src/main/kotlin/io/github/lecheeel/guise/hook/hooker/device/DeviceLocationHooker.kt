@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.hook.hooker.device
 
+import android.location.GnssStatus
 import android.location.Location
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.util.HookRuntime
@@ -64,6 +65,17 @@ internal class DeviceLocationHooker(
                 runtime.before(method) { chain -> locationOverlay()?.let { overlay(chain, it) } }
             }
         }
+        installSatelliteStatus()
+    }
+
+    private fun installSatelliteStatus() {
+        val methods = runtime.methods("android.location.IGnssStatusListener\$Stub\$Proxy", "onSvStatusChanged")
+            .filter { it.parameterTypes.singleOrNull() == GnssStatus::class.java }
+        // The GNSS service has checked the listener's app-op before entering the Binder proxy.
+        methods.forEach { method ->
+            runtime.before(method) { source.configuration.satelliteStatus?.let { arrayOf(it) } }
+        }
+        runtime.debug("Matched ${methods.size} GNSS satellite status delivery methods")
     }
 
     private fun withoutOverlay(chain: XposedInterface.Chain): Any? {

@@ -20,6 +20,7 @@ import androidx.core.location.LocationManagerCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicReference
 
 @SuppressLint("MissingPermission")
 internal class PositionCapture(private val context: Context) {
@@ -62,10 +63,14 @@ internal class PositionCapture(private val context: Context) {
 
     suspend fun satellites(): EnvironmentReading<List<SatelliteObservation>> = read { manager ->
         val frame = CompletableDeferred<List<SatelliteObservation>>()
-        var latest: List<SatelliteObservation>? = null
+        val latest = AtomicReference<List<SatelliteObservation>?>()
         val callback = object : GnssStatus.Callback() {
             override fun onSatelliteStatusChanged(status: GnssStatus) {
-                if (status.satelliteCount == 0 || frame.isCompleted) return
+                if (frame.isCompleted) return
+                if (status.satelliteCount == 0) {
+                    latest.compareAndSet(null, emptyList())
+                    return
+                }
                 val observations = List(status.satelliteCount.coerceAtMost(MAX_SIGNALS)) { index ->
                     SatelliteObservation(
                         status.getConstellationType(index),
@@ -75,16 +80,21 @@ internal class PositionCapture(private val context: Context) {
                         status.getAzimuthDegrees(index).takeIf { it.isFinite() },
                         status.usedInFix(index),
                         if (status.hasCarrierFrequencyHz(index)) status.getCarrierFrequencyHz(index).takeIf { it.isFinite() } else null,
+                        status.hasEphemerisData(index),
+                        status.hasAlmanacData(index),
+                        if (Build.VERSION.SDK_INT >= 30 && status.hasBasebandCn0DbHz(index)) {
+                            status.getBasebandCn0DbHz(index).takeIf { it.isFinite() }
+                        } else null,
                     )
                 }
-                latest = observations
+                latest.set(observations)
                 if (observations.any { it.usedInFix || (it.cn0DbHz ?: 0f) > 0f }) frame.complete(observations)
             }
         }
         if (!manager.registerGnssStatusCallback(callback, handler)) return@read EnvironmentReading(ReadingStatus.UNSUPPORTED)
         try {
-            (withTimeoutOrNull(CAPTURE_MILLIS) { frame.await() } ?: latest)
-                ?.let { EnvironmentReading(ReadingStatus.CAPTURED, it) }
+            (withTimeoutOrNull(CAPTURE_MILLIS) { frame.await() } ?: latest.get())
+                ?.let { if (it.isEmpty()) EnvironmentReading(ReadingStatus.EMPTY) else EnvironmentReading(ReadingStatus.CAPTURED, it) }
                 ?: EnvironmentReading(ReadingStatus.TIMED_OUT)
         } finally {
             manager.unregisterGnssStatusCallback(callback)

@@ -363,5 +363,5 @@
     <string name="environment_replay_unavailable">这条记录暂无可在此设备回放的数据。</string>
     <string name="environment_replay_coverage">可回放 · %1$s</string>
     <string name="environment_replay_failed">无法更改环境回放状态。</string>
-    <string name="environment_replay_confirm">回放使用记录中可用的定位、Wi-Fi 扫描、同制式已注册小区和第一卡槽运营商数据。Android 权限仍然有效。停止回放后会自动恢复通用参数和单应用覆盖。卫星、原始 GNSS 和蓝牙数据可在记录中查看。</string>
+    <string name="environment_replay_confirm">回放使用记录中可用的定位、卫星状态、Wi-Fi 扫描、同制式已注册小区和第一卡槽运营商数据。Android 权限仍然有效。停止回放后会自动恢复通用参数和单应用覆盖。原始 GNSS 和蓝牙数据可在记录中查看。</string>
 </resources>

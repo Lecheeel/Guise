@@ -10,6 +10,7 @@ data class EnvironmentReplay(
     val location: ReplayLocation? = null,
     val wifi: List<ReplayWifi>? = null,
     val cell: ReplayCell? = null,
+    val satellites: List<ReplaySatellite>? = null,
 )
 
 @Serializable
@@ -31,3 +32,17 @@ data class ReplayWifi(
 
 @Serializable
 data class ReplayCell(val radio: String, val operatorCode: String?)
+
+@Serializable
+data class ReplaySatellite(
+    val constellation: Int,
+    val svid: Int,
+    val cn0DbHz: Float,
+    val elevationDegrees: Float,
+    val azimuthDegrees: Float,
+    val usedInFix: Boolean,
+    val carrierFrequencyHz: Float?,
+    val hasEphemeris: Boolean,
+    val hasAlmanac: Boolean,
+    val basebandCn0DbHz: Float?,
+)
