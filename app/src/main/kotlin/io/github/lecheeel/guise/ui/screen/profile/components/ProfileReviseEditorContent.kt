@@ -250,11 +250,12 @@ fun <T> ProfileReviseEditor.Enum<T>.EditorContent(
 internal fun <T> ProfileOptionList(
     options: List<ProfileSuggest<T>>,
     selected: T?,
+    showSearch: Boolean = true,
     onClick: (ProfileSuggest<T>) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
 
-    if (options.size > 10) {
+    if (showSearch && options.size > 10) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -268,12 +269,14 @@ internal fun <T> ProfileOptionList(
         HorizontalDivider()
     }
 
+    val filtered = remember(options, query) {
+        options.filter { it.label.contains(query.trim(), ignoreCase = true) }
+    }
     LazyColumn(
         contentPadding = PaddingValues(vertical = 5.dp)
     ) {
         items(
-            items = options.filter { it.label.contains(query.trim(), ignoreCase = true) },
-            contentType = { it.value },
+            items = filtered,
             key = { it.value.toString() }
         ) {
             val isSelected = selected == it.value

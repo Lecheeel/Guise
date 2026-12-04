@@ -109,6 +109,9 @@
     <string name="device_profile_wifi">Wi-Fi</string>
     <string name="device_profile_saved">设备级参数已保存。</string>
     <string name="profile_carrier_preset">从运营商预设填充</string>
+    <string name="profile_carrier_all_regions">所有地区</string>
+    <string name="profile_carrier_filter_region">地区：%1$s</string>
+    <string name="profile_carrier_search">搜索运营商或 MCC/MNC</string>
     <string name="profile_sim_phone_number">本机号码</string>
     <string name="profile_phone_choose_city">选择号段归属城市</string>
     <string name="profile_phone_generate">随机填充号码</string>

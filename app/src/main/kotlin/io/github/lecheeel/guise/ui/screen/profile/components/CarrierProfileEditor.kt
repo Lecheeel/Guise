@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -17,6 +18,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,9 +28,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
+import io.github.lecheeel.guise.data.repository.profile.CarrierCatalog
 import io.github.lecheeel.guise.data.repository.profile.CarrierNumberOptions
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
+import io.github.lecheeel.guise.data.repository.profile.carrierPlmnSearchKey
 import io.github.lecheeel.guise.data.repository.profile.carrierPresets
+import io.github.lecheeel.guise.data.repository.profile.carrierSearchKey
 import io.github.lecheeel.guise.data.repository.profile.chinaOperator
 import io.github.lecheeel.guise.data.repository.profile.loadCarrierNumberOptions
 import io.github.lecheeel.guise.data.repository.profile.normalizePhoneNumber
@@ -41,29 +46,74 @@ import java.util.Locale
 @Composable
 internal fun CarrierPresetEditor(state: ProfileReviseState, simulateSimPresence: Boolean) {
     val profile by state.profilesState
+    val assets = LocalContext.current.assets
+    val catalog by produceState<CarrierCatalog?>(null, assets) { value = CarrierCatalog.load(assets) }
+    val available = catalog ?: CarrierCatalog.Curated
     val countries = koinInject<ProfilesSuggestRepo_Enum>().carrierCountries
-    val regions = remember(countries) { countries.filter { country -> carrierPresets.any { it.country == country.value } } }
-    val current = profile.carrierCountry()
-    var region by remember { mutableStateOf(regions.firstOrNull { it.value == current }) }
-    val selectedRegion = region
+    val names = remember(countries) { countries.associate { it.value to it.label } }
+    var region by rememberSaveable { mutableStateOf(profile.carrierCountry()) }
+    var choosingRegion by rememberSaveable { mutableStateOf(false) }
+    var search by rememberSaveable { mutableStateOf("") }
     Text(
         stringResource(R.string.profile_carrier_preset),
         Modifier.padding(8.dp), style = MaterialTheme.typography.titleLarge,
     )
-    if (selectedRegion == null) {
-        ProfileOptionList(regions, current) { region = it }
-    } else {
-        TextButton(onClick = { region = null }) { Text(selectedRegion.label) }
-        val options = remember(selectedRegion) {
-            carrierPresets.filter { it.country == selectedRegion.value }.map { preset ->
-                ProfileSuggest("${preset.simName} (${preset.plmn})", preset)
+    if (catalog == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (choosingRegion) {
+        TextButton(onClick = {
+            region = null
+            choosingRegion = false
+        }) {
+            Text(stringResource(R.string.profile_carrier_all_regions))
+        }
+        val regions = remember(available, countries, names) {
+            countries.filter { it.value in available.countries } + (available.countries - names.keys).sorted().map {
+                ProfileSuggest(it.uppercase(Locale.ROOT), it)
             }
         }
-        key(selectedRegion.value) {
-            ProfileOptionList(options, options.firstOrNull { it.value.plmn == profile.simOperator }?.value) {
-                val applied = it.value.applyTo(profile)
-                state.updateAndDone(if (simulateSimPresence) applied else applied.copy(simPresent = profile.simPresent))
-            }
+        ProfileOptionList(regions, region) {
+            region = it.value
+            choosingRegion = false
+        }
+        return
+    }
+
+    val regionLabel = region?.let { names[it] ?: it.uppercase(Locale.ROOT) }
+        ?: stringResource(R.string.profile_carrier_all_regions)
+    TextButton(onClick = { choosingRegion = true }) {
+        Text(stringResource(R.string.profile_carrier_filter_region, regionLabel))
+    }
+    OutlinedTextField(
+        value = search,
+        onValueChange = { search = it },
+        label = { Text(stringResource(R.string.profile_carrier_search)) },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    )
+    val options = remember(available, region, names) {
+        available.presetsFor(region).map { preset ->
+            val location = if (region == null) " · ${names[preset.country] ?: preset.country.uppercase(Locale.ROOT)}" else ""
+            val option = ProfileSuggest("${preset.simName} (${preset.plmn})$location", preset)
+            option to "${option.label} ${preset.networkName}".carrierSearchKey()
+        }
+    }
+    val matches = remember(options, search) {
+        val normalized = search.carrierSearchKey()
+        val code = search.carrierPlmnSearchKey()
+        options.mapNotNull { (option, searchKey) ->
+            option.takeIf { normalized in searchKey || (code != null && code in option.value.plmn) }
+        }
+    }
+    val currentCountry = profile.carrierCountry() ?: available.countryFor(profile.simOperator)
+    val selected = matches.firstOrNull { it.value.plmn == profile.simOperator && it.value.country == currentCountry }?.value
+    if (matches.isEmpty() && catalog != null) {
+        Text(stringResource(R.string.settings_no_results), Modifier.padding(16.dp))
+    }
+    key(region) {
+        ProfileOptionList(matches, selected, showSearch = false) {
+            val applied = it.value.applyTo(profile)
+            state.updateAndDone(if (simulateSimPresence) applied else applied.copy(simPresent = profile.simPresent))
         }
     }
 }
@@ -74,10 +124,11 @@ internal fun CarrierPhoneNumberEditor(state: ProfileReviseState) {
     val assets = LocalContext.current.assets
     val country = profile.carrierCountry()
     val plmn = profile.simOperator
-    val loaded by produceState<Result<CarrierNumberOptions>?>(null, assets, country, plmn) {
+    val loaded by produceState<Result<Pair<String?, CarrierNumberOptions>>?>(null, assets, country, plmn) {
         value = withContext(Dispatchers.IO) {
             try {
-                Result.success(loadCarrierNumberOptions(assets, country, plmn))
+                val region = country ?: plmn?.let { CarrierCatalog.load(assets).countryFor(it) }
+                Result.success(region to loadCarrierNumberOptions(assets, region, plmn))
             } catch (error: IOException) {
                 Result.failure(error)
             } catch (error: IllegalArgumentException) {
@@ -85,7 +136,8 @@ internal fun CarrierPhoneNumberEditor(state: ProfileReviseState) {
             }
         }
     }
-    val options = loaded?.getOrNull()
+    val resolved = loaded?.getOrNull()
+    val options = resolved?.second
     var staging by remember { mutableStateOf(profile.simPhoneNumber.orEmpty()) }
     var choosingCity by remember { mutableStateOf(false) }
     val city = remember(options, staging) { options?.cityFor(staging) }
@@ -128,8 +180,8 @@ internal fun CarrierPhoneNumberEditor(state: ProfileReviseState) {
         }
     }
     val message = when {
-        country == null -> R.string.profile_phone_region_required
         loaded?.isFailure == true -> R.string.profile_phone_rules_unavailable
+        resolved != null && resolved.first == null -> R.string.profile_phone_region_required
         options != null && cityOptions.isEmpty() && options.region == null -> R.string.profile_phone_rules_unavailable
         else -> null
     }

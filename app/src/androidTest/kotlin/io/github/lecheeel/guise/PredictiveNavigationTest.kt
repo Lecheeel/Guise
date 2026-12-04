@@ -2,13 +2,16 @@ package io.github.lecheeel.guise
 
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -122,6 +125,15 @@ class PredictiveNavigationTest {
         } finally {
             store.setDeviceProfile(original)
         }
+    }
+
+    @Test
+    fun carrierSearchFindsAnOfflineOperatorOutsideTheCuratedPresets() {
+        compose.runOnIdle { nav.navigate(DeviceProfileDestination) }
+        compose.onNodeWithText(label(R.string.profile_carrier_preset)).performClick()
+        compose.onNodeWithText(label(R.string.profile_carrier_search)).performTextInput("274/01")
+        compose.onNodeWithText("Síminn (27401)", substring = true).performClick()
+        compose.onAllNodesWithText("27401").assertCountEquals(2)
     }
 
     private fun label(resId: Int) = compose.activity.getString(resId)

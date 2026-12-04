@@ -1,8 +1,11 @@
 package io.github.lecheeel.guise
 
+import io.github.lecheeel.guise.data.repository.profile.CarrierCatalog
 import io.github.lecheeel.guise.data.repository.profile.CarrierNumberOptions
 import io.github.lecheeel.guise.data.repository.profile.PhoneRegion
+import io.github.lecheeel.guise.data.repository.profile.carrierPlmnSearchKey
 import io.github.lecheeel.guise.data.repository.profile.carrierPresets
+import io.github.lecheeel.guise.data.repository.profile.carrierSearchKey
 import io.github.lecheeel.guise.data.repository.profile.isPhoneNumber
 import io.github.lecheeel.guise.data.repository.profile.normalizePhoneNumber
 import io.github.lecheeel.guise.hook.profile.HookProfiles
@@ -11,9 +14,26 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import kotlin.random.Random
 
 class CarrierProfileTest {
+    @Test
+    fun offlineCatalogRetainsLeadingZerosAndExistingCarrierNames() {
+        val source = File("src/main/assets/carrier/operators.json").readText()
+        val catalog = CarrierCatalog.fromJson(source)
+        assertTrue(catalog.presets.size > 1_600)
+        assertTrue(catalog.countries.size > 225)
+        val iceland = catalog.presetsFor("is").single { it.plmn == "27401" }
+        assertEquals("siminn", iceland.simName.carrierSearchKey())
+        assertEquals("27401", "274/01".carrierPlmnSearchKey())
+        assertNull("3HK".carrierPlmnSearchKey())
+        assertEquals("01", iceland.applyTo(HookProfiles.Empty).mnc)
+        assertEquals("is", catalog.countryFor("27401"))
+        assertNull(catalog.countryFor("50501"))
+        assertEquals("China Mobile", catalog.presetsFor("cn").single { it.plmn == "46000" }.networkName)
+    }
+
     @Test
     fun presetKeepsMncWidthAndPreservesCustomNumberAndOtherSettings() {
         val legacy = HookProfiles.fromJsonStr("""{"simOperator":"310260","wifiSsid":"lab","simPresent":false}""")
