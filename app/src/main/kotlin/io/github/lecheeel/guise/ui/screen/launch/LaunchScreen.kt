@@ -19,12 +19,14 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +49,7 @@ import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.ScopeMode
 import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.ui.AppearanceDestination
 import io.github.lecheeel.guise.ui.AppOverridesDestination
 import io.github.lecheeel.guise.ui.AppScopeDestination
 import io.github.lecheeel.guise.ui.DashboardDestination
@@ -166,9 +169,14 @@ private fun LaunchScaffold(environmentSelected: Boolean, content: @Composable (M
     val nav = LocalNavHostController.current
     Scaffold(
         topBar = {
-            TopAppBar(title = {
-                Text(stringResource(if (environmentSelected) R.string.environment_title else R.string.app_name))
-            })
+            TopAppBar(
+                title = { Text(stringResource(if (environmentSelected) R.string.environment_title else R.string.app_name)) },
+                actions = {
+                    IconButton(onClick = { nav.navigate(AppearanceDestination) }) {
+                        Icon(Icons.Outlined.Palette, stringResource(R.string.appearance_title))
+                    }
+                },
+            )
         },
         bottomBar = {
             NavigationBar {

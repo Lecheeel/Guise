@@ -14,6 +14,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import io.github.lecheeel.guise.ui.screen.environment.EnvironmentDetailRoute
+import io.github.lecheeel.guise.ui.screen.launch.AppearanceRoute
 import io.github.lecheeel.guise.ui.screen.launch.AppScopeRoute
 import io.github.lecheeel.guise.ui.screen.launch.EnvironmentRoute
 import io.github.lecheeel.guise.ui.screen.launch.MainScreen
@@ -24,6 +25,7 @@ import io.github.lecheeel.guise.ui.screen.profile.DeviceProfileRoute
 import kotlinx.serialization.Serializable
 
 @Serializable internal data object DashboardDestination
+@Serializable internal data object AppearanceDestination
 @Serializable internal data object EnvironmentDestination
 @Serializable internal data class EnvironmentDetailDestination(val recordId: String)
 @Serializable internal data object AppScopeDestination
@@ -56,6 +58,7 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         },
     ) {
         composable<DashboardDestination> { MainScreen() }
+        composable<AppearanceDestination> { AppearanceRoute() }
         composable<EnvironmentDestination> { EnvironmentRoute() }
         composable<EnvironmentDetailDestination> { EnvironmentDetailRoute(it.toRoute<EnvironmentDetailDestination>().recordId) }
         composable<AppScopeDestination> { AppScopeRoute() }

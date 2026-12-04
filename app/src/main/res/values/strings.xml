@@ -35,6 +35,13 @@
     <string name="module_description">Customize device and app information for selected apps.</string>
     <string name="settings_profile">Spoofing settings</string>
     <string name="settings_tab">Spoofing</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_system">Follow system</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_dynamic_color">Dynamic color</string>
+    <string name="appearance_dynamic_description">Use the system color palette</string>
     <string name="navigate_back">Go back</string>
     <string name="draft_unsaved_title">Unsaved changes</string>
     <string name="draft_unsaved_detail">Save your changes before leaving?</string>

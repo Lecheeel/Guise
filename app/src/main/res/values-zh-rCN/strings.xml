@@ -34,6 +34,13 @@
     <string name="module_description">为选定的应用配置设备和应用信息。</string>
     <string name="settings_profile">伪装设置</string>
     <string name="settings_tab">伪装</string>
+    <string name="appearance_title">外观</string>
+    <string name="appearance_theme">主题</string>
+    <string name="appearance_system">跟随系统</string>
+    <string name="appearance_light">浅色</string>
+    <string name="appearance_dark">深色</string>
+    <string name="appearance_dynamic_color">动态取色</string>
+    <string name="appearance_dynamic_description">使用系统配色</string>
     <string name="navigate_back">返回</string>
     <string name="draft_unsaved_title">有未保存的修改</string>
     <string name="draft_unsaved_detail">离开前要保存修改吗？</string>
