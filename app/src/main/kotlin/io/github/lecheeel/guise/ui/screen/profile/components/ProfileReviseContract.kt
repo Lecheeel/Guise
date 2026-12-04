@@ -206,7 +206,8 @@ private val ResourceConfigReviseItems = listOf(
         label = { stringResource(id = R.string.density_dpi) },
         value = { densityDpi },
         onValueChange = { copy(densityDpi = it) },
-        stringToNumber = { it.toIntOrNull() }
+        stringToNumber = { it.toIntOrNull() },
+        validator = { it != null && it > 0 },
     ),
     ProfileReviseEditor.TextNumber(
         label = { stringResource(id = R.string.font_scale) },

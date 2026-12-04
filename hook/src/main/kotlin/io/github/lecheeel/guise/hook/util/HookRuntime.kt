@@ -46,13 +46,15 @@ internal class HookRuntime(
     }
 
     fun after(type: String, vararg names: String, transform: (Any?, XposedInterface.Chain) -> Any?) {
-        methods(type, *names).forEach { method ->
-            install(method) { chain ->
-                val original = chain.proceed()
-                runCatching { transform(original, chain) }.getOrElse {
-                    warn("${method.declaringClass.name}.${method.name}", it)
-                    original
-                }
+        methods(type, *names).forEach { after(it, transform) }
+    }
+
+    fun after(method: Method, transform: (Any?, XposedInterface.Chain) -> Any?) {
+        install(method) { chain ->
+            val original = chain.proceed()
+            runCatching { transform(original, chain) }.getOrElse {
+                warn("${method.declaringClass.name}.${method.name}", it)
+                original
             }
         }
     }
