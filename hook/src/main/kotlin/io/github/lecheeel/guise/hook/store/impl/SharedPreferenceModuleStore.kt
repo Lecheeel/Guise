@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
+import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.store.ModuleStore
@@ -42,6 +43,10 @@ object SharedPreferenceModuleStore {
 
         override fun setAppScope(scope: AppScope) = update { it.copy(scope = scope) }
 
+        override fun setDeviceProfile(device: DeviceProfile) = update {
+            it.copy(device = device.copy(profile = device.profile.copy(packageName = null)))
+        }
+
         private fun update(transform: (ModuleConfiguration) -> ModuleConfiguration) = synchronized(lock) {
             val updated = transform(read(prefs))
             val json = Json.encodeToString(updated)
@@ -63,6 +68,9 @@ object SharedPreferenceModuleStore {
         override fun get(packageName: String) = read(prefs).effectiveProfile(packageName)
         override fun isEnabled(packageName: String) = get(packageName).isAvailable
     }
+
+    internal fun configurationJson(prefs: SharedPreferences): String? =
+        prefs.getString(CONFIGURATION_KEY, null)
 
     private fun read(prefs: SharedPreferences): ModuleConfiguration {
         val values = prefs.all

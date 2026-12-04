@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.hook.store
 
 import io.github.lecheeel.guise.hook.profile.AppScope
+import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import kotlinx.coroutines.flow.StateFlow
@@ -21,5 +22,6 @@ abstract class ModuleStore {
         abstract fun set(profiles: HookProfiles)
         abstract fun setDefaultProfile(profile: HookProfiles)
         abstract fun setAppScope(scope: AppScope)
+        abstract fun setDeviceProfile(device: DeviceProfile)
     }
 }

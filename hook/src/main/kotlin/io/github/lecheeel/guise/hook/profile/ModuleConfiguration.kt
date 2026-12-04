@@ -29,6 +29,7 @@ data class ModuleConfiguration(
     val profile: HookProfiles = HookProfiles.Empty,
     val scope: AppScope = AppScope(),
     val overrides: Map<String, HookProfiles> = emptyMap(),
+    val device: DeviceProfile = DeviceProfile(),
 ) {
     // With no explicit allowlist, old per-app profiles retain their original scope.
     val allowedPackages: Set<String> get() = scope.allowlist ?: overrides.keys
@@ -44,4 +45,12 @@ data class ModuleConfiguration(
     fun effectiveProfile(packageName: String): HookProfiles =
         (if (matches(packageName)) overrides[packageName] ?: profile else HookProfiles.Empty)
             .copy(packageName = packageName)
+}
+
+@Serializable
+data class DeviceProfile(
+    val enabled: Boolean = false,
+    val profile: HookProfiles = HookProfiles.Empty,
+) {
+    val active: HookProfiles get() = if (enabled) profile else HookProfiles.Empty
 }
