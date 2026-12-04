@@ -29,12 +29,19 @@ internal class PendingScopeRequests(
 
     suspend fun onFrameworkAvailable() = update { it }
 
+    suspend fun snapshot(): PendingScopes = mutex.withLock {
+        val pending = readRequests()
+        PendingScopes((pending.allowlist + pending.individual).sorted(), pending.device)
+    }
+
+    private fun readRequests() = Requests(
+        preferences.getStringSet(ALLOWLIST, null).orEmpty(),
+        preferences.getStringSet(INDIVIDUAL, null).orEmpty(),
+        preferences.getBoolean(DEVICE, false),
+    )
+
     private suspend fun update(change: (Requests) -> Requests) = mutex.withLock {
-        val stored = Requests(
-            preferences.getStringSet(ALLOWLIST, null).orEmpty(),
-            preferences.getStringSet(INDIVIDUAL, null).orEmpty(),
-            preferences.getBoolean(DEVICE, false),
-        )
+        val stored = readRequests()
         val requested = change(stored)
         if (requested == EMPTY) return@withLock
 
@@ -73,3 +80,5 @@ internal class PendingScopeRequests(
         const val DEVICE = "pending_device_scope"
     }
 }
+
+internal data class PendingScopes(val applications: List<String>, val device: Boolean)

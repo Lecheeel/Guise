@@ -2,7 +2,9 @@ package io.github.lecheeel.guise.injection
 
 import android.content.Context
 import io.github.lecheeel.guise.BuildConfig
+import io.github.lecheeel.guise.client.FrameworkActivityLog
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.data.AppsStore
 import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
@@ -39,10 +41,17 @@ val storeModule = module {
     single { ProfileTemplateStore(androidContext()) }
     single {
         val context = androidContext()
+        FrameworkActivityLog {
+            context.getSharedPreferences(SharedPreferenceModuleStore.FRAMEWORK_STATE, Context.MODE_PRIVATE)
+        }
+    }
+    single { FrameworkDiagnosticsReader(androidContext(), get(), get(), get()) }
+    single {
+        val context = androidContext()
         val store = get<ModuleStore.Hooker>()
         val packageManager = context.packageManager
         PendingScopeRequests(
-            context.getSharedPreferences("guise.framework", Context.MODE_PRIVATE),
+            context.getSharedPreferences(SharedPreferenceModuleStore.FRAMEWORK_STATE, Context.MODE_PRIVATE),
             configuration = { store.configuration.value },
             isInstalled = { packageName ->
                 runCatching { packageManager.getPackageUid(packageName, 0) }.isSuccess

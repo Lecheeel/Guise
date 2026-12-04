@@ -25,6 +25,7 @@ abstract class ModuleStore {
         abstract fun setAppScope(scope: AppScope)
         abstract fun setDeviceProfile(device: DeviceProfile)
         abstract fun updateConfiguration(transform: (ModuleConfiguration) -> ModuleConfiguration)
+        abstract fun pendingAppReloads(): PendingAppReloads
         abstract fun synchronize(service: XposedService): PendingAppReloads
         abstract fun completeAppReloads(generation: Long, packages: Set<String>)
     }

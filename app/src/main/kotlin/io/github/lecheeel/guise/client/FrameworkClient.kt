@@ -19,10 +19,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 
 /** Public framework API; scope approval belongs to the framework's own UI. */
 object FrameworkClient {
@@ -30,9 +34,17 @@ object FrameworkClient {
     val events = messages.receiveAsFlow()
     private val scope = MutableStateFlow<Set<String>?>(null)
     val approvedPackages = scope.asStateFlow()
-    private val synchronizedService = MutableStateFlow<XposedService?>(null)
-    val synchronizedServiceState = synchronizedService.asStateFlow()
+    private val profileSync = MutableStateFlow<ProfileSyncProgress?>(null)
+    internal val profileSyncState = profileSync.asStateFlow()
+    val synchronizedServiceState = profileSync
+        .map { it?.takeIf { progress -> progress.phase == ProfileSyncPhase.READY }?.service }
+        .distinctUntilChanged()
     private val profileMutation = Mutex()
+    private lateinit var activityLog: FrameworkActivityLog
+
+    internal fun setActivityLog(log: FrameworkActivityLog) {
+        activityLog = log
+    }
 
     internal fun readDiagnostics(service: XposedService) = FrameworkDiagnostics(
         name = service.frameworkName,
@@ -53,6 +65,7 @@ object FrameworkClient {
         store.set(profiles)
         val after = store.configuration.value
         val service = ModuleStatus.service
+        if (service == null && before != after) activityLog.record(FrameworkEventKind.PROFILES_SAVED_LOCALLY)
         val pending = service?.let { synchronize(store, it) }
         scopeRequests.onAppProfileSaved(packageName)
         if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
@@ -78,6 +91,7 @@ object FrameworkClient {
         write()
         val after = store.configuration.value
         val service = ModuleStatus.service
+        if (service == null && before != after) activityLog.record(FrameworkEventKind.PROFILES_SAVED_LOCALLY)
         val pending = service?.let { synchronize(store, it) }
         scopeRequests?.onAllowlistSaved(newlyEffectiveAllowlistedApps(before, after))
         if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
@@ -98,20 +112,28 @@ object FrameworkClient {
     }
 
     internal fun onFrameworkDisconnected(service: XposedService) {
-        synchronizedService.compareAndSet(service, null)
+        profileSync.update { state -> state?.takeUnless { it.service === service } }
     }
 
     private fun synchronize(store: ModuleStore.Hooker, service: XposedService): PendingAppReloads? {
+        if (!updateProfileSync(service, ProfileSyncPhase.SYNCING)) return null
         val pending = runCatching { store.synchronize(service) }.getOrElse {
-            onFrameworkDisconnected(service)
+            updateProfileSync(service, ProfileSyncPhase.FAILED)
+            activityLog.record(FrameworkEventKind.PROFILE_SYNC_FAILED)
             Log.w("GuiseService", "Could not synchronize profiles", it)
             return null
         }
-        if (ModuleStatus.service !== service) return null
-        synchronizedService.value = service
-        if (ModuleStatus.service === service) return pending
+        if (!updateProfileSync(service, ProfileSyncPhase.READY)) return null
+        activityLog.record(FrameworkEventKind.PROFILES_SYNCED)
+        return pending
+    }
+
+    private fun updateProfileSync(service: XposedService, phase: ProfileSyncPhase): Boolean {
+        if (ModuleStatus.service !== service) return false
+        profileSync.value = ProfileSyncProgress(service, phase)
+        if (ModuleStatus.service === service) return true
         onFrameworkDisconnected(service)
-        return null
+        return false
     }
 
     private suspend fun applyRunningProfiles(
@@ -132,6 +154,7 @@ object FrameworkClient {
             }
         }.getOrElse {
             Log.w("GuiseService", "Could not list running Guise profiles", it)
+            activityLog.record(FrameworkEventKind.RELOAD_FAILED)
             return ProfileApplyStatus.REOPEN_APPS
         }
         val results = coroutineScope {
@@ -141,14 +164,18 @@ object FrameworkClient {
         val failed = results.filter { (_, status) ->
             status != HotReloadResult.Status.SUCCEEDED && status != HotReloadResult.Status.PROCESS_DIED
         }.mapTo(mutableSetOf()) { it.first }
+        val reloaded = results.count { it.second == HotReloadResult.Status.SUCCEEDED }
         val completed = pending.packages - failed
         if (completed.isNotEmpty()) {
             runCatching { store.completeAppReloads(pending.generation, completed) }
                 .onFailure { Log.w("GuiseService", "Could not clear completed profile reloads", it) }
         }
+        if (reloaded > 0 || failed.isNotEmpty()) {
+            activityLog.record(FrameworkEventKind.RELOAD_RESULT, count = reloaded, remaining = failed.size)
+        }
         return when {
             failed.isNotEmpty() -> ProfileApplyStatus.REOPEN_APPS
-            results.any { it.second == HotReloadResult.Status.SUCCEEDED } -> ProfileApplyStatus.HOT_RELOADED
+            reloaded > 0 -> ProfileApplyStatus.HOT_RELOADED
             else -> ProfileApplyStatus.SAVED
         }
     }
@@ -181,13 +208,16 @@ object FrameworkClient {
 
     internal fun submitPendingScopes(packageManager: PackageManager, applications: Set<String>, device: Boolean): Boolean {
         val service = ModuleStatus.service ?: return false
-        if (synchronizedService.value !== service) return false
+        if (!isSynchronized(service)) return false
         return runCatching {
             val devicePackages = if (device) packageManager.deviceScopePackages() else emptySet()
-            ModuleStatus.service === service && synchronizedService.value === service &&
+            ModuleStatus.service === service && isSynchronized(service) &&
                 requestFrameworkScope(applications + devicePackages, service, reportUnavailable = false)
         }.onFailure(::onScopeError).getOrDefault(false)
     }
+
+    private fun isSynchronized(service: XposedService): Boolean =
+        profileSync.value.let { it != null && it.service === service && it.phase == ProfileSyncPhase.READY }
 
     private fun requestFrameworkScope(
         packages: Set<String>,
@@ -210,14 +240,19 @@ object FrameworkClient {
                     missing.size -> R.string.device_profile_scope_approved
                     else -> R.string.scope_app_and_device_approved
                 }
+                activityLog.record(FrameworkEventKind.SCOPE_REQUESTED, count = missing.size)
                 service.requestScope(missing, object : XposedService.OnScopeEventListener {
                     override fun onScopeRequestApproved(approved: List<String>) {
                         if (ModuleStatus.service === service) scope.value = scope.value.orEmpty() + approved
-                        messages.trySend(if (approved.containsAll(missing)) successMessage else R.string.scope_failed)
+                        val granted = approved.toSet()
+                        val accepted = missing.count(granted::contains)
+                        activityLog.record(FrameworkEventKind.SCOPE_RESULT, count = accepted, remaining = missing.size - accepted)
+                        messages.trySend(if (accepted == missing.size) successMessage else R.string.scope_failed)
                     }
 
                     override fun onScopeRequestFailed(message: String) {
                         Log.w("GuiseService", "Scope request failed: $message")
+                        activityLog.record(FrameworkEventKind.SCOPE_FAILED)
                         messages.trySend(R.string.scope_failed)
                     }
                 })
@@ -227,9 +262,15 @@ object FrameworkClient {
 
     private fun onScopeError(error: Throwable) {
         Log.e("GuiseService", "Could not update module scope", error)
+        activityLog.record(FrameworkEventKind.SCOPE_FAILED)
         messages.trySend(R.string.scope_failed)
     }
 }
+
+@Serializable
+internal enum class ProfileSyncPhase { DISCONNECTED, SYNCING, READY, FAILED }
+
+internal data class ProfileSyncProgress(val service: XposedService, val phase: ProfileSyncPhase)
 
 internal data class FrameworkDiagnostics(
     val name: String,

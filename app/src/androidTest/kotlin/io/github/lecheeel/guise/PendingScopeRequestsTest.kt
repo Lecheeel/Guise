@@ -18,10 +18,12 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.UUID
 
 class PendingScopeRequestsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val name = "test.pending.scope.requests"
+    private val name = "test.pending.scope.requests.${UUID.randomUUID()}"
+    private val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
     private val first = "com.example.first"
     private val second = "com.example.second"
     private val installed = mutableSetOf(first, second)
@@ -35,7 +37,7 @@ class PendingScopeRequestsTest {
     private val submitted = mutableListOf<Pair<Set<String>, Boolean>>()
 
     private fun requests(current: () -> ModuleConfiguration = { configuration }) = PendingScopeRequests(
-        context.getSharedPreferences(name, Context.MODE_PRIVATE),
+        preferences,
         configuration = current,
         isInstalled = installed::contains,
         submit = { applications, device ->
@@ -46,6 +48,7 @@ class PendingScopeRequestsTest {
 
     @After
     fun removeTestPreferences() {
+        preferences.edit().clear().commit()
         context.deleteSharedPreferences(name)
     }
 
@@ -83,7 +86,7 @@ class PendingScopeRequestsTest {
 
     @Test
     fun reconnectBatchesAllowlistAndIndividualRequestsWithTheExistingDeviceQueue() = runBlocking {
-        context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().putBoolean("pending_device_scope", true).commit()
+        preferences.edit().putBoolean("pending_device_scope", true).commit()
         requests().onAllowlistSaved(setOf(first))
         requests().onAppProfileSaved(first)
         requests().onAppProfileSaved(second)
@@ -153,7 +156,8 @@ class PendingScopeRequestsTest {
             configuration.value = transform(configuration.value)
         }
 
-        override fun synchronize(service: XposedService) = PendingAppReloads(0, emptySet())
+        override fun pendingAppReloads() = PendingAppReloads(0, emptySet())
+        override fun synchronize(service: XposedService) = pendingAppReloads()
         override fun completeAppReloads(generation: Long, packages: Set<String>) = Unit
         override fun get(packageName: String) = configuration.value.overrideFor(packageName)
         override fun isEnabled(packageName: String) = configuration.value.effectiveProfile(packageName).isAvailable

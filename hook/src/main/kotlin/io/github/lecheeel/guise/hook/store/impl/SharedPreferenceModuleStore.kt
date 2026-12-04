@@ -17,6 +17,7 @@ import kotlinx.serialization.json.Json
 
 object SharedPreferenceModuleStore {
     const val NAME = "guise.hook.profiles"
+    const val FRAMEWORK_STATE = "guise.framework"
     private const val CONFIGURATION_KEY = "@configuration"
     private const val RELOAD_GENERATION = "app_reload_generation"
     private const val RELOAD_PACKAGES = "app_reload_packages"
@@ -25,7 +26,7 @@ object SharedPreferenceModuleStore {
     /** Local storage remains the source of truth when the framework service is unavailable. */
     class Hooker(context: Context) : ModuleStore.Hooker() {
         private val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
-        private val frameworkPrefs by lazy { context.getSharedPreferences("guise.framework", Context.MODE_PRIVATE) }
+        private val frameworkPrefs by lazy { context.getSharedPreferences(FRAMEWORK_STATE, Context.MODE_PRIVATE) }
         private val state = MutableStateFlow(read(prefs))
         override val configuration = state.asStateFlow()
 
@@ -69,10 +70,7 @@ object SharedPreferenceModuleStore {
             } catch (_: SerializationException) {
                 null
             }
-            var pending = PendingAppReloads(
-                frameworkPrefs.getLong(RELOAD_GENERATION, 0),
-                frameworkPrefs.getStringSet(RELOAD_PACKAGES, null).orEmpty(),
-            )
+            var pending = pendingAppReloads()
             if (previous == current && CONFIGURATION_KEY in values) return@synchronized pending
 
             if (previous == null || previous.profile != current.profile ||
@@ -91,9 +89,17 @@ object SharedPreferenceModuleStore {
         }
 
         override fun completeAppReloads(generation: Long, packages: Set<String>) = synchronized(lock) {
-            if (frameworkPrefs.getLong(RELOAD_GENERATION, 0) != generation) return@synchronized
-            val remaining = frameworkPrefs.getStringSet(RELOAD_PACKAGES, null).orEmpty() - packages
+            val pending = pendingAppReloads()
+            if (pending.generation != generation) return@synchronized
+            val remaining = pending.packages - packages
             savePendingReloads(PendingAppReloads(generation, remaining))
+        }
+
+        override fun pendingAppReloads() = synchronized(lock) {
+            PendingAppReloads(
+                frameworkPrefs.getLong(RELOAD_GENERATION, 0),
+                frameworkPrefs.getStringSet(RELOAD_PACKAGES, null).orEmpty(),
+            )
         }
 
         private fun savePendingReloads(pending: PendingAppReloads) {

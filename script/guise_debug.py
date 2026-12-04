@@ -103,7 +103,7 @@ def main():
     parser.add_argument("--user", type=int, default=0, help="Android user ID (default: 0)")
     parser.add_argument("--root", action="store_true", help="run apps.clear-data via su on a rooted test device")
     parser.add_argument("method", choices=(
-        "status", "framework.diagnostics", *PACKAGE_METHODS, *LIST_METHODS, *SETTINGS_METHODS, *RELOAD_METHODS,
+        "status", "framework.diagnostics", "framework.work", *PACKAGE_METHODS, *LIST_METHODS, *SETTINGS_METHODS, *RELOAD_METHODS,
     ))
     parser.add_argument("package", nargs="?", help="target Android package name")
     parser.add_argument("--profile", type=Path, help="UTF-8 JSON file for profiles.put or settings.profile.put")

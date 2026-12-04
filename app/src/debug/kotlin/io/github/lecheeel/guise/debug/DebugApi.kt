@@ -3,6 +3,7 @@ package io.github.lecheeel.guise.debug
 import android.content.Context
 import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
@@ -71,6 +72,13 @@ internal object DebugApi {
                 put("runningTargets", buildJsonArray { diagnostics.runningTargets.forEach { add(it.toJson()) } })
             }
         } ?: JsonNull
+        "framework.work" -> runBlocking {
+            val reader = GlobalContext.get().get<FrameworkDiagnosticsReader>()
+            buildJsonObject {
+                put("work", Json.encodeToJsonElement(reader.snapshot()))
+                put("activity", Json.encodeToJsonElement(reader.activitySnapshot()))
+            }
+        }
         "apps.list" -> listApps(request)
         "apps.get" -> requireNotNull(apps.getAppAsUser(request.targetPackage())) { "Package is not in the app list" }.toJson()
         "profiles.list" -> request.page(store.configuredPackages.sorted(), ::JsonPrimitive)

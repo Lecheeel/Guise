@@ -35,6 +35,7 @@ class Application : AndroidApplication() {
             )
         }.koin
 
+        FrameworkClient.setActivityLog(koin.get())
         ModuleStatus.initialize(
             this,
             onConnected = { service -> FrameworkClient.onFrameworkConnected(koin.get<ModuleStore.Hooker>(), packageManager, service) },
