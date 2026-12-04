@@ -1,4 +1,4 @@
-package io.github.lecheeel.guise.ui.screen.profile.components
+package io.github.lecheeel.guise.ui.screen.profile.editor
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background

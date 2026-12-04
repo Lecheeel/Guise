@@ -30,11 +30,11 @@ import io.github.lecheeel.guise.ui.screen.launch.home.HomeRoute
 import io.github.lecheeel.guise.ui.screen.profile.AppProfileReviseRoute
 import io.github.lecheeel.guise.ui.screen.profile.DefaultProfileRoute
 import io.github.lecheeel.guise.ui.screen.profile.DeviceProfileRoute
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplateHiddenRoute
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplateReviseRoute
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplatePreviewRoute
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplateScannerRoute
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplatesRoute
+import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplateHiddenRoute
+import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplateReviseRoute
+import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplatePreviewRoute
+import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplateScannerRoute
+import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplatesRoute
 import kotlinx.serialization.Serializable
 
 @Serializable internal data object DashboardDestination

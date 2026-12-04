@@ -41,10 +41,10 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.compontent.rememberDraftEditor
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileRevise
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseEditor
-import io.github.lecheeel.guise.ui.screen.profile.components.SupportedDeviceProfileGroups
-import io.github.lecheeel.guise.ui.screen.profile.components.rememberProfileReviseState
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileRevise
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseEditor
+import io.github.lecheeel.guise.ui.screen.profile.editor.SupportedDeviceProfileGroups
+import io.github.lecheeel.guise.ui.screen.profile.editor.rememberProfileReviseState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

@@ -1,0 +1,134 @@
+package io.github.lecheeel.guise.ui.screen.profile.editor
+
+import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
+import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
+import kotlinx.serialization.json.Json
+
+internal val PropertiesReviseItems = listOf(
+    ProfileReviseHeader(R.string.system_properties),
+    ProfileReviseEditor.DevicePreset,
+    // Brand
+    ProfileReviseEditor.Text(
+        title = R.string.brand,
+        value = { properties.brand },
+        onValueChange = { properties { copy(brand = it) } }
+    ),
+    ProfileReviseEditor.Text(
+        title = R.string.manufacturer,
+        value = { properties.manufacturer },
+        onValueChange = { properties { copy(manufacturer = it) } },
+    ),
+    // Model
+    ProfileReviseEditor.Text(
+        title = R.string.model,
+        value = { properties.model },
+        onValueChange = { properties { copy(model = it) } },
+    ),
+    // Device Code
+    ProfileReviseEditor.Text(
+        title = R.string.device,
+        value = { properties.device },
+        onValueChange = { properties { copy(device = it) } },
+    ),
+    ProfileReviseEditor.Text(
+        title = R.string.product,
+        value = { properties.product },
+        onValueChange = { properties { copy(product = it) } }
+    ),
+    // Characteristic
+    ProfileReviseEditor.Enum(
+        title = R.string.characteristic,
+        value = { properties.characteristics },
+        options = { characteristics },
+        onValueClear = { properties { copy(characteristics = null) } },
+        onSelectedChange = { properties { copy(characteristics = it.value) } },
+    ),
+    ProfileReviseEditor.Text(
+        title = R.string.build_display_id,
+        value = { properties.displayId },
+        onValueChange = { properties { copy(displayId = it) } }
+    ),
+    ProfileReviseEditor.Text(
+        title = R.string.fingerprint,
+        value = { properties.fingerprint },
+        onValueChange = { properties { copy(fingerprint = it) } }
+    ),
+    ProfileReviseEditor.Text(
+        title = R.string.profile_custom_properties,
+        value = { properties.customProperties.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) } },
+        onValueChange = { input -> properties { copy(customProperties = input?.let { Json.decodeFromString(it) } ?: emptyMap()) } },
+        validator = { input -> input == null || runCatching { Json.decodeFromString<Map<String, String>>(input) }.isSuccess },
+        multiline = true
+    )
+)
+
+
+internal val PackageInfoReviseItems = listOf(
+    ProfileReviseHeader(R.string.app_info),
+    // App Version Name
+    ProfileReviseEditor.Text(
+        title = R.string.version_name,
+        value = { versionName },
+        onValueChange = { copy(versionName = it) },
+    ),
+    // App Version Code
+    ProfileReviseEditor.TextNumber(
+        title = R.string.version_code,
+        value = { versionCode },
+        onValueChange = { copy(versionCode = it) },
+        stringToNumber = { it.toIntOrNull() }
+    )
+)
+
+internal val ResourceConfigReviseItems = listOf(
+    ProfileReviseHeader(R.string.resource_configuration),
+    ProfileReviseEditor.Enum(
+        title = R.string.language,
+        value = { language },
+        options = { language },
+        onValueClear = { copy(language = null) },
+        onSelectedChange = { copy(language = it.value) }
+    ),
+    ProfileReviseEditor.BooleanEnum(
+        title = R.string.night_mode,
+        value = { nightMode },
+        onValueClear = { copy(nightMode = null) },
+        onSelectedChange = { copy(nightMode = it.value) }
+    ),
+    ProfileReviseEditor.TextNumber(
+        title = R.string.density_dpi,
+        value = { densityDpi },
+        onValueChange = { copy(densityDpi = it) },
+        stringToNumber = { it.toIntOrNull() },
+        validator = { it != null && it > 0 },
+    ),
+    ProfileReviseEditor.TextNumber(
+        title = R.string.font_scale,
+        value = { fontScale },
+        onValueChange = { copy(fontScale = it) },
+        stringToNumber = { it.toFloatOrNull() },
+        decimal = true,
+        validator = { it != null && it.isFinite() && it > 0 },
+    ),
+    ProfileReviseEditor.Enum(
+        title = R.string.profile_timezone,
+        value = { timezone },
+        options = { timezones },
+        onValueClear = { copy(timezone = null) },
+        onSelectedChange = { copy(timezone = it.value) }
+    )
+)
+
+internal val IdentityReviseItems = listOf(
+    ProfileReviseHeader(R.string.identity),
+    ProfileReviseEditor.Text(
+        title = R.string.ssaid,
+        value = { ssaid },
+        onValueChange = { copy(ssaid = it) },
+        suggestRepo = AndroidIdRandomRepo
+    )
+)
+
+private fun Profiles.properties(function: PropertiesProfile.() -> PropertiesProfile) =
+    copy(properties = properties.function())

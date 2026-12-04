@@ -1,4 +1,4 @@
-package io.github.lecheeel.guise.ui.screen.profile.components
+package io.github.lecheeel.guise.ui.screen.profile.template
 
 import android.Manifest
 import android.content.Context

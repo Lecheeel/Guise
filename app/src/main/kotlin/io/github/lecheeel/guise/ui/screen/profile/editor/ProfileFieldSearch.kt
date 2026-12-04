@@ -1,4 +1,4 @@
-package io.github.lecheeel.guise.ui.screen.profile.components
+package io.github.lecheeel.guise.ui.screen.profile.editor
 
 import java.text.Normalizer
 import java.util.Locale

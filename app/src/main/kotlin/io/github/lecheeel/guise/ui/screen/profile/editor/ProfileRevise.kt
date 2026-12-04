@@ -1,6 +1,5 @@
-package io.github.lecheeel.guise.ui.screen.profile.components
+package io.github.lecheeel.guise.ui.screen.profile.editor
 
-import android.os.Bundle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,13 +49,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,9 +77,11 @@ import androidx.navigation.NavBackStackEntry
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfilesPlaceholderRepo
-import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
+import io.github.lecheeel.guise.ui.screen.profile.TEMPLATE_DRAFT
+import io.github.lecheeel.guise.ui.screen.profile.TEMPLATE_RESULT
 import io.github.lecheeel.guise.util.app.App
 import kotlinx.coroutines.launch
 
@@ -361,51 +360,3 @@ internal fun <T> profileFieldValue(editor: ProfileReviseEditor.Editor<T>, value:
     is Boolean -> stringResource(if (value) R.string.turn_on else R.string.turn_off)
     else -> editor.display(value)
 }
-
-@Composable
-fun rememberProfileReviseState(profiles: Profiles): ProfileReviseState =
-    rememberSaveable(saver = profileStateSaver) { ProfileReviseState(profiles) }
-
-@Stable
-class ProfileReviseState(profiles: Profiles) {
-    val profilesState = mutableStateOf(profiles)
-    var editor: ProfileReviseEditor by mutableStateOf(ProfileReviseEditor.None)
-        private set
-
-    fun edit(editor: ProfileReviseEditor) {
-        this.editor = editor
-    }
-
-    fun editNone() = edit(ProfileReviseEditor.None)
-
-    fun update(profiles: Profiles) {
-        profilesState.value = profiles
-    }
-
-    fun updateAndDone(profiles: Profiles) {
-        update(profiles)
-        editNone()
-    }
-}
-
-private val profileStateSaver = Saver<ProfileReviseState, Bundle>(
-    save = { state ->
-        Bundle().apply {
-            putString("profile", state.profilesState.value.toJsonStr())
-            putString("package", state.profilesState.value.packageName)
-            putInt("editor", state.editor.title)
-        }
-    },
-    restore = {
-        val profile = Profiles.fromJsonStr(it.getString("profile").orEmpty()).copy(packageName = it.getString("package"))
-        val title = it.getInt("editor")
-        ProfileReviseState(profile).apply {
-            val restored = when {
-                it.getBoolean("devicePreset") -> ProfileReviseEditor.DevicePreset
-                else -> ProfilesReviseItemsDef.asSequence().flatten().filterIsInstance<ProfileReviseEditor>()
-                    .firstOrNull { candidate -> candidate.title == title }
-            }
-            if (restored != null) edit(restored)
-        }
-    }
-)

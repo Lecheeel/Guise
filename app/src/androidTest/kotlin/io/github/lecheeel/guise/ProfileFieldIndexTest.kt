@@ -2,14 +2,14 @@ package io.github.lecheeel.guise
 
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lecheeel.guise.hook.profile.HookProfiles
-import io.github.lecheeel.guise.ui.screen.profile.components.DeviceCellProfileItems
-import io.github.lecheeel.guise.ui.screen.profile.components.DeviceProfileItems
-import io.github.lecheeel.guise.ui.screen.profile.components.DeviceSystemProfileItems
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileEditorSection
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseEditor
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseHeader
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfilesReviseItemsDef
-import io.github.lecheeel.guise.ui.screen.profile.components.profileFieldSearchKey
+import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceCellProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceSystemProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileEditorSection
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseEditor
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseHeader
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfilesReviseItemsDef
+import io.github.lecheeel.guise.ui.screen.profile.editor.profileFieldSearchKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

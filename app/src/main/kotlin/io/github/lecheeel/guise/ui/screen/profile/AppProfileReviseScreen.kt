@@ -38,8 +38,8 @@ import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.compontent.DangerousOperationsDialog
 import io.github.lecheeel.guise.ui.compontent.DraftEditorActions
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileRevise
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseState
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileRevise
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseState
 import io.github.lecheeel.guise.util.app.App
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -44,7 +44,7 @@ import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.GuiseApp
 import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
-import io.github.lecheeel.guise.ui.screen.profile.components.writePng
+import io.github.lecheeel.guise.ui.screen.profile.template.writePng
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

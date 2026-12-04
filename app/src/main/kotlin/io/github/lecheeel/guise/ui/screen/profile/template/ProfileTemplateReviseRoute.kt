@@ -1,5 +1,9 @@
-package io.github.lecheeel.guise.ui.screen.profile.components
+package io.github.lecheeel.guise.ui.screen.profile.template
 
+import io.github.lecheeel.guise.ui.screen.profile.editor.Profiles
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileRevise
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseEditor
+import io.github.lecheeel.guise.ui.screen.profile.editor.rememberProfileReviseState
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding

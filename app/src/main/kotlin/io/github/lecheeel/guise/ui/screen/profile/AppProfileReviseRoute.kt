@@ -24,8 +24,8 @@ import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.compontent.rememberDraftEditor
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseEditor
-import io.github.lecheeel.guise.ui.screen.profile.components.rememberProfileReviseState
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseEditor
+import io.github.lecheeel.guise.ui.screen.profile.editor.rememberProfileReviseState
 import io.github.lecheeel.guise.util.app.App
 import io.github.lecheeel.guise.util.app.AppScanner
 import kotlinx.coroutines.Dispatchers

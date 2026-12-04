@@ -9,7 +9,7 @@ import com.highcapable.betterandroid.system.extension.component.clipboardManager
 import com.highcapable.betterandroid.system.extension.component.copy
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.hook.profile.HookProfiles
-import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseState
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseState
 import io.github.lecheeel.guise.util.app.App
 import io.github.lecheeel.guise.util.app.AppUtils
 import io.github.lecheeel.guise.util.showToast

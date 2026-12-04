@@ -94,6 +94,10 @@ Put a sheep's skin on your Android app
 
 机型、应用版本、Android ID、语言、时区等应用进程内的参数仍通过「应用范围」和「单应用覆盖」配置。
 
+## 开发
+
+[开发结构与代码入口](docs/architecture.md)
+
 ## 致谢
 [@Lortunate](https://github.com/Lortunate)
 
