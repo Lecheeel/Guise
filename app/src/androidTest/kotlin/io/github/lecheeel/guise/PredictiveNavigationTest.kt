@@ -2,8 +2,13 @@ package io.github.lecheeel.guise
 
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +19,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import io.github.lecheeel.guise.data.environment.EnvironmentReading
+import io.github.lecheeel.guise.data.environment.EnvironmentSnapshot
+import io.github.lecheeel.guise.data.environment.EnvironmentStore
+import io.github.lecheeel.guise.data.environment.ReadingStatus
+import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.DashboardDestination
 import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.EnvironmentDestination
@@ -22,7 +32,8 @@ import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.GuiseApp
 import io.github.lecheeel.guise.ui.SettingsDestination
 import io.github.lecheeel.guise.ui.UpdatesDestination
-import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.ui.screen.environment.observationDate
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -71,13 +82,66 @@ class PredictiveNavigationTest {
     }
 
     @Test
-    fun backFromRecordKeepsEnvironmentInTheStack() {
-        compose.runOnIdle { nav.navigate(EnvironmentDestination) }
-        compose.runOnIdle { nav.navigate(EnvironmentDetailDestination("00000000-0000-0000-0000-000000000000")) }
-        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<EnvironmentDestination>() == true) }
-        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
+    fun predictiveBackFromSavedCaptureReturnsToTheSelectedTab() {
+        val store = EnvironmentStore(compose.activity.applicationContext)
+        val timestamp = System.currentTimeMillis()
+        val record = runBlocking {
+            store.save(EnvironmentSnapshot(
+                startedAtMillis = timestamp,
+                finishedAtMillis = timestamp + 1,
+                wifi = EnvironmentReading(ReadingStatus.EMPTY),
+                gps = EnvironmentReading(ReadingStatus.UNAVAILABLE),
+                satellites = EnvironmentReading(ReadingStatus.EMPTY),
+                gnssMeasurements = EnvironmentReading(ReadingStatus.UNAVAILABLE),
+                bluetooth = EnvironmentReading(ReadingStatus.EMPTY),
+                cells = EnvironmentReading(ReadingStatus.EMPTY),
+                carriers = EnvironmentReading(ReadingStatus.EMPTY),
+            ))
+        }
+        try {
+            val profileTab = compose.onNode(hasText(label(R.string.settings_tab)) and hasClickAction())
+            val environmentTab = compose.onNode(hasText(label(R.string.environment_title)) and hasClickAction())
+            profileTab.assertIsSelected()
+            environmentTab.performClick().assertIsSelected()
+
+            val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            val capture = compose.onNode(hasText(label(R.string.environment_capture)) and heading).assertIsDisplayed()
+            val history = compose.onNode(hasText(label(R.string.environment_records)) and heading).assertIsDisplayed()
+            val capturePosition = capture.fetchSemanticsNode().positionInRoot
+            val historyPosition = history.fetchSemanticsNode().positionInRoot
+            if (compose.activity.resources.configuration.screenWidthDp >= 840) {
+                assertTrue(environmentTab.fetchSemanticsNode().positionInRoot.x < capturePosition.x)
+                assertTrue(historyPosition.x > capturePosition.x)
+            } else {
+                assertTrue(environmentTab.fetchSemanticsNode().positionInRoot.y > capturePosition.y)
+                assertTrue(historyPosition.y > capturePosition.y)
+            }
+
+            val row = compose.onNode(hasText(observationDate(record.timestamp)) and hasClickAction())
+            compose.waitUntil(5_000) { runCatching { row.assertIsDisplayed() }.isSuccess }
+            row.performClick()
+            val result = compose.onNodeWithText(label(R.string.environment_result)).assertIsDisplayed()
+            val resultX = result.fetchSemanticsNode().positionInRoot.x
+            val dispatcher = compose.activity.onBackPressedDispatcher
+            compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_RIGHT, 0f)) }
+            compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_RIGHT, 0.35f)) }
+            assertTrue(result.fetchSemanticsNode().positionInRoot.x < resultX)
+            history.assertIsDisplayed()
+            compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<EnvironmentDetailDestination>() == true) }
+
+            compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_LEFT, 0f)) }
+            compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_LEFT, 0.65f)) }
+            assertTrue(result.fetchSemanticsNode().positionInRoot.x > resultX)
+            compose.runOnIdle { dispatcher.onBackPressed() }
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<EnvironmentDestination>() == true) }
+            row.assertIsDisplayed()
+            environmentTab.assertIsSelected()
+            profileTab.performClick().assertIsSelected()
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
+        } finally {
+            runBlocking { store.delete(record.id) }
+        }
     }
 
     @Test
