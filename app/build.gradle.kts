@@ -19,6 +19,8 @@ val releaseAbis = providers.gradleProperty("releaseAbis").orNull
 require(releaseAbis == null || (releaseAbis.isNotEmpty() && releaseAbis.all {
     it in setOf("x86", "arm64-v8a", "armeabi-v7a")
 })) { "releaseAbis must contain only x86, arm64-v8a, or armeabi-v7a" }
+val releaseCertificate = rootProject.file(".github/release-signing-certificate.sha256").readText().trim()
+require(releaseCertificate.matches(Regex("[0-9a-f]{64}"))) { "Invalid release certificate fingerprint" }
 
 android {
     namespace = "io.github.lecheeel.guise"
@@ -33,6 +35,7 @@ android {
         val version = Properties().apply { file("version.properties").inputStream().use { load(it) } }
         versionCode = version.getProperty("version.code").toInt()
         versionName = version.getProperty("version.name")
+        buildConfigField("String", "RELEASE_CERTIFICATE_SHA256", "\"$releaseCertificate\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

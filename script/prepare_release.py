@@ -15,6 +15,7 @@ from verify_module_apk import verify
 
 
 ABIS = {"x86": (1, 3), "arm64-v8a": (2, 183), "armeabi-v7a": (1, 40)}
+PACKAGE_NAME = "io.github.lecheeel.guise"
 
 
 def require(condition, message):
@@ -46,7 +47,7 @@ def inspect_apk(path, abi, version, code, fingerprint, tools):
         require(re.search(rf"Verified using {scheme} scheme.*: true", signature), f"Missing {scheme} signature")
     subprocess.run([tool(tools, "zipalign"), "-c", "-P", "16", "4", str(path)], check=True)
     badging = subprocess.check_output([tool(tools, "aapt2"), "dump", "badging", str(path)], text=True)
-    require("package: name='io.github.lecheeel.guise'" in badging, "Unexpected application ID")
+    require(f"package: name='{PACKAGE_NAME}'" in badging, "Unexpected application ID")
     require(f"versionName='{version}'" in badging and f"versionCode='{code}'" in badging, "Version mismatch")
     require(re.search(r"(?:minSdkVersion|sdkVersion):'26'", badging), "Unexpected minimum SDK")
     require("targetSdkVersion:'37'" in badging, "Unexpected target SDK")
@@ -103,7 +104,7 @@ def main():
     shutil.copyfile(args.certificate, args.output / "signing-certificate.pem")
     reports.sort(key=lambda report: report["abi"])
     (args.output / "release-manifest.json").write_text(json.dumps({
-        "version": version, "version_code": int(code), "certificate_sha256": fingerprint,
+        "version": version, "version_code": int(code), "package_name": PACKAGE_NAME, "certificate_sha256": fingerprint,
         "r8": True, "resource_shrinking": True, "apks": reports,
     }, indent=2) + "\n")
     (args.output / "SHA256SUMS.txt").write_text("".join(

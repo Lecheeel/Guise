@@ -20,6 +20,7 @@ import io.github.lecheeel.guise.ui.EnvironmentDestination
 import io.github.lecheeel.guise.ui.EnvironmentDetailDestination
 import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.GuiseApp
+import io.github.lecheeel.guise.ui.UpdatesDestination
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -154,6 +155,23 @@ class PredictiveNavigationTest {
         compose.onNodeWithText(label(R.string.dashboard_framework_disconnected)).assertIsDisplayed()
         compose.onNodeWithContentDescription(label(R.string.framework_diagnostics_refresh)).assertIsNotEnabled()
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
+    }
+
+    @Test
+    fun appUpdatesOpensFromDashboardAndUsesPredictiveBack() {
+        compose.onNodeWithText(label(R.string.updates_title)).performScrollTo().performClick()
+        val check = compose.onNodeWithText(label(R.string.update_check))
+        check.assertIsDisplayed()
+        val originalX = check.fetchSemanticsNode().positionInRoot.x
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_LEFT, 0f)) }
+        compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_LEFT, 0.45f)) }
+        assertTrue(check.fetchSemanticsNode().positionInRoot.x > originalX)
+        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<UpdatesDestination>() == true) }
+        check.assertIsDisplayed()
+        compose.onNodeWithContentDescription(label(R.string.navigate_back)).performClick()
         compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
     }
 

@@ -17,6 +17,7 @@
 
 发布前自动验证：APK v2/v3 签名、证书指纹、独立 ABI 和 ELF 架构、16 KB 对齐、版本号、非 debug 标志、API 102 模块入口及 R8 mapping。
 所有检查通过后，先创建草稿、上传三个 APK、公钥证书、SHA-256 校验文件和发布清单，再发布 Release。
+发布清单包含已验证的 `package_name`。应用用该字段判断能否覆盖安装，安装前再次检查 APK 内的包名和签名。
 已有公开 Release 不会被覆盖。带 `-alpha` / `-beta` 等后缀的版本会标记为预发布。
 
 R8 mapping 在 Actions 中单独保留 90 天，可下载用于崩溃堆栈还原；它不作为 Release 附件发布。

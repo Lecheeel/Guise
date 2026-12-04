@@ -11,6 +11,8 @@ import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.ui.screen.launch.home.HomeViewModel
 import io.github.lecheeel.guise.ui.screen.launch.person.PersonViewModel
 import io.github.lecheeel.guise.ui.theme.AppearancePreferences
+import io.github.lecheeel.guise.update.GithubUpdates
+import io.github.lecheeel.guise.update.UpdateDownloads
 import io.github.lecheeel.guise.util.app.AppScanner
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModelOf
@@ -32,6 +34,8 @@ val commonModule = module {
 val storeModule = module {
     single { AppearancePreferences(androidContext()) }
     single { ProfileTemplateStore(androidContext()) }
+    single { GithubUpdates(BuildConfig.RELEASE_CERTIFICATE_SHA256) }
+    single { UpdateDownloads(androidContext()) }
     // Provide the AppsStore
     single<AppsStore> {
         AppsStore(appScanner = get())

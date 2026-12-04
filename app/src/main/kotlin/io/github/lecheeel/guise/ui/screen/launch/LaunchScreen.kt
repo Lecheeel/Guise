@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FolderCopy
+import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.ScopeMode
@@ -61,6 +63,7 @@ import io.github.lecheeel.guise.ui.EnvironmentDetailDestination
 import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileBackupDestination
+import io.github.lecheeel.guise.ui.UpdatesDestination
 import io.github.lecheeel.guise.ui.screen.environment.EnvironmentCaptureScreen
 import org.koin.compose.koinInject
 
@@ -118,11 +121,19 @@ fun MainScreen() {
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                SettingLink(
-                    if (active) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
-                    stringResource(R.string.framework_diagnostics_title),
-                    stringResource(if (active) R.string.dashboard_framework_connected else R.string.dashboard_framework_disconnected),
-                ) { nav.navigate(FrameworkDiagnosticsDestination) }
+                Column {
+                    SettingLink(
+                        if (active) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
+                        stringResource(R.string.framework_diagnostics_title),
+                        stringResource(if (active) R.string.dashboard_framework_connected else R.string.dashboard_framework_disconnected),
+                    ) { nav.navigate(FrameworkDiagnosticsDestination) }
+                    HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
+                    SettingLink(
+                        Icons.Outlined.SystemUpdateAlt,
+                        stringResource(R.string.updates_title),
+                        stringResource(R.string.update_installed_version, BuildConfig.VERSION_NAME),
+                    ) { nav.navigate(UpdatesDestination) }
+                }
             }
         }
     }
