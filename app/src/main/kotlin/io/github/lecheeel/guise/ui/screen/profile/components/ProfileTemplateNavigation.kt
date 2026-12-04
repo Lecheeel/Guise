@@ -25,6 +25,7 @@ import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
 import io.github.lecheeel.guise.data.repository.profile.TemplateQrParts
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
+import io.github.lecheeel.guise.ui.ProfileTemplateScannerDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
 import io.github.lecheeel.guise.ui.screen.launch.InformationScaffold
 import kotlinx.coroutines.CancellationException
@@ -52,6 +53,7 @@ internal class TemplateLibraryModel(
     private val state = MutableStateFlow<TemplateLibraryState>(TemplateLibraryState.Loading)
     val library = state.asStateFlow()
     var reviewedImport: Pair<TemplateImport, List<ProfileTemplate>>? = null
+    var scannedTemplate by mutableStateOf<ProfileTemplate?>(null)
     var qrParts by mutableStateOf<TemplateQrParts?>(null)
 
     init {
@@ -81,7 +83,7 @@ internal class TemplateLibraryModel(
 }
 
 @Composable
-private fun templateLibrary(entry: NavBackStackEntry): TemplateLibraryModel {
+internal fun templateLibrary(entry: NavBackStackEntry): TemplateLibraryModel {
     val store = koinInject<ProfileTemplateStore>()
     return viewModel(viewModelStoreOwner = entry) {
         TemplateLibraryModel(
@@ -100,9 +102,12 @@ internal fun ProfileTemplatesRoute(entry: NavBackStackEntry) {
         if (model.draft == null) {
             Text(stringResource(R.string.template_load_failed), modifier.padding(16.dp))
         } else {
-            ProfileTemplateEditor(model, model.draft, modifier) { id, builtIn ->
-                nav.navigate(ProfileTemplatePreviewDestination(id, builtIn)) { launchSingleTop = true }
-            }
+            ProfileTemplateEditor(model, model.draft, modifier,
+                onScan = { nav.navigate(ProfileTemplateScannerDestination) { launchSingleTop = true } },
+                onPreview = { id, builtIn ->
+                    nav.navigate(ProfileTemplatePreviewDestination(id, builtIn)) { launchSingleTop = true }
+                },
+            )
         }
     }
 }

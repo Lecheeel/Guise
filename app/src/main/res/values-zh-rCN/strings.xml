@@ -131,6 +131,14 @@
     <string name="template_qr_mixed">这些二维码来自不同模板。请选择同一组剩余的图片。</string>
     <string name="template_qr_import_progress">已收到 %1$d／%2$d 张二维码</string>
     <string name="template_qr_add_images">添加二维码图片</string>
+    <string name="template_qr_scan">扫描模板二维码</string>
+    <string name="template_qr_scan_detail">将后置相机对准 Guise 模板二维码。多页模板请逐张扫描。</string>
+    <string name="template_qr_camera_permission">允许使用相机即可扫描模板，也可以返回模板库导入二维码图片。</string>
+    <string name="template_qr_camera_allow">允许使用相机</string>
+    <string name="template_qr_camera_settings">打开应用设置</string>
+    <string name="template_qr_camera_unavailable">此设备没有后置相机，可返回模板库导入二维码图片。</string>
+    <string name="template_qr_camera_failed">无法打开相机。请重试，或返回模板库导入二维码图片。</string>
+    <string name="template_qr_unknown_code">此二维码未包含 Guise 模板。</string>
     <string name="template_qr_discard_parts">放弃已读取的二维码</string>
     <string name="template_export">导出模板</string>
     <string name="template_import_preview">预览导入模板</string>

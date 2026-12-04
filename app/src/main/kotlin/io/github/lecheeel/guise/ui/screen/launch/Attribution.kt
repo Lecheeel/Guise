@@ -54,6 +54,7 @@ internal val dataAttributions = listOf(
 
 internal val libraryAttributions = listOf(
     apacheLibrary("androidx", "AndroidX and Jetpack Compose", "https://developer.android.com/jetpack/androidx"),
+    apacheLibrary("camerax", "CameraX", "https://developer.android.com/jetpack/androidx/releases/camera"),
     apacheLibrary("betterandroid", "BetterAndroid", "https://github.com/BetterAndroid/BetterAndroid"),
     apacheLibrary("compose-multiplatform", "Compose Multiplatform", "https://github.com/JetBrains/compose-multiplatform"),
     apacheLibrary("listenablefuture", "Guava ListenableFuture", "https://github.com/google/guava"),

@@ -87,6 +87,7 @@ internal fun ProfileTemplateEditor(
     model: TemplateLibraryModel,
     profile: Profiles,
     modifier: Modifier,
+    onScan: () -> Unit,
     onPreview: (id: String, builtIn: Boolean) -> Unit,
 ) {
     val store = model.store
@@ -148,6 +149,7 @@ internal fun ProfileTemplateEditor(
         source = null
         pendingImport = null
         model.reviewedImport = null
+        model.scannedTemplate = null
     }
 
     LaunchedEffect(source, kind, resolver) {
@@ -259,6 +261,10 @@ internal fun ProfileTemplateEditor(
                         importMenu = false
                         selectQrImage.launch(arrayOf("image/*"))
                     })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.template_qr_scan)) }, onClick = {
+                        importMenu = false
+                        onScan()
+                    })
                 }
             }
             TextButton(
@@ -328,7 +334,7 @@ internal fun ProfileTemplateEditor(
         TemplateQrDialog(template, onDismiss = { qrId = null })
     }
 
-    val incoming = pendingImport
+    val incoming = pendingImport ?: model.scannedTemplate?.let(::listOf)
     if (incoming != null && saved != null) {
         val newTemplates = remember(saved, incoming) { ProfileTemplateTransfer.newTemplates(saved, incoming) }
         TemplateImportPreview(

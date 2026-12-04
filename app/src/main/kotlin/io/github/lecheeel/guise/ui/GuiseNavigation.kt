@@ -31,6 +31,7 @@ import io.github.lecheeel.guise.ui.screen.profile.AppProfileReviseRoute
 import io.github.lecheeel.guise.ui.screen.profile.DefaultProfileRoute
 import io.github.lecheeel.guise.ui.screen.profile.DeviceProfileRoute
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplatePreviewRoute
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplateScannerRoute
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplatesRoute
 import kotlinx.serialization.Serializable
 
@@ -53,6 +54,7 @@ import kotlinx.serialization.Serializable
 @Serializable internal data object DeviceProfileDestination
 @Serializable internal data class ProfileTemplatesDestination(val device: Boolean)
 @Serializable internal data class ProfileTemplatePreviewDestination(val id: String, val builtIn: Boolean)
+@Serializable internal data object ProfileTemplateScannerDestination
 
 @Composable
 internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
@@ -96,6 +98,7 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         composable<DeviceProfileDestination> { DeviceProfileRoute() }
         composable<ProfileTemplatesDestination> { ProfileTemplatesRoute(it) }
         composable<ProfileTemplatePreviewDestination> { ProfileTemplatePreviewRoute(it) }
+        composable<ProfileTemplateScannerDestination> { ProfileTemplateScannerRoute(it) }
     }
 }
 

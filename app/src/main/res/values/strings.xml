@@ -134,6 +134,14 @@
     <string name="template_qr_mixed">These QR codes are from different templates. Select the remaining images from the same set.</string>
     <string name="template_qr_import_progress">%1$d of %2$d QR codes received</string>
     <string name="template_qr_add_images">Add QR images</string>
+    <string name="template_qr_scan">Scan template QR code</string>
+    <string name="template_qr_scan_detail">Point the rear camera at a Guise template QR code. For a multi-page template, scan each code.</string>
+    <string name="template_qr_camera_permission">Allow camera access to scan a template. You can also import QR images from the template library.</string>
+    <string name="template_qr_camera_allow">Allow camera</string>
+    <string name="template_qr_camera_settings">Open app settings</string>
+    <string name="template_qr_camera_unavailable">This device has no rear camera. Import a QR image from the template library.</string>
+    <string name="template_qr_camera_failed">Could not open the camera. Try again or import a QR image from the template library.</string>
+    <string name="template_qr_unknown_code">This QR code does not contain a Guise template.</string>
     <string name="template_qr_discard_parts">Discard received codes</string>
     <string name="template_export">Export templates</string>
     <string name="template_import_preview">Review template import</string>

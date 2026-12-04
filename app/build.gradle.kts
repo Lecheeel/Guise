@@ -141,6 +141,9 @@ dependencies {
     implementation(libs.betterandroid.extension.system)
     implementation(libs.libsu.core)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
 }
 kotlin {
     compilerOptions {
