@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
+import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.libxposed.service.XposedService
@@ -43,8 +44,10 @@ object FrameworkClient {
 
     fun requestScope(packages: Set<String>) = requestFrameworkScope(packages.filter(AppScope::supports).toSet())
 
-    fun requestDeviceScope(systemServer: Boolean = false) =
-        requestFrameworkScope(setOf(if (systemServer) "android" else "com.android.phone"))
+    fun requestDeviceScope(packageName: String) {
+        require(packageName in DeviceServiceScope.packages)
+        requestFrameworkScope(setOf(packageName))
+    }
 
     private fun requestFrameworkScope(packages: Set<String>) {
         if (packages.isEmpty()) return

@@ -1,40 +1,74 @@
 package io.github.lecheeel.guise.hook.hooker.device
 
 import android.location.Location
+import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import java.util.function.Function
 
-/** Transform a copy before Android applies the caller's fine/coarse location policy. */
 internal class DeviceLocationHooker(
     private val runtime: HookRuntime,
     private val source: DeviceProfileSource,
 ) {
-    fun install() {
+    private val setMock by lazy { Location::class.java.getMethod("setMock", Boolean::class.javaPrimitiveType) }
+
+    /** Transform a detached result before Android applies the caller's fine/coarse policy. */
+    fun installSystem() {
         val manager = "com.android.server.location.provider.LocationProviderManager"
         val resultType = runtime.findClass("android.location.LocationResult")
         val map = resultType?.getMethod("map", Function::class.java)
-        val mock = Location::class.java.getMethod("setMock", Boolean::class.javaPrimitiveType)
         runtime.methods(manager, "getPermittedLocation", "getPermittedLocationResult").forEach { method ->
             val parameter = method.parameterTypes.firstOrNull()
             if (parameter != Location::class.java && parameter != resultType) return@forEach
             runtime.before(method) { chain ->
                 val args = chain.args.toTypedArray()
-                val profile = source.profile
-                val lat = profile.latitude?.takeIf { it in -90.0..90.0 }
-                val lon = profile.longitude?.takeIf { it in -180.0..180.0 }
+                val replace = locationOverlay() ?: return@before args
                 val original = args.firstOrNull()
-                if ((lat == null && lon == null) || original == null) return@before args
-                val replace = Function<Location, Location> { location ->
-                    Location(location).apply {
-                        lat?.let { latitude = it }
-                        lon?.let { longitude = it }
-                        extras = null
-                        mock.invoke(this, true)
-                    }
-                }
                 args[0] = if (original is Location) replace.apply(original)
-                else map?.invoke(original, replace) ?: original
+                else if (original != null) map?.invoke(original, replace) ?: original else null
                 args
+            }
+        }
+    }
+
+    /** Change the copy reported to Android after the provider computes and caches its fix. */
+    fun installFused(): Boolean {
+        val owner = when (runtime.packageName) {
+            DeviceServiceScope.ANDROID_FUSED -> "android.location.provider.LocationProviderBase"
+            DeviceServiceScope.XIAOMI_FUSED -> "com.android.location.provider.LocationProviderBase"
+            else -> return false
+        }
+        val methods = runtime.methods(owner, "reportLocation", "reportLocations").filter { method ->
+            method.parameterTypes.singleOrNull() in setOf(Location::class.java, List::class.java)
+        }
+        val prefix = "${runtime.packageName}."
+        methods.forEach { method ->
+            runtime.before(method) { chain ->
+                val args = chain.args.toTypedArray()
+                if (chain.thisObject?.javaClass?.name?.startsWith(prefix) != true) return@before args
+                val replace = locationOverlay() ?: return@before args
+                args[0] = when (val original = args[0]) {
+                    is Location -> replace.apply(original)
+                    is List<*> -> original.map { if (it is Location) replace.apply(it) else it }
+                    else -> original
+                }
+                args
+            }
+        }
+        runtime.debug("Matched ${methods.size} fused location report methods in ${runtime.packageName}")
+        return methods.isNotEmpty()
+    }
+
+    private fun locationOverlay(): Function<Location, Location>? {
+        val profile = source.profile
+        val lat = profile.latitude?.takeIf { it in -90.0..90.0 }
+        val lon = profile.longitude?.takeIf { it in -180.0..180.0 }
+        if (lat == null && lon == null) return null
+        return Function { location ->
+            Location(location).apply {
+                lat?.let { latitude = it }
+                lon?.let { longitude = it }
+                extras = null
+                setMock.invoke(this, true)
             }
         }
     }

@@ -1,5 +1,7 @@
 package io.github.lecheeel.guise.ui.screen.profile
 
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -18,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +29,7 @@ import com.ramcosta.composedestinations.annotation.RootGraph
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
+import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.LocalSnackBarHostState
@@ -54,10 +58,14 @@ fun DeviceProfileRoute() {
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackBarHostState.current
     val resources = LocalResources.current
+    val packageManager = LocalContext.current.packageManager
     val draft = DeviceProfile(enabled, profile)
-    val phoneApproved = "com.android.phone" in approved.orEmpty()
+    val phoneApproved = DeviceServiceScope.PHONE in approved.orEmpty()
     val systemSupported = Build.VERSION.SDK_INT >= 31
-    val systemApproved = approved.orEmpty().any { it == "android" || it == "system" }
+    val systemApproved = approved.orEmpty().any { it == DeviceServiceScope.SYSTEM || it == "system" }
+    val separateFusedPackages = remember(packageManager) {
+        if (systemSupported) findSeparateFusedPackages(packageManager) else emptySet()
+    }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
 
     Scaffold(topBar = {
@@ -103,7 +111,7 @@ fun DeviceProfileRoute() {
                         content = { Text(stringResource(R.string.device_profile_phone_scope)) },
                         supportingContent = { Text(stringResource(R.string.device_profile_phone_scope_detail)) },
                     )
-                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope() } }) {
+                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope(DeviceServiceScope.PHONE) } }) {
                         Text(stringResource(R.string.device_profile_request_scope))
                     }
                 }
@@ -112,11 +120,29 @@ fun DeviceProfileRoute() {
                         content = { Text(stringResource(R.string.device_profile_system_scope)) },
                         supportingContent = { Text(stringResource(R.string.device_profile_system_scope_detail)) },
                     )
-                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope(systemServer = true) } }) {
+                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope(DeviceServiceScope.SYSTEM) } }) {
                         Text(stringResource(R.string.device_profile_request_system_scope))
+                    }
+                }
+                for (packageName in separateFusedPackages - approved.orEmpty()) {
+                    ListItem(
+                        content = { Text(stringResource(R.string.device_profile_fused_scope)) },
+                        supportingContent = { Text(stringResource(R.string.device_profile_fused_scope_detail, packageName)) },
+                    )
+                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope(packageName) } }) {
+                        Text(stringResource(R.string.device_profile_request_fused_scope))
                     }
                 }
             },
         )
     }
 }
+
+@Suppress("DEPRECATION")
+private fun findSeparateFusedPackages(packageManager: PackageManager): Set<String> =
+    packageManager.queryIntentServices(
+        Intent("com.android.location.service.FusedLocationProvider"),
+        PackageManager.MATCH_SYSTEM_ONLY,
+    ).asSequence().map { it.serviceInfo }.filter {
+        it.packageName in DeviceServiceScope.fusedPackages && it.processName !in setOf("system", "system_server")
+    }.map { it.packageName }.toSet()
