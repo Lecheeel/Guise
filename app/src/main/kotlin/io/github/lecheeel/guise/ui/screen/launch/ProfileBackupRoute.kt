@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
-import io.github.lecheeel.guise.client.deviceScopePackages
+import io.github.lecheeel.guise.client.PendingDeviceScope
 import io.github.lecheeel.guise.data.repository.profile.BackupSection
 import io.github.lecheeel.guise.data.repository.profile.ProfileBackup
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
@@ -59,6 +59,7 @@ import org.koin.compose.koinInject
 @Composable
 internal fun ProfileBackupRoute() {
     val store = koinInject<ModuleStore.Hooker>()
+    val pendingScope = koinInject<PendingDeviceScope>()
     val current by store.configuration.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -122,16 +123,15 @@ internal fun ProfileBackupRoute() {
         scope.launch {
             try {
                 val status = withContext(Dispatchers.IO) {
-                    var enableDevice = false
+                    var deviceWasEnabled = false
                     val pm = context.packageManager
                     val result = FrameworkClient.saveAppSettings(store, pm) {
                         store.updateConfiguration { before ->
-                            ProfileBackup.restore(before, imported, sections, replace).also {
-                                enableDevice = !before.device.enabled && it.device.enabled
-                            }
+                            deviceWasEnabled = before.device.enabled
+                            ProfileBackup.restore(before, imported, sections, replace)
                         }
                     }
-                    if (enableDevice) FrameworkClient.requestDeviceScopes(pm.deviceScopePackages())
+                    if (BackupSection.DEVICE in sections) pendingScope.onProfileSaved(deviceWasEnabled)
                     result
                 }
                 uri = null

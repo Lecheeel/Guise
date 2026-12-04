@@ -130,21 +130,28 @@ object FrameworkClient {
             .getOrNull()
     }
 
-    fun requestScope(packages: Set<String>) = requestFrameworkScope(packages.filter(AppScope::supports).toSet())
+    fun requestScope(packages: Set<String>) {
+        requestFrameworkScope(packages.filter(AppScope::supports).toSet())
+    }
 
-    fun requestDeviceScopes(packages: Set<String>) = requestFrameworkScope(
+    internal fun requestDeviceScopes(packages: Set<String>, reportUnavailable: Boolean = true) = requestFrameworkScope(
         packages.intersect(DeviceServiceScope.packages),
         R.string.device_profile_scope_approved,
+        reportUnavailable,
     )
 
-    private fun requestFrameworkScope(packages: Set<String>, successMessage: Int = R.string.scope_approved) {
-        if (packages.isEmpty()) return
+    private fun requestFrameworkScope(
+        packages: Set<String>,
+        successMessage: Int = R.string.scope_approved,
+        reportUnavailable: Boolean = true,
+    ): Boolean {
+        if (packages.isEmpty()) return true
         val service = ModuleStatus.service
         if (service == null) {
-            messages.trySend(R.string.framework_unavailable)
-            return
+            if (reportUnavailable) messages.trySend(R.string.framework_unavailable)
+            return false
         }
-        runCatching {
+        return runCatching {
             val approved = service.scope.toSet()
             scope.value = approved
             val missing = (packages - approved).toList()
@@ -161,7 +168,7 @@ object FrameworkClient {
                     }
                 })
             }
-        }.onFailure(::onScopeError)
+        }.onFailure(::onScopeError).isSuccess
     }
 
     private fun onScopeError(error: Throwable) {

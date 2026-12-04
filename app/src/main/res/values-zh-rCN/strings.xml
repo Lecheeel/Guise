@@ -235,7 +235,7 @@
     <string name="profile_carrier_title">SIM 与运营商</string>
     <string name="device_profile_title">设备级模拟</string>
     <string name="device_profile_enable">启用设备级模拟</string>
-    <string name="device_profile_detail">参数通过系统服务作用于设备上的应用。SIM 与运营商参数作用于第一卡槽。首次启用并保存时，Guise 会向 LSPosed 申请作用域。</string>
+    <string name="device_profile_detail">参数通过系统服务作用于设备上的应用。SIM 与运营商参数作用于第一卡槽。启用并保存时会申请缺少的作用域。若 LSPosed 当时未连接，返回 Guise 并重连后会自动申请。</string>
     <string name="device_profile_scope_title">系统服务作用域</string>
     <string name="device_profile_scope_detail">%1$s 尚未授权。批准后重启设备。</string>
     <string name="device_profile_request_scope">申请缺少的作用域</string>

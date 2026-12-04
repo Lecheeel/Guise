@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.PendingDeviceScope
 import io.github.lecheeel.guise.client.deviceScopePackages
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.hook.ModuleStatus
@@ -48,6 +49,7 @@ import org.koin.compose.koinInject
 @Composable
 fun DeviceProfileRoute() {
     val store = koinInject<ModuleStore.Hooker>()
+    val pendingScope = koinInject<PendingDeviceScope>()
     val configuration by store.configuration.collectAsStateWithLifecycle()
     val framework by ModuleStatus.serviceState.collectAsStateWithLifecycle()
     val approved by FrameworkClient.approvedPackages.collectAsStateWithLifecycle()
@@ -62,9 +64,9 @@ fun DeviceProfileRoute() {
     val missing = devicePackages - approved.orEmpty()
     val changed = draft != configuration.device
     val editor = rememberDraftEditor(changed, state.editor != ProfileReviseEditor.None) {
-        val enabling = draft.enabled && !configuration.device.enabled
+        val wasEnabled = store.configuration.value.device.enabled
         store.setDeviceProfile(draft)
-        if (enabling) FrameworkClient.requestDeviceScopes(devicePackages)
+        pendingScope.onProfileSaved(wasEnabled)
         R.string.device_profile_saved
     }
     LaunchedEffect(framework) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
