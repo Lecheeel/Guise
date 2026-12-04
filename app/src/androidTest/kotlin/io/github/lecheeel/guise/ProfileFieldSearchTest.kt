@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -102,6 +103,42 @@ class ProfileFieldSearchTest {
         fieldList.performScrollToNode(presetRow)
         compose.onNode(presetRow).performClick()
         compose.onNodeWithText(label(R.string.profile_carrier_search)).assertIsDisplayed()
+    }
+
+    @Test
+    fun recreatingTheTemplatePreviewKeepsItsEditorDraft() {
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val original = store.configuration.value
+        val saved = HookProfiles(densityDpi = 288)
+        try {
+            store.setDefaultProfile(saved)
+            compose.onNodeWithText(label(R.string.dashboard_shared_profile)).performScrollTo().performClick()
+            val search = compose.onNodeWithText(label(R.string.profile_search_fields))
+            search.performTextInput("DPI")
+            search.performImeAction()
+            val dpi = label(R.string.density_dpi)
+            val density = hasText(dpi) and !hasSetTextAction()
+            fieldList.performScrollToNode(density)
+            compose.onNode(density).performClick()
+            compose.onNode(hasSetTextAction() and hasText("288")).performTextReplacement("344")
+            compose.onNodeWithText(label(R.string.confirm)).performClick()
+
+            fieldList.performScrollToNode(hasText(label(R.string.templates_title)))
+            compose.onNodeWithText(label(R.string.templates_title)).performClick()
+            val preset = label(R.string.template_preset_large_text)
+            fieldList.performScrollToNode(hasText(preset))
+            compose.onNodeWithText(preset).performClick()
+            compose.onNodeWithText(label(R.string.template_apply_draft)).assertIsDisplayed()
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithText(preset).assertIsDisplayed()
+            compose.onNodeWithText(label(R.string.template_apply_draft)).performClick()
+
+            assertEquals(saved, store.configuration.value.profile)
+            compose.onNode(hasText(label(R.string.settings_save)) and isEnabled()).performClick()
+            compose.waitUntil(5_000) { store.configuration.value.profile == HookProfiles(densityDpi = 344, fontScale = 1.3f) }
+        } finally {
+            store.updateConfiguration { original }
+        }
     }
 
     private val fieldList get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))

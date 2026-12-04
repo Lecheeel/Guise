@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.ui.screen.profile.components
 
+import android.os.Build
 import androidx.annotation.StringRes
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
@@ -30,7 +31,6 @@ sealed class ProfileReviseEditor(@get:StringRes val title: Int) : ProfileReviseC
     data object None : ProfileReviseEditor(0)
     data object CarrierPreset : ProfileReviseEditor(R.string.profile_carrier_preset)
     data object DevicePreset : ProfileReviseEditor(R.string.device_catalog_title)
-    data object Templates : ProfileReviseEditor(R.string.templates_title)
 
     sealed class Editor<T>(@StringRes title: Int) : ProfileReviseEditor(title) {
         abstract val value: Profiles.() -> T?
@@ -403,6 +403,14 @@ internal val DeviceSystemProfileItems = listOf(
     listOf(ProfileReviseHeader(R.string.device_profile_wifi)) + wifiEditors + hideWifiLocationEditor,
     locationCoordinateItems,
 )
+
+internal val SupportedDeviceProfileGroups by lazy {
+    buildList {
+        addAll(DeviceProfileItems)
+        if (Build.VERSION.SDK_INT >= 30) addAll(DeviceCellProfileItems)
+        if (Build.VERSION.SDK_INT >= 31) addAll(DeviceSystemProfileItems)
+    }
+}
 
 private fun Profiles.properties(function: PropertiesProfile.() -> PropertiesProfile) =
     copy(properties = properties.function())

@@ -49,6 +49,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -73,10 +74,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfilesPlaceholderRepo
 import io.github.lecheeel.guise.ui.LocalSnackBarHostState
+import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
 import io.github.lecheeel.guise.util.app.App
 import kotlinx.coroutines.launch
 
@@ -93,6 +99,15 @@ internal fun ProfileRevise(
     enabled: Boolean = true,
     headerContent: @Composable (() -> Unit)? = null,
 ) {
+    val nav = LocalNavHostController.current
+    val entry = LocalLifecycleOwner.current as NavBackStackEntry
+    val templateResult by entry.savedStateHandle.getStateFlow<String?>(TEMPLATE_RESULT, null).collectAsStateWithLifecycle()
+    LaunchedEffect(templateResult) {
+        templateResult?.let { result ->
+            state.update(Profiles.fromJsonStr(result).copy(packageName = state.profilesState.value.packageName))
+            entry.savedStateHandle.set<String?>(TEMPLATE_RESULT, null)
+        }
+    }
     val resources = LocalResources.current
     val configuration = LocalConfiguration.current
     val sections = remember(groups, resources, configuration) {
@@ -142,7 +157,11 @@ internal fun ProfileRevise(
                 content = { Text(stringResource(R.string.templates_title)) },
                 leadingContent = { Icon(Icons.Outlined.Bookmarks, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { edit(ProfileReviseEditor.Templates) },
+                modifier = Modifier.clickable(enabled = enabled, role = Role.Button) {
+                    focus.clearFocus()
+                    nav.navigate(ProfileTemplatesDestination(device = templateKind == ProfileTemplateKind.DEVICE)) { launchSingleTop = true }
+                    nav.currentBackStackEntry?.savedStateHandle?.set(TEMPLATE_DRAFT, profile.toJsonStr())
+                },
             )
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 OutlinedTextField(
@@ -249,12 +268,6 @@ internal fun ProfileRevise(
             ),
         ) {
             Column(Modifier.imePadding()) { DeviceCatalogEditor(state) }
-        }
-        ProfileReviseEditor.Templates -> ModalBottomSheet(onDismissRequest = state::editNone) {
-            val editors = remember(groups) { groups.flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>() }
-            Column(Modifier.imePadding()) {
-                ProfileTemplateEditor(state, templateKind, editors)
-            }
         }
         ProfileReviseEditor.CarrierPreset, ProfileReviseEditor.SimPhoneNumber -> ModalBottomSheet(
             onDismissRequest = state::editNone,
@@ -384,7 +397,6 @@ private val profileStateSaver = Saver<ProfileReviseState, Bundle>(
         val title = it.getInt("editor")
         ProfileReviseState(profile).apply {
             val restored = when {
-                title == ProfileReviseEditor.Templates.title || it.getBoolean("templates") -> ProfileReviseEditor.Templates
                 it.getBoolean("devicePreset") -> ProfileReviseEditor.DevicePreset
                 else -> ProfilesReviseItemsDef.asSequence().flatten().filterIsInstance<ProfileReviseEditor>()
                     .firstOrNull { candidate -> candidate.title == title }

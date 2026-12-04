@@ -1,9 +1,12 @@
 package io.github.lecheeel.guise
 
 import android.net.Uri
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -12,8 +15,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavHostController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.rememberNavController
 import androidx.test.espresso.Espresso
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
@@ -26,8 +31,11 @@ import io.github.lecheeel.guise.ui.AppProfileDestination
 import io.github.lecheeel.guise.ui.DefaultProfileDestination
 import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.GuiseApp
+import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
+import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.GlobalContext
@@ -120,6 +128,63 @@ class ProfileTemplateTest {
     }
 
     @Test
+    fun predictiveReturnFromPreviewRestoresTheTemplateListPosition() {
+        val services = GlobalContext.get()
+        val templates = services.get<ProfileTemplateStore>()
+        val profiles = services.get<ModuleStore.Hooker>()
+        val original = profiles.configuration.value
+        val prefix = UUID.randomUUID().toString().take(8)
+        val fixtures = (1..20).map { index ->
+            ProfileTemplate(UUID.randomUUID().toString(), "$prefix Template $index", ProfileTemplateKind.APP, HookProfiles(fontScale = 1.4f))
+        }
+        val last = fixtures.last()
+        lateinit var nav: NavHostController
+        try {
+            profiles.setDefaultProfile(HookProfiles(timezone = "Etc/UTC"))
+            runBlocking { templates.merge(fixtures) }
+            compose.setContent {
+                nav = rememberNavController()
+                GuiseApp(navController = nav)
+            }
+            compose.runOnIdle { nav.navigate(DefaultProfileDestination) }
+            openTemplates()
+            awaitText(fixtures.first().name)
+            val list = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+            list.performScrollToNode(hasText(last.name))
+            val row = compose.onNodeWithText(last.name).assertIsDisplayed()
+            val rowY = row.fetchSemanticsNode().positionInRoot.y
+            row.performClick()
+
+            val apply = compose.onNodeWithText(label(R.string.template_apply_draft)).assertIsDisplayed()
+            val startX = apply.fetchSemanticsNode().positionInRoot.x
+            val dispatcher = compose.activity.onBackPressedDispatcher
+            compose.runOnIdle { dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT)) }
+            compose.runOnIdle { dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, 0.28f, BackEventCompat.EDGE_LEFT)) }
+            assertTrue(apply.fetchSemanticsNode().positionInRoot.x > startX)
+            compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<ProfileTemplatePreviewDestination>() == true) }
+            apply.assertIsDisplayed()
+
+            compose.runOnIdle { dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_RIGHT)) }
+            compose.runOnIdle { dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, 0.50f, BackEventCompat.EDGE_RIGHT)) }
+            assertTrue(apply.fetchSemanticsNode().positionInRoot.x < startX)
+            compose.runOnIdle { dispatcher.onBackPressed() }
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<ProfileTemplatesDestination>() == true) }
+            assertEquals(rowY, row.fetchSemanticsNode().positionInRoot.y, 2f)
+
+            row.performClick()
+            apply.performClick()
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DefaultProfileDestination>() == true) }
+            assertEquals(HookProfiles(timezone = "Etc/UTC"), profiles.configuration.value.profile)
+            compose.onNode(hasText(label(R.string.settings_save)) and isEnabled()).performClick()
+            compose.waitUntil(5_000) { profiles.configuration.value.profile == HookProfiles(fontScale = 1.4f, timezone = "Etc/UTC") }
+        } finally {
+            profiles.updateConfiguration { original }
+            runBlocking { fixtures.forEach { templates.remove(it.id) } }
+        }
+    }
+
+    @Test
     fun templateFileImportPreviewsNewNamesAndExportsOnlyTheCurrentKind() {
         val services = GlobalContext.get()
         val templates = services.get<ProfileTemplateStore>()
@@ -136,11 +201,13 @@ class ProfileTemplateTest {
         val picker = TestFilePicker(Uri.fromFile(input), Uri.fromFile(output))
         lateinit var nav: NavHostController
         try {
-            runBlocking {
+            val deviceEntry = runBlocking {
                 templates.add(collision.name, ProfileTemplateKind.APP, existing)
                 templates.add(wrongKind.name, ProfileTemplateKind.DEVICE, existing)
+                    .single { it.kind == ProfileTemplateKind.DEVICE && it.name == wrongKind.name }
             }
-            input.outputStream().use { ProfileTemplateTransfer.write(it, listOf(collision, added, wrongKind)) }
+            val crossKindId = deviceEntry.copy(name = "$prefix Existing ID", kind = ProfileTemplateKind.APP)
+            input.outputStream().use { ProfileTemplateTransfer.write(it, listOf(collision, crossKindId, added, wrongKind)) }
             compose.setContent {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
                     nav = rememberNavController()
@@ -151,7 +218,7 @@ class ProfileTemplateTest {
             openTemplates()
             compose.onNode(hasText(label(R.string.template_import)) and isEnabled()).performClick()
             awaitText(label(R.string.template_import_preview))
-            compose.onNodeWithText(compose.activity.getString(R.string.template_import_counts, 1, 1)).assertIsDisplayed()
+            compose.onNodeWithText(compose.activity.getString(R.string.template_import_counts, 1, 2)).assertIsDisplayed()
             assertEquals(null, runBlocking { templates.list().firstOrNull { it.id == added.id } })
             compose.onNodeWithText(label(R.string.template_import_confirm)).performClick()
             awaitText(added.name)

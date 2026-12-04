@@ -30,6 +30,8 @@ import io.github.lecheeel.guise.ui.screen.launch.home.HomeRoute
 import io.github.lecheeel.guise.ui.screen.profile.AppProfileReviseRoute
 import io.github.lecheeel.guise.ui.screen.profile.DefaultProfileRoute
 import io.github.lecheeel.guise.ui.screen.profile.DeviceProfileRoute
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplatePreviewRoute
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileTemplatesRoute
 import kotlinx.serialization.Serializable
 
 @Serializable internal data object DashboardDestination
@@ -49,6 +51,8 @@ import kotlinx.serialization.Serializable
 @Serializable internal data class AppProfileDestination(val packageName: String)
 @Serializable internal data object DefaultProfileDestination
 @Serializable internal data object DeviceProfileDestination
+@Serializable internal data class ProfileTemplatesDestination(val device: Boolean)
+@Serializable internal data class ProfileTemplatePreviewDestination(val id: String, val builtIn: Boolean)
 
 @Composable
 internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
@@ -90,6 +94,8 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         composable<AppProfileDestination> { AppProfileReviseRoute(it.toRoute<AppProfileDestination>().packageName) }
         composable<DefaultProfileDestination> { DefaultProfileRoute() }
         composable<DeviceProfileDestination> { DeviceProfileRoute() }
+        composable<ProfileTemplatesDestination> { ProfileTemplatesRoute(it) }
+        composable<ProfileTemplatePreviewDestination> { ProfileTemplatePreviewRoute(it) }
     }
 }
 

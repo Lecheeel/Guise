@@ -1,6 +1,5 @@
 package io.github.lecheeel.guise.ui.screen.profile
 
-import android.os.Build
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
@@ -42,11 +41,9 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.compontent.rememberDraftEditor
-import io.github.lecheeel.guise.ui.screen.profile.components.DeviceCellProfileItems
-import io.github.lecheeel.guise.ui.screen.profile.components.DeviceProfileItems
-import io.github.lecheeel.guise.ui.screen.profile.components.DeviceSystemProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileRevise
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseEditor
+import io.github.lecheeel.guise.ui.screen.profile.components.SupportedDeviceProfileGroups
 import io.github.lecheeel.guise.ui.screen.profile.components.rememberProfileReviseState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,14 +64,6 @@ fun DeviceProfileRoute() {
     val scope = rememberCoroutineScope()
     val packageManager = LocalContext.current.packageManager
     val draft = DeviceProfile(enabled, profile)
-    val systemSupported = Build.VERSION.SDK_INT >= 31
-    val groups = remember {
-        buildList {
-            addAll(DeviceProfileItems)
-            if (Build.VERSION.SDK_INT >= 30) addAll(DeviceCellProfileItems)
-            if (systemSupported) addAll(DeviceSystemProfileItems)
-        }
-    }
     val devicePackages = remember(packageManager) { packageManager.deviceScopePackages() }
     val missing = approved?.let { devicePackages - it }.orEmpty()
     val changed = draft != configuration.device
@@ -109,7 +98,7 @@ fun DeviceProfileRoute() {
             state = state,
             enabled = !editor.saving,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-            groups = groups,
+            groups = SupportedDeviceProfileGroups,
             simulateSimPresence = false,
             templateKind = ProfileTemplateKind.DEVICE,
             headerContent = {
