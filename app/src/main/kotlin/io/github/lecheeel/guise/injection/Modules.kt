@@ -18,7 +18,7 @@ val commonModule = module {
     // Provide the AppScanner
     single<AppScanner> {
         AppScanner(
-            androidContext().packageManager,
+            androidContext(),
             setOf(
                 BuildConfig.APPLICATION_ID,
                 "android"

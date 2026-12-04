@@ -3,7 +3,7 @@ package io.github.lecheeel.guise.ui.screen.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -65,8 +65,7 @@ fun AppScopeRoute() {
     val store = koinInject<ModuleStore.Hooker>()
     val appsStore = koinInject<AppsStore>()
     val configuration by store.configuration.collectAsStateWithLifecycle()
-    val userApps by appsStore.userAppState.collectAsStateWithLifecycle()
-    val systemApps by appsStore.sysAppState.collectAsStateWithLifecycle()
+    val appState by appsStore.appState.collectAsStateWithLifecycle()
     val service by ModuleStatus.serviceState.collectAsStateWithLifecycle()
     val approved by FrameworkClient.approvedPackages.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
@@ -85,8 +84,8 @@ fun AppScopeRoute() {
         FrameworkClient.saveAppSettings(store, pm) { store.setAppScope(draft) }.message
     }
     val selected = if (draft.mode == ScopeMode.ALLOWLIST) draft.allowlist.orEmpty() else draft.blocklist
-    val installed = remember(userApps.apps, systemApps.apps) {
-        (userApps.apps + systemApps.apps).filter { AppScope.supports(it.packageName) }
+    val installed = remember(appState.apps) {
+        appState.apps.filter { AppScope.supports(it.packageName) }
     }
     val installedNames = remember(installed) { installed.mapTo(mutableSetOf()) { it.packageName } }
     val missing = remember(installedNames, configuration, approved) {
@@ -95,12 +94,16 @@ fun AppScopeRoute() {
         }
     }
     val queryText = query.trim()
-    val visible = installed.filter { app ->
-        (!app.isSystemApp || showSystem || app.packageName in selected) &&
-            (!selectedOnly || app.packageName in selected) &&
-            (app.name.contains(queryText, ignoreCase = true) || app.packageName.contains(queryText, ignoreCase = true))
+    val visible = remember(installed, showSystem, selectedOnly, selected, queryText) {
+        installed.filter { app ->
+            (!app.isSystemApp || showSystem || app.packageName in selected) &&
+                (!selectedOnly || app.packageName in selected) &&
+                (app.name.contains(queryText, ignoreCase = true) || app.packageName.contains(queryText, ignoreCase = true))
+        }
     }
-    val uninstalled = (selected - installedNames).filter { it.contains(queryText, ignoreCase = true) }.sorted()
+    val uninstalled = remember(selected, installedNames, queryText) {
+        (selected - installedNames).filter { it.contains(queryText, ignoreCase = true) }.sorted()
+    }
 
     fun edit(scope: AppScope) {
         if (!editor.saving) draftJson = if (scope == currentScope) null else Json.encodeToString(scope)
@@ -171,13 +174,13 @@ fun AppScopeRoute() {
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     AppSearch(query, { query = it })
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(showSystem, { showSystem = !showSystem }, { Text(stringResource(R.string.settings_system_apps)) })
                         FilterChip(selectedOnly, { selectedOnly = !selectedOnly }, { Text(stringResource(R.string.scope_selected_only)) })
                     }
                 }
             }
-            if (userApps.isLoading || systemApps.isLoading) {
+            if (appState.isLoading) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             } else if (installed.isEmpty() || (visible.isEmpty() && uninstalled.isEmpty())) {
                 item {

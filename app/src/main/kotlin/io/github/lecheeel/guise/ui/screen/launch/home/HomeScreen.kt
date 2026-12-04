@@ -2,7 +2,7 @@ package io.github.lecheeel.guise.ui.screen.launch.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +16,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -41,20 +42,23 @@ fun HomeScreen(
     appsStore: AppsStore = koinInject(),
     store: ModuleStore.Hooker = koinInject(),
 ) {
-    val userApps by appsStore.userAppState.collectAsStateWithLifecycle()
-    val systemApps by appsStore.sysAppState.collectAsStateWithLifecycle()
+    val appState by appsStore.appState.collectAsStateWithLifecycle()
     val config by store.configuration.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { appsStore.refresh() }
     var showSystem by rememberSaveable { mutableStateOf(false) }
     var overridesOnly by rememberSaveable { mutableStateOf(false) }
-    val installed = userApps.apps + systemApps.apps
+    val installed = appState.apps
+    val overrides = config.overrides.keys
     val query = state.appQuery.trim()
-    val visible = installed.filter { app ->
-        AppScope.supports(app.packageName) &&
-            (showSystem || !app.isSystemApp || app.packageName in config.overrides) &&
-            (!overridesOnly || app.packageName in config.overrides) &&
-            (app.name.contains(query, ignoreCase = true) || app.packageName.contains(query, ignoreCase = true))
-    }.sortedBy { it.packageName !in config.overrides }
+    val candidates = remember(installed, overrides, showSystem, overridesOnly) {
+        val (configured, unconfigured) = installed.filter { app ->
+            AppScope.supports(app.packageName) && (showSystem || !app.isSystemApp || app.packageName in overrides)
+        }.partition { it.packageName in overrides }
+        if (overridesOnly) configured else configured + unconfigured
+    }
+    val visible = remember(candidates, query) {
+        candidates.filter { it.name.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true) }
+    }
 
     Scaffold(topBar = {
         TopAppBar(
@@ -66,15 +70,15 @@ fun HomeScreen(
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.overrides_detail))
                 AppSearch(state.appQuery, actions.onAppQueryChange)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(showSystem, { showSystem = !showSystem }, { Text(stringResource(R.string.settings_system_apps)) })
                     FilterChip(overridesOnly, { overridesOnly = !overridesOnly }, { Text(stringResource(R.string.overrides_only)) })
                 }
             }
-            if (userApps.isLoading || systemApps.isLoading) {
+            if (appState.isLoading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            if (visible.isEmpty() && !userApps.isLoading && !systemApps.isLoading) {
+            if (visible.isEmpty() && !appState.isLoading) {
                 Text(
                     stringResource(if (installed.isEmpty()) R.string.settings_no_apps_access else R.string.settings_no_results),
                     Modifier.padding(16.dp)
