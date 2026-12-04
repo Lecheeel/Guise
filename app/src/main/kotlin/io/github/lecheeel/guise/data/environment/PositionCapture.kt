@@ -3,15 +3,18 @@ package io.github.lecheeel.guise.data.environment
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.GnssMeasurementRequest
 import android.location.GnssMeasurementsEvent
 import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.os.Bundle
+import androidx.core.content.ContextCompat
 import androidx.core.location.LocationCompat
 import androidx.core.location.LocationManagerCompat
 import kotlinx.coroutines.CompletableDeferred
@@ -22,7 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class PositionCapture(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
 
-    suspend fun fix(): EnvironmentReading<GpsFix> = read { manager ->
+    suspend fun fix(awaitGnss: suspend () -> Unit): EnvironmentReading<GpsFix> = read { manager ->
         val started = SystemClock.elapsedRealtimeNanos()
         val location = CompletableDeferred<Location?>()
         val listener = object : LocationListener {
@@ -34,7 +37,10 @@ internal class PositionCapture(private val context: Context) {
         }
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, listener, handler.looper)
         val fix = try {
-            withTimeoutOrNull(CAPTURE_MILLIS) { location.await() }
+            val firstFix = withTimeoutOrNull(CAPTURE_MILLIS) { location.await() }
+            // A cached or early fix can arrive before the receiver produces any measurements.
+            awaitGnss()
+            firstFix
         } finally {
             manager.removeUpdates(listener)
         }
@@ -56,10 +62,11 @@ internal class PositionCapture(private val context: Context) {
 
     suspend fun satellites(): EnvironmentReading<List<SatelliteObservation>> = read { manager ->
         val frame = CompletableDeferred<List<SatelliteObservation>>()
+        var latest: List<SatelliteObservation>? = null
         val callback = object : GnssStatus.Callback() {
             override fun onSatelliteStatusChanged(status: GnssStatus) {
                 if (status.satelliteCount == 0 || frame.isCompleted) return
-                frame.complete(List(status.satelliteCount.coerceAtMost(MAX_SIGNALS)) { index ->
+                val observations = List(status.satelliteCount.coerceAtMost(MAX_SIGNALS)) { index ->
                     SatelliteObservation(
                         status.getConstellationType(index),
                         status.getSvid(index),
@@ -69,12 +76,14 @@ internal class PositionCapture(private val context: Context) {
                         status.usedInFix(index),
                         if (status.hasCarrierFrequencyHz(index)) status.getCarrierFrequencyHz(index).takeIf { it.isFinite() } else null,
                     )
-                })
+                }
+                latest = observations
+                if (observations.any { it.usedInFix || (it.cn0DbHz ?: 0f) > 0f }) frame.complete(observations)
             }
         }
         if (!manager.registerGnssStatusCallback(callback, handler)) return@read EnvironmentReading(ReadingStatus.UNSUPPORTED)
         try {
-            withTimeoutOrNull(CAPTURE_MILLIS) { frame.await() }
+            (withTimeoutOrNull(CAPTURE_MILLIS) { frame.await() } ?: latest)
                 ?.let { EnvironmentReading(ReadingStatus.CAPTURED, it) }
                 ?: EnvironmentReading(ReadingStatus.TIMED_OUT)
         } finally {
@@ -118,9 +127,11 @@ internal class PositionCapture(private val context: Context) {
                 }
             }
         }
-        if (!LocationManagerCompat.registerGnssMeasurementsCallback(manager, callback, handler)) {
-            return@read EnvironmentReading(ReadingStatus.UNSUPPORTED)
-        }
+        val registered = if (Build.VERSION.SDK_INT >= 31) {
+            val request = GnssMeasurementRequest.Builder().setFullTracking(true).build()
+            manager.registerGnssMeasurementsCallback(request, ContextCompat.getMainExecutor(context), callback)
+        } else LocationManagerCompat.registerGnssMeasurementsCallback(manager, callback, handler)
+        if (!registered) return@read EnvironmentReading(ReadingStatus.UNSUPPORTED)
         try {
             withTimeoutOrNull(CAPTURE_MILLIS) {
                 select {
@@ -129,7 +140,8 @@ internal class PositionCapture(private val context: Context) {
                 }
             } ?: EnvironmentReading(ReadingStatus.TIMED_OUT)
         } finally {
-            LocationManagerCompat.unregisterGnssMeasurementsCallback(manager, callback)
+            if (Build.VERSION.SDK_INT >= 31) manager.unregisterGnssMeasurementsCallback(callback)
+            else LocationManagerCompat.unregisterGnssMeasurementsCallback(manager, callback)
         }
     }
 

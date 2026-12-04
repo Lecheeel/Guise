@@ -46,7 +46,12 @@ internal class EnvironmentCollector(context: Context) {
             val cellular = CellularCapture(context)
             val satellites = async { position.satellites() }
             val measurements = async { position.measurements() }
-            val gps = async { position.fix() }
+            val gps = async {
+                position.fix {
+                    measurements.join()
+                    satellites.join()
+                }
+            }
             val wifi = async { captureWifi(context) }
             val bluetooth = async { captureBluetooth(context) }
             val cells = async { cellular.cells() }
