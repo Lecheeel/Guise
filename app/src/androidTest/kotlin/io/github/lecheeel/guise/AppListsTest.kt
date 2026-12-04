@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -139,8 +140,11 @@ class AppListsTest {
 
             compose.runOnIdle { nav.navigate(AppOverridesDestination) }
             compose.onNodeWithText(orderLabel(R.string.apps_sort_update_time)).assertIsDisplayed()
-            compose.onNodeWithText(label(R.string.settings_search_apps)).performTextInput("test query")
-            compose.onNodeWithContentDescription(label(R.string.apps_clear_search)).performClick()
+            compose.onNodeWithText(label(R.string.settings_search_apps)).performTextReplacement("test query")
+            val clearSearch = compose.onNodeWithContentDescription(label(R.string.apps_clear_search))
+            compose.waitUntil(5_000) { runCatching { clearSearch.assertIsDisplayed() }.isSuccess }
+            compose.onNodeWithText("test query").assertIsDisplayed()
+            clearSearch.performClick()
             compose.onNodeWithText("test query").assertDoesNotExist()
             assertEquals(AppSortOrder.PACKAGE, apps.sortOrder(AppListScreen.SCOPE).value)
         } finally {
