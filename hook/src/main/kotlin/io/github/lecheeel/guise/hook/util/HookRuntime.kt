@@ -11,6 +11,7 @@ internal class HookRuntime(
     private val module: XposedInterface,
     val classLoader: ClassLoader,
     val packageName: String,
+    val modulePackageName: String = "",
 ) {
     private val installed = ConcurrentHashMap.newKeySet<Method>()
 

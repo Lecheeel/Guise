@@ -6,7 +6,7 @@
 
 [![Ask DeepWiki](https://img.shields.io/badge/Ask%20DeepWiki-blue.svg?style=flat)](https://deepwiki.com/Lecheeel/Guise)
 [![Release](https://img.shields.io/badge/Release-brightgreen)](https://github.com/Lecheeel/Guise/releases)
-[![Android](https://img.shields.io/badge/Android-10%20--%2017-blue.svg?style=flat)](https://github.com/Lecheeel/Guise/releases)
+[![Android](https://img.shields.io/badge/Android-8%20--%2017-blue.svg?style=flat)](https://github.com/Lecheeel/Guise/releases)
 [![PR](https://img.shields.io/badge/PRs-Wellcome-brightgreen.svg?style=flat)](https://github.com/Lecheeel/Guise/pulls)
 [![libxposed](https://img.shields.io/badge/libxposed%20API-102-blue.svg?style=flat)](https://github.com/Lecheeel/Guise/releases)
 [![Xposed](https://img.shields.io/badge/Lsposed%2FVector-Supported-brightgreen)](https://github.com/Lecheeel/Guise/releases)

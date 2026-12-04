@@ -1,0 +1,98 @@
+package io.github.lecheeel.guise.hook.hooker.device
+
+import android.content.Context
+import android.provider.Settings
+import android.util.AtomicFile
+import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.util.HookRuntime
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.FileNotFoundException
+import java.util.Locale
+
+/** A write-ahead journal for boot-scoped telephony properties. */
+internal class DeviceCarrierProperties(private val runtime: HookRuntime) {
+    private val properties = runtime.findClass("android.sysprop.TelephonyProperties")
+    private val fields = mapOf<String, (HookProfiles) -> String?>(
+        "icc_operator_numeric" to { it.simOperator },
+        "icc_operator_alpha" to { it.simOperatorName },
+        "icc_operator_iso_country" to { it.simCountryIso?.lowercase(Locale.ROOT) },
+        "operator_numeric" to { it.networkOperator ?: it.simOperator },
+        "operator_alpha" to { it.networkOperatorName },
+        "operator_iso_country" to { it.networkCountryIso?.lowercase(Locale.ROOT) },
+    )
+    private var journal: Journal? = null
+    private var lastFailure: String? = null
+
+    fun reconcile(context: Context, profile: HookProfiles) {
+        val type = properties ?: return
+        try {
+            val store = journal ?: Journal(context).also { journal = it }
+            for ((name, select) in fields) {
+                val desired = select(profile)
+                val owned = store.entries[name]
+                if (desired == null && owned == null) continue
+                val getter = type.getMethod(name)
+                val setter = type.getMethod(name, List::class.java)
+                @Suppress("UNCHECKED_CAST")
+                val current = getter.invoke(null) as List<String?>
+                val original = owned?.restore(current) ?: current
+                if (desired == null) {
+                    if (original != current) setter.invoke(null, original)
+                    store.put(name, null)
+                } else if (desired != current.firstOrNull().orEmpty() || owned?.applied != desired) {
+                    val updated = listOf(desired.ifEmpty { null }) + original.drop(1)
+                    if (updated == original) {
+                        store.put(name, null)
+                        continue
+                    }
+                    store.put(name, CarrierPropertyOverlay.create(original, desired))
+                    if (updated != current) setter.invoke(null, updated)
+                }
+            }
+            lastFailure = null
+        } catch (error: Exception) {
+            val failure = error.cause?.javaClass?.name ?: error.javaClass.name
+            if (failure != lastFailure) runtime.warn("Device carrier properties unavailable", error)
+            lastFailure = failure
+        }
+    }
+
+    @Serializable
+    private data class State(val boot: Int, val entries: Map<String, CarrierPropertyOverlay> = emptyMap())
+
+    private inner class Journal(context: Context) {
+        private val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+            .also { check(it >= 0) }
+        private val file = AtomicFile(File(context.createDeviceProtectedStorageContext().noBackupFilesDir,
+            "guise-${runtime.modulePackageName}-carrier.json"))
+        private var state = try {
+            file.openRead().bufferedReader().use { reader ->
+                Json.decodeFromString<State>(reader.readText())
+                    .takeIf { it.boot == boot && it.entries.keys.all(fields::containsKey) }
+                    ?: State(boot)
+            }
+        } catch (error: FileNotFoundException) {
+            if (file.baseFile.exists()) throw error
+            State(boot)
+        }
+
+        val entries get() = state.entries
+
+        fun put(name: String, overlay: CarrierPropertyOverlay?) {
+            val next = state.copy(entries = if (overlay == null) state.entries - name else state.entries + (name to overlay))
+            if (next == state) return
+            val bytes = Json.encodeToString(State.serializer(), next).toByteArray()
+            val output = file.startWrite()
+            try {
+                output.write(bytes)
+                file.finishWrite(output)
+                state = next
+            } catch (error: Exception) {
+                file.failWrite(output)
+                throw error
+            }
+        }
+    }
+}
