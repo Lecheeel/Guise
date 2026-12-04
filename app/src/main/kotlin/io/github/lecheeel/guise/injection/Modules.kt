@@ -38,7 +38,7 @@ val storeModule = module {
     single { UpdateDownloads(androidContext()) }
     // Provide the AppsStore
     single<AppsStore> {
-        AppsStore(appScanner = get())
+        AppsStore(appScanner = get(), context = androidContext())
     }
     // ModuleStore
     single<ModuleStore.Hooker> {

@@ -28,7 +28,7 @@ import org.koin.compose.koinInject
 fun AppListItem(
     app: App,
     modifier: Modifier = Modifier,
-    onClick: (App) -> Unit = {},
+    onClick: ((App) -> Unit)? = null,
     colors: ListItemColors = ListItemDefaults.colors(),
     detail: String? = null,
     trailing: @Composable (() -> Unit)? = null,
@@ -38,7 +38,7 @@ fun AppListItem(
         supportingContent = { Text(text = detail ?: app.packageName) },
         trailingContent = trailing,
         leadingContent = { AppIcon(app) },
-        modifier = modifier.clickable { onClick.invoke(app) },
+        modifier = if (onClick == null) modifier else modifier.clickable { onClick(app) },
         colors = colors
     )
 }

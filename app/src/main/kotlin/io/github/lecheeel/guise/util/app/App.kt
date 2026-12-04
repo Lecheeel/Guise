@@ -7,5 +7,6 @@ data class App(
     val versionName: String,
     val dataDir: String,
     val isSystemApp: Boolean,
+    val firstInstallTime: Long,
     val lastUpdateTime: Long,
 )

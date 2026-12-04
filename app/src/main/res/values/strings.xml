@@ -164,6 +164,13 @@
     <string name="override_no_profile">System values</string>
     <string name="settings_system_apps">Show system apps</string>
     <string name="settings_search_apps">Search app name or package</string>
+    <string name="apps_clear_search">Clear app search</string>
+    <string name="apps_refresh">Refresh app list</string>
+    <string name="apps_sort_by">Sort by %1$s</string>
+    <string name="apps_sort_name">Name</string>
+    <string name="apps_sort_package">Package name</string>
+    <string name="apps_sort_install_time">Most recently installed</string>
+    <string name="apps_sort_update_time">Most recently updated</string>
     <string name="settings_no_results">No matching apps</string>
     <string name="settings_no_apps_access">No apps found. Check whether the system allows Guise to read your app list.</string>
     <string name="settings_save">Save</string>

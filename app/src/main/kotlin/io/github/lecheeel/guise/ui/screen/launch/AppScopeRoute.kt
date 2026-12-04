@@ -10,13 +10,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +48,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.data.AppListScreen
 import io.github.lecheeel.guise.data.AppsStore
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
@@ -53,6 +57,7 @@ import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.AppListItem
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.compontent.rememberDraftEditor
+import io.github.lecheeel.guise.util.app.AppSortOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,6 +71,7 @@ fun AppScopeRoute() {
     val appsStore = koinInject<AppsStore>()
     val configuration by store.configuration.collectAsStateWithLifecycle()
     val appState by appsStore.appState.collectAsStateWithLifecycle()
+    val order by appsStore.sortOrder(AppListScreen.SCOPE).collectAsStateWithLifecycle()
     val service by ModuleStatus.serviceState.collectAsStateWithLifecycle()
     val approved by FrameworkClient.approvedPackages.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
@@ -84,8 +90,9 @@ fun AppScopeRoute() {
         FrameworkClient.saveAppSettings(store, pm, requestNewAllowlistedApps = true) { store.setAppScope(draft) }.message
     }
     val selected = if (draft.mode == ScopeMode.ALLOWLIST) draft.allowlist.orEmpty() else draft.blocklist
-    val installed = remember(appState.apps) {
-        appState.apps.filter { AppScope.supports(it.packageName) }
+    val catalog = appState.catalog
+    val installed = remember(catalog) {
+        catalog?.ordered(AppSortOrder.NAME).orEmpty().filter { AppScope.supports(it.packageName) }
     }
     val installedNames = remember(installed) { installed.mapTo(mutableSetOf()) { it.packageName } }
     val missing = remember(installedNames, configuration, approved) {
@@ -94,9 +101,9 @@ fun AppScopeRoute() {
         }
     }
     val queryText = query.trim()
-    val visible = remember(installed, showSystem, selectedOnly, selected, queryText) {
-        installed.filter { app ->
-            (!app.isSystemApp || showSystem || app.packageName in selected) &&
+    val visible = remember(catalog, order, installedNames, showSystem, selectedOnly, selected, queryText) {
+        catalog?.ordered(order).orEmpty().filter { app ->
+            app.packageName in installedNames && (!app.isSystemApp || showSystem || app.packageName in selected) &&
                 (!selectedOnly || app.packageName in selected) &&
                 (app.name.contains(queryText, ignoreCase = true) || app.packageName.contains(queryText, ignoreCase = true))
         }
@@ -127,6 +134,7 @@ fun AppScopeRoute() {
                 title = { Text(stringResource(R.string.settings_scope)) },
                 navigationIcon = { ArrowBackButton(onBack = editor.back) },
                 actions = {
+                    AppListRefreshButton(appState.isLoading) { appsStore.refresh(force = true) }
                     TextButton(enabled = changed && !editor.saving, onClick = editor.save) {
                         Text(stringResource(R.string.settings_save))
                     }
@@ -180,6 +188,7 @@ fun AppScopeRoute() {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(showSystem, { showSystem = !showSystem }, { Text(stringResource(R.string.settings_system_apps)) })
                         FilterChip(selectedOnly, { selectedOnly = !selectedOnly }, { Text(stringResource(R.string.scope_selected_only)) })
+                        AppSortMenu(order) { appsStore.setSortOrder(AppListScreen.SCOPE, it) }
                     }
                 }
             }
@@ -194,7 +203,8 @@ fun AppScopeRoute() {
                 }
             }
             items(visible, key = { it.packageName }) { app ->
-                val inScope = if (draft.mode == ScopeMode.ALLOWLIST) app.packageName in selected else app.packageName !in selected
+                val checked = app.packageName in selected
+                val inScope = if (draft.mode == ScopeMode.ALLOWLIST) checked else !checked
                 val status = when {
                     !inScope -> R.string.scope_excluded
                     app.packageName in approved.orEmpty() -> R.string.scope_authorized
@@ -203,16 +213,17 @@ fun AppScopeRoute() {
                 }
                 AppListItem(
                     app = app,
-                    onClick = { toggle(it.packageName) },
+                    modifier = Modifier.toggleable(checked, enabled = !editor.saving, role = Role.Checkbox) { toggle(app.packageName) },
                     detail = stringResource(R.string.scope_app_detail, app.packageName, stringResource(status)),
-                    trailing = { Checkbox(app.packageName in selected, onCheckedChange = { toggle(app.packageName) }) }
+                    trailing = { Checkbox(checked, onCheckedChange = null, enabled = !editor.saving) },
                 )
             }
             items(uninstalled, key = { it }) { packageName ->
                 ListItem(
                     content = { Text(packageName) },
                     supportingContent = { Text(stringResource(R.string.scope_app_uninstalled)) },
-                    trailingContent = { Checkbox(true, onCheckedChange = { toggle(packageName) }) }
+                    trailingContent = { Checkbox(true, onCheckedChange = null, enabled = !editor.saving) },
+                    modifier = Modifier.toggleable(true, enabled = !editor.saving, role = Role.Checkbox) { toggle(packageName) },
                 )
             }
         }
@@ -226,6 +237,13 @@ internal fun AppSearch(query: String, setQuery: (String) -> Unit) {
         onValueChange = setQuery,
         label = { Text(stringResource(R.string.settings_search_apps)) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { setQuery("") }) {
+                    Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.apps_clear_search))
+                }
+            }
+        } else null,
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )

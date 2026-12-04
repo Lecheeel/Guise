@@ -1,42 +1,87 @@
 package io.github.lecheeel.guise.data
 
+import android.content.Context
+import androidx.annotation.MainThread
+import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.lecheeel.guise.util.app.App
+import io.github.lecheeel.guise.util.app.AppCatalog
 import io.github.lecheeel.guise.util.app.AppScanner
-import io.github.lecheeel.guise.util.app.appNameComparator
-import kotlinx.coroutines.Dispatchers
+import io.github.lecheeel.guise.util.app.AppSortOrder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+internal enum class AppListScreen(val preferenceKey: String) { SCOPE("scope_order"), OVERRIDES("overrides_order") }
+
 class AppsStore(
-    private val appScanner: AppScanner
+    private val appScanner: AppScanner,
+    context: Context,
 ) : ViewModel() {
 
     private val _appState = MutableStateFlow(AppState())
-    val appState = _appState.asStateFlow()
+    internal val appState = _appState.asStateFlow()
     private var refreshJob: Job? = null
+    private var catalogGeneration = 0
+    private var publishedGeneration = -1
 
-    fun refresh() {
+    init {
+        viewModelScope.launch {
+            appScanner.packageChanges.collect {
+                if (_appState.value.catalog != null) refresh()
+            }
+        }
+    }
+
+    private val preferences by lazy { context.getSharedPreferences("guise.app-lists", Context.MODE_PRIVATE) }
+    private val sortOrders by lazy {
+        AppListScreen.entries.associateWith { screen ->
+            val saved = preferences.getString(screen.preferenceKey, null)
+            MutableStateFlow(AppSortOrder.entries.firstOrNull { it.name == saved } ?: AppSortOrder.NAME)
+        }
+    }
+
+    internal fun sortOrder(screen: AppListScreen): StateFlow<AppSortOrder> = sortOrders.getValue(screen)
+
+    @MainThread
+    internal fun setSortOrder(screen: AppListScreen, order: AppSortOrder) {
+        preferences.edit { putString(screen.preferenceKey, order.name) }
+        sortOrders.getValue(screen).value = order
+    }
+
+    @MainThread
+    internal fun invalidateCatalog() {
+        catalogGeneration++
+    }
+
+    @MainThread
+    fun refresh(force: Boolean = false) {
+        if (force) invalidateCatalog()
         if (refreshJob?.isActive == true) return
-        refreshJob = viewModelScope.launch(Dispatchers.Default) {
-            _appState.update { it.copy(isLoading = true) }
+        refreshJob = viewModelScope.launch {
+            if (force || _appState.value.catalog == null) _appState.update { it.copy(isLoading = true) }
             try {
-                val (system, user) = appScanner.scanAppsAsUser()
-                    .sortedWith(appNameComparator())
-                    .partition(App::isSystemApp)
-                _appState.value = AppState(apps = user + system, isLoading = false)
+                while (true) {
+                    val generation = catalogGeneration
+                    val previous = _appState.value.catalog.takeIf { publishedGeneration == generation }
+                    val catalog = appScanner.refreshCatalog(previous)
+                    if (generation == catalogGeneration && catalog.packageGeneration == appScanner.packageChanges.value) {
+                        publishedGeneration = generation
+                        _appState.value = AppState(catalog, isLoading = false)
+                        break
+                    }
+                }
             } finally {
                 _appState.update { it.copy(isLoading = false) }
             }
         }
     }
 
-    data class AppState(
-        val apps: List<App> = emptyList(),
+    internal data class AppState(
+        val catalog: AppCatalog? = null,
         val isLoading: Boolean = true,
     )
 
