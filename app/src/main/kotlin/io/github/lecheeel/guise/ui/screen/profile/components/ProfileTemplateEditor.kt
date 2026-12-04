@@ -1,10 +1,15 @@
 package io.github.lecheeel.guise.ui.screen.profile.components
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,10 +46,13 @@ import io.github.lecheeel.guise.data.repository.profile.DuplicateProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateTransfer
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.ui.LocalShowMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @Composable
@@ -53,6 +62,7 @@ internal fun ProfileTemplateEditor(
     editors: List<ProfileReviseEditor.Editor<*>>,
 ) {
     val store = koinInject<ProfileTemplateStore>()
+    val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     val showMessage = LocalShowMessage.current
     val profile by state.profilesState
@@ -65,6 +75,49 @@ internal fun ProfileTemplateEditor(
     var duplicate by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var importUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingImport by remember { mutableStateOf<List<ProfileTemplate>?>(null) }
+
+    val selectTemplateFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importUri = uri
+    }
+    val exportTemplates = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            writing = true
+            try {
+                withContext(Dispatchers.IO) {
+                    val source = store.list().filter { it.kind == kind }
+                    checkNotNull(resolver.openOutputStream(uri, "wt")).use { ProfileTemplateTransfer.write(it, source) }
+                }
+                showMessage(R.string.template_exported)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                showMessage(R.string.template_export_failed)
+            } finally {
+                writing = false
+            }
+        }
+    }
+
+    LaunchedEffect(importUri, kind, resolver) {
+        pendingImport = null
+        val uri = importUri ?: return@LaunchedEffect
+        try {
+            val incoming = withContext(Dispatchers.IO) {
+                checkNotNull(resolver.openInputStream(uri)).use(ProfileTemplateTransfer::read).filter { it.kind == kind }
+            }
+            if (incoming.isEmpty()) {
+                importUri = null
+                showMessage(R.string.template_import_kind_empty)
+            } else pendingImport = incoming
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            importUri = null
+            showMessage(R.string.template_import_failed)
+        }
+    }
 
     LaunchedEffect(store, kind, loadAttempt) {
         loadFailed = false
@@ -97,6 +150,8 @@ internal fun ProfileTemplateEditor(
     }
 
     val visible = templates
+    val reading = importUri != null && pendingImport == null
+    val busy = reading || writing
     val selected = visible?.firstOrNull { it.id == selectedId }
     if (selected != null) {
         TemplatePreview(
@@ -109,14 +164,24 @@ internal fun ProfileTemplateEditor(
     } else {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.78f)) {
             Text(stringResource(R.string.templates_title), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
-            TextButton(
-                onClick = {
-                    name = ""
-                    duplicate = false
-                },
-                enabled = visible != null && capture.isAvailable && !writing,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            ) { Text(stringResource(R.string.template_save_current)) }
+            FlowRow(Modifier.padding(horizontal = 8.dp)) {
+                TextButton(
+                    onClick = {
+                        name = ""
+                        duplicate = false
+                    },
+                    enabled = visible != null && capture.isAvailable && !busy,
+                ) { Text(stringResource(R.string.template_save_current)) }
+                TextButton(
+                    onClick = { selectTemplateFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    enabled = visible != null && !busy,
+                ) { Text(stringResource(R.string.template_import)) }
+                TextButton(
+                    onClick = { exportTemplates.launch("guise-${if (kind == ProfileTemplateKind.APP) "app" else "device"}-templates.json") },
+                    enabled = visible?.isNotEmpty() == true && !busy,
+                ) { Text(stringResource(R.string.template_export)) }
+            }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
                 loadFailed -> {
                     Text(stringResource(R.string.template_load_failed), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -129,16 +194,37 @@ internal fun ProfileTemplateEditor(
                         ListItem(
                             content = { Text(template.name) },
                             trailingContent = {
-                                IconButton(enabled = !writing, onClick = { deleteId = template.id }) {
+                                IconButton(enabled = !busy, onClick = { deleteId = template.id }) {
                                     Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.template_delete_named, template.name))
                                 }
                             },
-                            modifier = Modifier.clickable(enabled = !writing) { selectedId = template.id },
+                            modifier = Modifier.clickable(enabled = !busy) { selectedId = template.id },
                         )
                     }
                 }
             }
         }
+    }
+
+    val incoming = pendingImport
+    if (incoming != null && visible != null) {
+        val newTemplates = remember(visible, incoming) { ProfileTemplateTransfer.newTemplates(visible, incoming) }
+        TemplateImportPreview(
+            names = newTemplates.map(ProfileTemplate::name),
+            skipped = incoming.size - newTemplates.size,
+            busy = writing,
+            onDismiss = {
+                importUri = null
+                pendingImport = null
+            },
+            onConfirm = {
+                update({ store.merge(newTemplates) }) {
+                    importUri = null
+                    pendingImport = null
+                    showMessage(R.string.template_imported)
+                }
+            },
+        )
     }
 
     name?.let { draftName ->
@@ -191,6 +277,30 @@ internal fun ProfileTemplateEditor(
 }
 
 @Composable
+private fun TemplateImportPreview(names: List<String>, skipped: Int, busy: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.template_import_preview)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.template_import_counts, names.size, skipped))
+                LazyColumn(Modifier.heightIn(max = 200.dp)) {
+                    items(names) { name -> Text(name, Modifier.padding(vertical = 4.dp)) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && names.isNotEmpty(), onClick = onConfirm) {
+                Text(stringResource(R.string.template_import_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
 private fun TemplatePreview(
     template: ProfileTemplate,
     editors: List<ProfileReviseEditor.Editor<*>>,
@@ -200,13 +310,18 @@ private fun TemplatePreview(
 ) {
     val merged = remember(editors, profile, template) { editors.applyTemplate(profile, template.profile) }
     val changed = remember(editors, profile, merged) { editors.filter { it.value(profile) != it.value(merged) } }
+    val message = when {
+        changed.isNotEmpty() -> R.string.template_preview_detail
+        editors.applyTemplate(HookProfiles.Empty, template.profile).isAvailable -> R.string.template_no_changes
+        else -> R.string.template_no_supported_values
+    }
     Column(Modifier.fillMaxWidth().fillMaxHeight(0.78f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back)) }
             Text(template.name, style = MaterialTheme.typography.titleLarge)
         }
         Text(
-            stringResource(if (changed.isEmpty()) R.string.template_no_changes else R.string.template_preview_detail),
+            stringResource(message),
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         LazyColumn(Modifier.weight(1f)) {

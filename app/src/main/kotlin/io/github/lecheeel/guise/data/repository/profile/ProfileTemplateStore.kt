@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.Locale
 import java.util.UUID
 
 @Serializable
@@ -30,6 +31,8 @@ internal data class ProfileTemplate(
 
 internal class DuplicateProfileTemplateName : IllegalArgumentException()
 
+internal val ProfileTemplate.nameKey get() = kind to name.lowercase(Locale.ROOT)
+
 internal class ProfileTemplateStore(context: Context) {
     private val path = File(context.filesDir, "profile-templates.json")
     private val file = AtomicFile(path)
@@ -38,11 +41,11 @@ internal class ProfileTemplateStore(context: Context) {
 
     suspend fun add(name: String, kind: ProfileTemplateKind, profile: HookProfiles): List<ProfileTemplate> {
         val title = name.trim()
-        require(title.isNotEmpty() && title.length <= MAX_NAME_LENGTH)
+        require(title.length in 1..MAX_NAME_LENGTH && title.none(Character::isISOControl))
         require(profile.isAvailable)
         val template = ProfileTemplate(UUID.randomUUID().toString(), title, kind, profile.copy(packageName = null))
         return update { templates ->
-            if (templates.any { it.kind == kind && it.name.equals(title, ignoreCase = true) }) {
+            if (templates.any { it.nameKey == template.nameKey }) {
                 throw DuplicateProfileTemplateName()
             }
             listOf(template) + templates
@@ -50,6 +53,10 @@ internal class ProfileTemplateStore(context: Context) {
     }
 
     suspend fun remove(id: String): List<ProfileTemplate> = update { it.filterNot { template -> template.id == id } }
+
+    suspend fun merge(incoming: List<ProfileTemplate>): List<ProfileTemplate> = update { templates ->
+        ProfileTemplateTransfer.newTemplates(templates, incoming) + templates
+    }
 
     private suspend fun update(transform: (List<ProfileTemplate>) -> List<ProfileTemplate>): List<ProfileTemplate> =
         withContext(Dispatchers.IO) {

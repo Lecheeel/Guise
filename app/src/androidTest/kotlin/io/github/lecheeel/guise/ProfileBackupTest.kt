@@ -1,23 +1,14 @@
 package io.github.lecheeel.guise
 
-import android.app.Activity
-import android.content.Intent
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.activity.result.ActivityResultRegistry
-import androidx.activity.result.ActivityResultRegistryOwner
-import androidx.activity.result.contract.ActivityResultContract
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.core.app.ActivityOptionsCompat
 import androidx.navigation.compose.rememberNavController
 import io.github.lecheeel.guise.data.repository.profile.ProfileBackup
 import io.github.lecheeel.guise.hook.profile.HookProfiles
@@ -76,19 +67,4 @@ class ProfileBackupTest {
 
     private fun label(resId: Int) = compose.activity.getString(resId)
 
-    private class TestFilePicker(private val input: Uri, private val output: Uri) : ActivityResultRegistryOwner {
-        override val activityResultRegistry = object : ActivityResultRegistry() {
-            override fun <I, O> onLaunch(
-                requestCode: Int,
-                contract: ActivityResultContract<I, O>,
-                input: I,
-                options: ActivityOptionsCompat?,
-            ) {
-                val uri = if (contract is ActivityResultContracts.OpenDocument) this@TestFilePicker.input else output
-                Handler(Looper.getMainLooper()).post {
-                    dispatchResult(requestCode, Activity.RESULT_OK, Intent().setData(uri))
-                }
-            }
-        }
-    }
 }

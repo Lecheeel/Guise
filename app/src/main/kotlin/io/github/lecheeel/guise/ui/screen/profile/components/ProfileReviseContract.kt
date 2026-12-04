@@ -45,7 +45,7 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
         internal abstract fun withValue(profile: Profiles, value: T): Profiles
 
         internal fun applyTemplate(profile: Profiles, template: Profiles): Profiles =
-            value(template)?.let { withValue(profile, it) } ?: profile
+            value(template)?.takeIf(validator)?.let { withValue(profile, it) } ?: profile
 
         val placeholder get() = ProfilesPlaceholderRepo.get(value)?.let(display).orEmpty()
 

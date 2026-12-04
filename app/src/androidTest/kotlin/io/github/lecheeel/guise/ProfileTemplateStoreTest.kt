@@ -3,14 +3,17 @@ package io.github.lecheeel.guise
 import android.content.ContextWrapper
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lecheeel.guise.data.repository.profile.DuplicateProfileTemplateName
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateTransfer
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
@@ -38,7 +41,16 @@ class ProfileTemplateStoreTest {
             assertTrue(duplicate.exceptionOrNull() is DuplicateProfileTemplateName)
             second.add(name, ProfileTemplateKind.DEVICE, source.copy(simPresent = null))
             assertEquals(setOf(ProfileTemplateKind.APP, ProfileTemplateKind.DEVICE), first.list().filter { it.name == name }.map { it.kind }.toSet())
-            first.list().filter { it.name == name }.forEach { first.remove(it.id) }
+            val collision = app.copy(id = UUID.randomUUID().toString(), profile = app.profile.copy(wifiSsid = "ignored"))
+            val added = ProfileTemplate(UUID.randomUUID().toString(), "$name imported", ProfileTemplateKind.APP, app.profile)
+            val export = ByteArrayOutputStream()
+            ProfileTemplateTransfer.write(export, listOf(collision, added))
+            val incoming = ProfileTemplateTransfer.read(export.toByteArray().inputStream())
+            first.merge(incoming)
+            first.merge(incoming)
+            assertEquals(added, second.list().single { it.name == added.name })
+            assertEquals(app, second.list().single { it.kind == ProfileTemplateKind.APP && it.name == name })
+            first.list().filter { it.name.startsWith(name) }.forEach { first.remove(it.id) }
             assertEquals(original, second.list())
         } finally {
             directory.deleteRecursively()
