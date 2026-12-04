@@ -7,11 +7,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.screen.profile.components.rememberProfileReviseState
 import io.github.lecheeel.guise.util.app.AppScanner
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
 import org.koin.compose.koinInject
 
-@Destination<RootGraph>
 @Composable
 fun AppProfileReviseRoute(
     packageName: String,

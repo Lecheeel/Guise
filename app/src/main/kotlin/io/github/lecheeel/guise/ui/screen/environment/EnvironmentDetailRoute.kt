@@ -46,8 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.environment.EnvironmentSnapshot
 import io.github.lecheeel.guise.data.environment.EnvironmentStore
@@ -60,7 +58,6 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
 @Composable
 fun EnvironmentDetailRoute(recordId: String) {
     val context = LocalContext.current

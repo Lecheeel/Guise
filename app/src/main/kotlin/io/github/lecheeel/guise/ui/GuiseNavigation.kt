@@ -1,0 +1,70 @@
+package io.github.lecheeel.guise.ui
+
+import androidx.activity.BackEventCompat
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import io.github.lecheeel.guise.ui.screen.environment.EnvironmentDetailRoute
+import io.github.lecheeel.guise.ui.screen.launch.AppScopeRoute
+import io.github.lecheeel.guise.ui.screen.launch.EnvironmentRoute
+import io.github.lecheeel.guise.ui.screen.launch.MainScreen
+import io.github.lecheeel.guise.ui.screen.launch.home.HomeRoute
+import io.github.lecheeel.guise.ui.screen.profile.AppProfileReviseRoute
+import io.github.lecheeel.guise.ui.screen.profile.DefaultProfileRoute
+import io.github.lecheeel.guise.ui.screen.profile.DeviceProfileRoute
+import kotlinx.serialization.Serializable
+
+@Serializable internal data object DashboardDestination
+@Serializable internal data object EnvironmentDestination
+@Serializable internal data class EnvironmentDetailDestination(val recordId: String)
+@Serializable internal data object AppScopeDestination
+@Serializable internal data object AppOverridesDestination
+@Serializable internal data class AppProfileDestination(val packageName: String)
+@Serializable internal data object DefaultProfileDestination
+@Serializable internal data object DeviceProfileDestination
+
+@Composable
+internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+    NavHost(
+        navController = navController,
+        startDestination = DashboardDestination,
+        modifier = modifier,
+        enterTransition = {
+            slideIntoContainer(SlideDirection.Start, tween(220)) { it / 8 } + fadeIn(tween(180))
+        },
+        exitTransition = { fadeOut(tween(160)) },
+        popEnterTransition = { fadeIn(tween(200)) },
+        popExitTransition = {
+            slideOutOfContainer(SlideDirection.End, tween(200)) { it / 8 } + fadeOut(tween(160))
+        },
+        predictivePopEnterTransition = { edge ->
+            slideIntoContainer(backDirection(edge), tween(240, easing = LinearEasing)) { it / 12 } +
+                scaleIn(tween(240, easing = LinearEasing), initialScale = 0.97f) +
+                fadeIn(tween(240, easing = LinearEasing), initialAlpha = 0.86f)
+        },
+        predictivePopExitTransition = { edge ->
+            slideOutOfContainer(backDirection(edge), tween(240, easing = LinearEasing))
+        },
+    ) {
+        composable<DashboardDestination> { MainScreen() }
+        composable<EnvironmentDestination> { EnvironmentRoute() }
+        composable<EnvironmentDetailDestination> { EnvironmentDetailRoute(it.toRoute<EnvironmentDetailDestination>().recordId) }
+        composable<AppScopeDestination> { AppScopeRoute() }
+        composable<AppOverridesDestination> { HomeRoute() }
+        composable<AppProfileDestination> { AppProfileReviseRoute(it.toRoute<AppProfileDestination>().packageName) }
+        composable<DefaultProfileDestination> { DefaultProfileRoute() }
+        composable<DeviceProfileDestination> { DeviceProfileRoute() }
+    }
+}
+
+private fun backDirection(edge: Int) =
+    if (edge == BackEventCompat.EDGE_RIGHT) SlideDirection.Left else SlideDirection.Right

@@ -1,6 +1,6 @@
 [versions]
 agp = "9.5.3"
-composeDestinations = "2.3.0"
+navigation = "2.10.2"
 koin = "4.2.2"
 kotlin = "2.5.0"
 kotlinSerialization = "1.13.0"
@@ -12,7 +12,6 @@ espressoCore = "3.7.0"
 lifecycle = "2.11.1"
 activityCompose = "1.13.0"
 composeBom = "2026.12.00"
-ksp = "2.3.15"
 betterandroid = "1.1.6"
 xposed = "102.0.0"
 xposedService = "102.0.0"
@@ -36,12 +35,9 @@ androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3" }
-compose-destinations-core = { module = "io.github.raamcosta.compose-destinations:core", version.ref = "composeDestinations" }
-compose-destinations-bottomSheet = { module = "io.github.raamcosta.compose-destinations:bottom-sheet", version.ref = "composeDestinations" }
-compose-destinations-ksp = { module = "io.github.raamcosta.compose-destinations:ksp", version.ref = "composeDestinations" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose" }
-koin-androidx-compose-navigation = { module = "io.insert-koin:koin-androidx-compose-navigation" }
 betterandroid-extension-system = { module = "com.highcapable.betterandroid:system-extension", version.ref = "betterandroid" }
 xposed-api = { module = "io.github.libxposed:api", version.ref = "xposed" }
 xposed-service = { module = "io.github.libxposed:service", version.ref = "xposedService" }
@@ -53,7 +49,6 @@ libsu-core = { module = "com.github.topjohnwu.libsu:core", version.ref = "libsu"
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

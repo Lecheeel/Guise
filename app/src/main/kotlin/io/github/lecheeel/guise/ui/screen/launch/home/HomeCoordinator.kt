@@ -3,10 +3,9 @@ package io.github.lecheeel.guise.ui.screen.launch.home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
+import io.github.lecheeel.guise.ui.AppProfileDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.util.app.App
-import io.github.lecheeel.guise.util.navigateDirection
-import com.ramcosta.composedestinations.generated.destinations.AppProfileReviseRouteDestination
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -20,7 +19,7 @@ class HomeCoordinator(
     val screenStateFlow = viewModel.stateFlow
 
     fun onAppLick(app: App) {
-        navController.navigateDirection(AppProfileReviseRouteDestination(app.packageName))
+        navController.navigate(AppProfileDestination(app.packageName))
     }
 }
 
@@ -29,7 +28,7 @@ fun rememberHomeCoordinator(
     viewModel: HomeViewModel = koinViewModel(),
     navHostController: NavHostController = LocalNavHostController.current
 ): HomeCoordinator {
-    return remember(viewModel) {
+    return remember(viewModel, navHostController) {
         HomeCoordinator(
             viewModel = viewModel,
             navController = navHostController

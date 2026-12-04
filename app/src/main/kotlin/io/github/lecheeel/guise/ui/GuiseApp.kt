@@ -19,8 +19,6 @@ import androidx.navigation.compose.rememberNavController
 import io.github.lecheeel.guise.client.FrameworkClient
 import androidx.compose.ui.platform.LocalResources
 import io.github.lecheeel.guise.ui.theme.AppTheme
-import com.ramcosta.composedestinations.DestinationsNavHost
-import com.ramcosta.composedestinations.generated.NavGraphs
 
 
 val LocalNavHostController: ProvidableCompositionLocal<NavHostController> =
@@ -48,10 +46,9 @@ fun GuiseApp(
                     }
                 }
             ) { innerPadding ->
-                DestinationsNavHost(
+                GuiseNavHost(
                     modifier = Modifier.padding(innerPadding),
-                    navController = LocalNavHostController.current,
-                    navGraph = NavGraphs.root
+                    navController = navController,
                 )
 
                 val resources = LocalResources.current

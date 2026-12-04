@@ -5,7 +5,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
     alias(libs.plugins.compose.compiler)
 }
 
@@ -128,14 +127,10 @@ dependencies {
     // lifecycle
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    // destination
-    implementation(libs.compose.destinations.core)
-    implementation(libs.compose.destinations.bottomSheet)
-    ksp(libs.compose.destinations.ksp)
+    implementation(libs.androidx.navigation.compose)
     // koin
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.androidx.compose)
-    implementation(libs.koin.androidx.compose.navigation)
 
     implementation(libs.kotlin.serialization.json)
     implementation(libs.kotlin.coroutines.android)

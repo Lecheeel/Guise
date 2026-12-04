@@ -26,8 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.hook.ModuleStatus
@@ -48,7 +46,6 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
 @Composable
 fun DeviceProfileRoute() {
     val store = koinInject<ModuleStore.Hooker>()

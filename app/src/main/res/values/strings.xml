@@ -37,6 +37,7 @@
     <string name="settings_module_active_detail">Restart target apps after saving changes.</string>
     <string name="settings_profile">Spoofing settings</string>
     <string name="settings_tab">Spoofing</string>
+    <string name="navigate_back">Go back</string>
     <string name="settings_profile_configured">A shared profile is configured</string>
     <string name="settings_profile_empty">Apps currently follow system values by default</string>
     <string name="settings_profile_detail">These values apply to apps in scope. You can replace them with a per-app profile.</string>
