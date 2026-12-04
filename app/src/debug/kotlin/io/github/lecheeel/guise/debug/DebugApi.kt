@@ -3,6 +3,7 @@ package io.github.lecheeel.guise.debug
 import android.content.Context
 import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
@@ -185,7 +186,10 @@ internal object DebugApi {
         if (profile.isAvailable) {
             require(apps.getAppAsUser(packageName) != null) { "Package is not in the app list" }
         }
-        val apply = runBlocking { FrameworkClient.saveProfile(store, profile.copy(packageName = packageName), packageManager) }
+        val scopeRequests = GlobalContext.get().get<PendingScopeRequests>()
+        val apply = runBlocking {
+            FrameworkClient.saveProfile(store, profile.copy(packageName = packageName), packageManager, scopeRequests)
+        }
         return readProfile(packageName, apply)
     }
 

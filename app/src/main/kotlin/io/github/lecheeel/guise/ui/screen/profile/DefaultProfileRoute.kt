@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
@@ -32,8 +33,9 @@ fun DefaultProfileRoute() {
     val profile by state.profilesState
     val changed = profile != configuration.profile
     val pm = LocalContext.current.packageManager
+    val scopeRequests = koinInject<PendingScopeRequests>()
     val editor = rememberDraftEditor(changed, state.editor != ProfileReviseEditor.None) {
-        FrameworkClient.saveAppSettings(store, pm, requestNewAllowlistedApps = true) { store.setDefaultProfile(profile) }.message
+        FrameworkClient.saveAppSettings(store, pm, scopeRequests) { store.setDefaultProfile(profile) }.message
     }
 
     Scaffold(topBar = {

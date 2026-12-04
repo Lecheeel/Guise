@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.compontent.rememberDraftEditor
@@ -52,8 +53,9 @@ fun AppProfileReviseRoute(
     val profile by reviseState.profilesState
     val changed = profile != saved
     val pm = LocalContext.current.packageManager
+    val scopeRequests = koinInject<PendingScopeRequests>()
     val draft = rememberDraftEditor(changed, reviseState.editor != ProfileReviseEditor.None) {
-        FrameworkClient.saveProfile(moduleStore, profile, pm).message
+        FrameworkClient.saveProfile(moduleStore, profile, pm, scopeRequests).message
     }
     val coordinator = rememberAppProfileReviseCoordinator(reviseState = reviseState, app = app)
     val actions = rememberAppProfileReviseActions(coordinator)

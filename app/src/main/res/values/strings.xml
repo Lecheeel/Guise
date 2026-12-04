@@ -232,7 +232,7 @@
     <string name="scope_framework_loading">Checking framework approvals</string>
     <string name="scope_framework_summary">%1$d configured apps awaiting approval</string>
     <string name="scope_framework_detail">Approve the request in your Xposed framework, then restart the target apps.</string>
-    <string name="scope_framework_automatic_detail">Saving requests approval for newly configured apps on the allowlist. Approve in your Xposed framework, then restart those apps.</string>
+    <string name="scope_framework_automatic_detail">Guise requests approval for newly configured allowlisted apps after saving or when the framework reconnects. Approve in your Xposed framework, then restart those apps.</string>
     <string name="scope_request">Request framework approval</string>
     <string name="scope_selected_only">Selected only</string>
     <string name="scope_excluded">Out of scope</string>
@@ -258,6 +258,7 @@
     <string name="device_profile_scope_detail">Waiting for approval for %1$s. Restart the device after approval.</string>
     <string name="device_profile_request_scope">Request missing scopes</string>
     <string name="device_profile_scope_approved">System service scope approved. Restart the device to apply.</string>
+    <string name="scope_app_and_device_approved">App and system service scopes approved. Restart the device to apply.</string>
     <string name="device_profile_wifi">Wi-Fi</string>
     <string name="device_profile_saved">Device profile saved.</string>
     <string name="profile_carrier_preset">Fill from carrier preset</string>

@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.data.AppListScreen
 import io.github.lecheeel.guise.data.AppsStore
 import io.github.lecheeel.guise.hook.ModuleStatus
@@ -86,8 +87,9 @@ fun AppScopeRoute() {
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
     val changed = draft != currentScope
     val pm = LocalContext.current.packageManager
+    val scopeRequests = koinInject<PendingScopeRequests>()
     val editor = rememberDraftEditor(changed, onSaved = { draftJson = null }) {
-        FrameworkClient.saveAppSettings(store, pm, requestNewAllowlistedApps = true) { store.setAppScope(draft) }.message
+        FrameworkClient.saveAppSettings(store, pm, scopeRequests) { store.setAppScope(draft) }.message
     }
     val selected = if (draft.mode == ScopeMode.ALLOWLIST) draft.allowlist.orEmpty() else draft.blocklist
     val catalog = appState.catalog

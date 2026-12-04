@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
-import io.github.lecheeel.guise.client.PendingDeviceScope
+import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.data.repository.profile.BackupSection
 import io.github.lecheeel.guise.data.repository.profile.ProfileBackup
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
@@ -59,7 +59,7 @@ import org.koin.compose.koinInject
 @Composable
 internal fun ProfileBackupRoute() {
     val store = koinInject<ModuleStore.Hooker>()
-    val pendingScope = koinInject<PendingDeviceScope>()
+    val pendingScope = koinInject<PendingScopeRequests>()
     val current by store.configuration.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -131,7 +131,7 @@ internal fun ProfileBackupRoute() {
                             ProfileBackup.restore(before, imported, sections, replace)
                         }
                     }
-                    if (BackupSection.DEVICE in sections) pendingScope.onProfileSaved(deviceWasEnabled)
+                    if (BackupSection.DEVICE in sections) pendingScope.onDeviceProfileSaved(deviceWasEnabled)
                     result
                 }
                 uri = null

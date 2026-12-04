@@ -3,14 +3,12 @@ package io.github.lecheeel.guise.injection
 import android.content.Context
 import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.client.FrameworkClient
-import io.github.lecheeel.guise.client.PendingDeviceScope
-import io.github.lecheeel.guise.client.deviceScopePackages
+import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.data.AppsStore
 import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
 import io.github.lecheeel.guise.data.repository.profile.NetworkType
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
-import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.ui.screen.launch.home.HomeViewModel
@@ -42,12 +40,15 @@ val storeModule = module {
     single {
         val context = androidContext()
         val store = get<ModuleStore.Hooker>()
-        PendingDeviceScope(
+        val packageManager = context.packageManager
+        PendingScopeRequests(
             context.getSharedPreferences("guise.framework", Context.MODE_PRIVATE),
-            isDeviceProfileEnabled = { store.configuration.value.device.enabled },
-            submit = {
-                ModuleStatus.service != null &&
-                    FrameworkClient.requestDeviceScopes(context.packageManager.deviceScopePackages(), reportUnavailable = false)
+            configuration = { store.configuration.value },
+            isInstalled = { packageName ->
+                runCatching { packageManager.getPackageUid(packageName, 0) }.isSuccess
+            },
+            submit = { applications, device ->
+                FrameworkClient.submitPendingScopes(packageManager, applications, device)
             },
         )
     }

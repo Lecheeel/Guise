@@ -44,16 +44,16 @@ object FrameworkClient {
         store: ModuleStore.Hooker,
         profiles: HookProfiles,
         packageManager: PackageManager,
+        scopeRequests: PendingScopeRequests,
     ): ProfileApplyStatus = profileMutation.withLock {
         val packageName = requireNotNull(profiles.packageName)
         val before = store.configuration.value
         store.set(profiles)
         val after = store.configuration.value
+        scopeRequests.onAppProfileSaved(packageName)
         val service = ModuleStatus.service ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
         val result = applyRunningProfiles(service, packageManager, before, after)
-        if (after.effectiveProfile(packageName).isAvailable) {
-            requestScope(setOf(packageName))
-        } else if (before.effectiveProfile(packageName).isAvailable) {
+        if (!after.effectiveProfile(packageName).isAvailable && before.effectiveProfile(packageName).isAvailable) {
             // A process already in memory needs to retire its hooks before scope is removed.
             runCatching { service.removeScope(listOf(packageName)) }
                 .onFailure(::onScopeError)
@@ -65,19 +65,14 @@ object FrameworkClient {
     internal suspend fun saveAppSettings(
         store: ModuleStore.Hooker,
         packageManager: PackageManager,
-        requestNewAllowlistedApps: Boolean = false,
+        scopeRequests: PendingScopeRequests? = null,
         write: () -> Unit,
     ): ProfileApplyStatus = profileMutation.withLock {
         val before = store.configuration.value
         write()
-        val service = ModuleStatus.service ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
         val after = store.configuration.value
-        if (requestNewAllowlistedApps) {
-            val installed = newlyEffectiveAllowlistedApps(before, after).filterTo(mutableSetOf()) {
-                runCatching { packageManager.getPackageUid(it, 0) }.isSuccess
-            }
-            requestScope(installed)
-        }
+        scopeRequests?.onAllowlistSaved(newlyEffectiveAllowlistedApps(before, after))
+        val service = ModuleStatus.service ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
         applyRunningProfiles(service, packageManager, before, after)
     }
 
@@ -134,15 +129,20 @@ object FrameworkClient {
         requestFrameworkScope(packages.filter(AppScope::supports).toSet())
     }
 
-    internal fun requestDeviceScopes(packages: Set<String>, reportUnavailable: Boolean = true) = requestFrameworkScope(
-        packages.intersect(DeviceServiceScope.packages),
-        R.string.device_profile_scope_approved,
-        reportUnavailable,
-    )
+    internal fun requestDeviceScopes(packages: Set<String>) {
+        requestFrameworkScope(packages.intersect(DeviceServiceScope.packages))
+    }
+
+    internal fun submitPendingScopes(packageManager: PackageManager, applications: Set<String>, device: Boolean): Boolean {
+        if (ModuleStatus.service == null) return false
+        return runCatching {
+            val devicePackages = if (device) packageManager.deviceScopePackages() else emptySet()
+            requestFrameworkScope(applications + devicePackages, reportUnavailable = false)
+        }.onFailure(::onScopeError).getOrDefault(false)
+    }
 
     private fun requestFrameworkScope(
         packages: Set<String>,
-        successMessage: Int = R.string.scope_approved,
         reportUnavailable: Boolean = true,
     ): Boolean {
         if (packages.isEmpty()) return true
@@ -156,6 +156,12 @@ object FrameworkClient {
             scope.value = approved
             val missing = (packages - approved).toList()
             if (missing.isNotEmpty()) {
+                val deviceCount = missing.count { it in DeviceServiceScope.packages }
+                val successMessage = when (deviceCount) {
+                    0 -> R.string.scope_approved
+                    missing.size -> R.string.device_profile_scope_approved
+                    else -> R.string.scope_app_and_device_approved
+                }
                 service.requestScope(missing, object : XposedService.OnScopeEventListener {
                     override fun onScopeRequestApproved(approved: List<String>) {
                         if (ModuleStatus.service === service) scope.value = scope.value.orEmpty() + approved
