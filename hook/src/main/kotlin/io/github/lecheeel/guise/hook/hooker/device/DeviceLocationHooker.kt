@@ -27,12 +27,12 @@ internal class DeviceLocationHooker(
             packageName?.invoke(identity) in DeviceServiceScope.fusedPackages
         }.getOrDefault(false)
 
-        fun overlay(args: Array<Any?>): Array<Any?> {
-            if (providerDelivery.get() == true) return args
-            val replace = locationOverlay() ?: return args
-            val original = args.firstOrNull() ?: return args
-            args[0] = if (original is Location) replace.apply(original) else map?.invoke(original, replace) ?: original
-            return args
+        fun overlay(chain: XposedInterface.Chain, replace: Function<Location, Location>): Array<Any?>? {
+            if (providerDelivery.get() == true) return null
+            val original = chain.args.firstOrNull() ?: return null
+            val updated = if (original is Location) replace.apply(original) else map?.invoke(original, replace)
+            if (updated == null || updated === original) return null
+            return chain.args.toTypedArray().also { it[0] = updated }
         }
 
         // Keep provider-to-provider inputs raw so each provider can maintain its own cache.
@@ -48,18 +48,21 @@ internal class DeviceLocationHooker(
                 .forEach { method ->
                     runtime.around(method) { chain ->
                         val recipient = runCatching { getIdentity?.invoke(chain.thisObject) }.getOrNull()
-                        if (isProvider(recipient)) withoutOverlay(chain)
-                        else chain.proceed(runCatching { overlay(chain.args.toTypedArray()) }.getOrElse { error ->
+                        if (isProvider(recipient)) return@around withoutOverlay(chain)
+                        val replace = locationOverlay() ?: return@around chain.proceed()
+                        val args = runCatching { overlay(chain, replace) }.getOrElse { error ->
                             runtime.warn(method.name, error)
-                            chain.args.toTypedArray()
-                        })
+                            null
+                        }
+                        if (args == null) chain.proceed() else chain.proceed(args)
                     }
                 }
         }
         runtime.methods(manager, "getPermittedLocation", "getPermittedLocationResult").forEach { method ->
             val parameter = method.parameterTypes.firstOrNull()
-            if (parameter == Location::class.java || (resultType != null && parameter == resultType))
-                runtime.before(method) { chain -> overlay(chain.args.toTypedArray()) }
+            if (parameter == Location::class.java || (resultType != null && parameter == resultType)) {
+                runtime.before(method) { chain -> locationOverlay()?.let { overlay(chain, it) } }
+            }
         }
     }
 
@@ -86,15 +89,15 @@ internal class DeviceLocationHooker(
         val prefix = "${runtime.packageName}."
         methods.forEach { method ->
             runtime.before(method) { chain ->
-                val args = chain.args.toTypedArray()
-                if (chain.thisObject?.javaClass?.name?.startsWith(prefix) != true) return@before args
-                val replace = locationOverlay() ?: return@before args
-                args[0] = when (val original = args[0]) {
+                val replace = locationOverlay() ?: return@before null
+                if (chain.thisObject?.javaClass?.name?.startsWith(prefix) != true) return@before null
+                val original = chain.args[0]
+                val updated = when (original) {
                     is Location -> replace.apply(original)
                     is List<*> -> original.map { if (it is Location) replace.apply(it) else it }
-                    else -> original
+                    else -> return@before null
                 }
-                args
+                if (updated === original) null else chain.args.toTypedArray().also { it[0] = updated }
             }
         }
         runtime.debug("Matched ${methods.size} fused location report methods in ${runtime.packageName}")

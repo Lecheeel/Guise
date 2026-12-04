@@ -59,13 +59,13 @@ internal class HookRuntime(
         }
     }
 
-    fun before(method: Method, arguments: (XposedInterface.Chain) -> Array<Any?>) {
+    fun before(method: Method, arguments: (XposedInterface.Chain) -> Array<Any?>?) {
         install(method) { chain ->
             val args = runCatching { arguments(chain) }.getOrElse {
                 warn(method.name, it)
-                chain.args.toTypedArray()
+                null
             }
-            chain.proceed(args)
+            if (args == null) chain.proceed() else chain.proceed(args)
         }
     }
 

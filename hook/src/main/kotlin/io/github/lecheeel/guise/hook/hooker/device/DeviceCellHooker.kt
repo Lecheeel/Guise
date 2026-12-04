@@ -33,7 +33,9 @@ internal class DeviceCellHooker(
     private fun installCallback(type: String, vararg names: String) {
         runtime.methods(type, *names).filter { it.parameterCount >= 1 }.forEach { method ->
             runtime.before(method) { chain ->
-                chain.args.toTypedArray().also { it[0] = overlay(it[0], source.profile) }
+                val original = chain.args[0]
+                val updated = overlay(original, source.profile)
+                if (updated === original) null else chain.args.toTypedArray().also { it[0] = updated }
             }
         }
     }

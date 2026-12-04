@@ -53,12 +53,13 @@ internal class DeviceTelephonyHooker(
         }
 
         runtime.after(phone, "getNetworkCountryIsoForPhone") { original, chain ->
-            if (externalCaller() && chain.args.firstOrNull() in listOf(0, -1)) {
-                source.profile.networkCountryIso?.lowercase(Locale.ROOT) ?: original
-            } else original
+            val country = source.profile.networkCountryIso ?: return@after original
+            val slot = chain.args.firstOrNull()
+            if (externalCaller() && (slot == 0 || slot == -1)) country.lowercase(Locale.ROOT) else original
         }
         runtime.after(phone, "getNetworkTypeForSubscriber", "getDataNetworkTypeForSubscriber") { original, _ ->
-            if (externalCaller()) source.profile.mobileNetType ?: original else original
+            val network = source.profile.mobileNetType ?: return@after original
+            if (externalCaller()) network else original
         }
         runtime.after("com.android.phone.CarrierConfigLoader", "getConfigForSubId",
             "getConfigForSubIdWithFeature", "getConfigSubsetForSubIdWithFeature") { original, chain ->
@@ -105,18 +106,20 @@ internal class DeviceTelephonyHooker(
         runtime.after(host, "getActiveSubscriptionInfo", "getActiveSubscriptionInfoForSimSlotIndex",
             "getActiveSubscriptionInfoList", "getCompleteActiveSubscriptionInfoList", "getAllSubInfoList") { original, chain ->
             val profile = source.profile
-            if (!externalCaller() || !profile.isAvailable) return@after original
+            val configuredNumber = profile.simPhoneNumber?.takeUnless(String::isBlank)
+            val overlaysCarrier = profile.simOperatorName != null || profile.simCountryIso != null || profile.mcc != null
+            if ((!overlaysCarrier && configuredNumber == null) || !externalCaller()) return@after original
             fun update(info: SubscriptionInfo): SubscriptionInfo {
                 if (info.simSlotIndex != 0) return info
+                @Suppress("DEPRECATION")
+                val allowedNumber = configuredNumber?.takeIf { info.number.isNotEmpty() || canReadNumber(chain.args, true) }
+                if (!overlaysCarrier && allowedNumber == null) return info
                 val result = copy.newInstance(info)
                 profile.simOperatorName?.let { carrier.invoke(result, it) }
                 profile.simCountryIso?.let { country.invoke(result, it.lowercase(Locale.ROOT)) }
                 profile.mcc?.let { mcc.invoke(result, it) }
                 profile.mnc?.let { mnc.invoke(result, it) }
-                @Suppress("DEPRECATION")
-                if (!profile.simPhoneNumber.isNullOrBlank() && (info.number.isNotEmpty() || canReadNumber(chain.args, true))) {
-                    number.invoke(result, profile.simPhoneNumber)
-                }
+                allowedNumber?.let { number.invoke(result, it) }
                 return build.invoke(result) as SubscriptionInfo
             }
             when (original) {

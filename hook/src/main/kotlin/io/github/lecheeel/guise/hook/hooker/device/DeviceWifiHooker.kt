@@ -30,7 +30,8 @@ internal class DeviceWifiHooker(
     private fun attach(host: HookRuntime) {
         host.findClass("com.android.server.wifi.WifiServiceImpl")?.takeIf(installed::add)?.let { type ->
             host.after(type.name, "getConnectionInfo") { original, _ ->
-                if (original is WifiInfo) overlay(original, source.profile) else original
+                val profile = source.profile
+                if (profile.overlaysWifi && original is WifiInfo) overlay(original, profile) else original
             }
             host.after(type.name, "getScanResults") { original, _ ->
                 if (original is List<*> && source.profile.disableWifiLocation) emptyList<Any>() else original
@@ -39,9 +40,11 @@ internal class DeviceWifiHooker(
         host.findClass("com.android.server.ConnectivityService")?.takeIf(installed::add)?.let { type ->
             host.after(type.name, "createWithLocationInfoSanitizedIfNecessaryWhenParceled",
                 "getRedactedNetworkCapabilitiesForPackage", "getNetworkCapabilities") { original, _ ->
+                val profile = source.profile
+                if (!profile.overlaysWifi) return@after original
                 val capabilities = original as? NetworkCapabilities ?: return@after original
                 val info = capabilities.transportInfo as? WifiInfo ?: return@after original
-                val update = overlay(info, source.profile)
+                val update = overlay(info, profile)
                 if (update === info) return@after original
                 NetworkCapabilities(capabilities).apply { setTransportInfo.invoke(this, update) }
             }
@@ -60,6 +63,9 @@ internal class DeviceWifiHooker(
     private val setTransportInfo by lazy {
         NetworkCapabilities::class.java.getMethod("setTransportInfo", TransportInfo::class.java)
     }
+
+    private val HookProfiles.overlaysWifi: Boolean
+        get() = disableWifiLocation || wifiSsid != null || wifiBssid != null || wifiMac != null
 
     private fun overlay(info: WifiInfo, profile: HookProfiles): WifiInfo {
         val unknown = "<unknown ssid>"
