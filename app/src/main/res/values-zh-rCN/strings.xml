@@ -89,10 +89,14 @@
     <string name="profile_carrier_title">SIM 与运营商</string>
     <string name="device_profile_title">设备级模拟</string>
     <string name="device_profile_enable">启用设备级模拟</string>
-    <string name="device_profile_detail">参数面向设备上的应用。SIM 与运营商参数作用于第一卡槽和电话服务。</string>
+    <string name="device_profile_detail">参数面向设备上的应用。SIM 与运营商参数作用于第一卡槽和电话服务，定位使用 Android 提供方送出的位置。</string>
     <string name="device_profile_phone_scope">电话服务作用域</string>
     <string name="device_profile_phone_scope_detail">在 LSPosed 授权电话服务（com.android.phone），然后重启设备以在服务中加载模块。</string>
-    <string name="device_profile_request_scope">申请系统服务授权</string>
+    <string name="device_profile_request_scope">申请电话服务授权</string>
+    <string name="device_profile_system_scope">系统框架作用域</string>
+    <string name="device_profile_system_scope_detail">在 LSPosed 授权「系统框架」并重启设备，以使用设备级定位及 Wi-Fi 模拟。</string>
+    <string name="device_profile_request_system_scope">申请系统框架授权</string>
+    <string name="device_profile_wifi">Wi-Fi</string>
     <string name="device_profile_saved">设备级参数已保存。</string>
     <string name="profile_carrier_preset">从运营商预设填充</string>
     <string name="profile_sim_phone_number">本机号码</string>

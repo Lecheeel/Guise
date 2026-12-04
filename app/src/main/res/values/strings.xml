@@ -90,10 +90,14 @@
     <string name="profile_carrier_title">SIM and carrier</string>
     <string name="device_profile_title">Device-wide simulation</string>
     <string name="device_profile_enable">Enable device-wide simulation</string>
-    <string name="device_profile_detail">These values apply to apps across this device. SIM and carrier fields use the first slot and the phone service.</string>
+    <string name="device_profile_detail">These values apply to apps across this device. SIM and carrier fields use the first slot and the phone service. Location updates use fixes delivered by Android providers.</string>
     <string name="device_profile_phone_scope">Phone service scope</string>
     <string name="device_profile_phone_scope_detail">Approve Phone Services (com.android.phone) in LSPosed, then restart the device to load the module in the service.</string>
-    <string name="device_profile_request_scope">Request service scope</string>
+    <string name="device_profile_request_scope">Request phone service scope</string>
+    <string name="device_profile_system_scope">System framework scope</string>
+    <string name="device_profile_system_scope_detail">Approve System Framework in LSPosed for location and Wi-Fi, then restart the device.</string>
+    <string name="device_profile_request_system_scope">Request system framework scope</string>
+    <string name="device_profile_wifi">Wi-Fi</string>
     <string name="device_profile_saved">Device profile saved.</string>
     <string name="profile_carrier_preset">Fill from carrier preset</string>
     <string name="profile_sim_phone_number">SIM phone number</string>

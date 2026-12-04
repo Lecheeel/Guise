@@ -43,7 +43,8 @@ object FrameworkClient {
 
     fun requestScope(packages: Set<String>) = requestFrameworkScope(packages.filter(AppScope::supports).toSet())
 
-    fun requestDeviceScope() = requestFrameworkScope(setOf("com.android.phone"))
+    fun requestDeviceScope(systemServer: Boolean = false) =
+        requestFrameworkScope(setOf(if (systemServer) "android" else "com.android.phone"))
 
     private fun requestFrameworkScope(packages: Set<String>) {
         if (packages.isEmpty()) return

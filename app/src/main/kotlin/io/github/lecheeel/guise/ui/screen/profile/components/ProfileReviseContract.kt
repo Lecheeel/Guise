@@ -210,7 +210,7 @@ private val ResourceConfigReviseItems = listOf(
     )
 )
 
-private val LocationReviseItems = listOf(
+private val locationCoordinateItems = listOf(
     ProfileReviseHeader(R.string.location, portalDetail = R.string.profile_portal_detail),
     ProfileReviseEditor.TextNumber(
         label = { stringResource(id = R.string.longitude) },
@@ -228,12 +228,17 @@ private val LocationReviseItems = listOf(
         decimal = true,
         validator = { it != null && it in -90.0..90.0 }
     ),
-    ProfileReviseEditor.BooleanEnum(
-        label = { stringResource(R.string.profile_hide_wifi) },
-        value = { disableWifiLocation.takeIf { it } },
-        onValueClear = { copy(disableWifiLocation = false) },
-        onSelectedChange = { copy(disableWifiLocation = it.value) }
-    ),
+)
+
+private val hideWifiLocationEditor = ProfileReviseEditor.BooleanEnum(
+    label = { stringResource(R.string.profile_hide_wifi) },
+    value = { disableWifiLocation.takeIf { it } },
+    onValueClear = { copy(disableWifiLocation = false) },
+    onSelectedChange = { copy(disableWifiLocation = it.value) }
+)
+
+private val LocationReviseItems = locationCoordinateItems + listOf(
+    hideWifiLocationEditor,
     ProfileReviseEditor.BooleanEnum(
         label = { stringResource(R.string.profile_hide_cell) },
         value = { disableCellLocation.takeIf { it } },
@@ -272,16 +277,7 @@ private val mobileNetworkTypeEditor = ProfileReviseEditor.TextNumber(
     suggestRepo = MobileNetworkTypeRepo
 )
 
-private val NetworkReviseItems = listOf(
-    ProfileReviseHeader(R.string.network_info),
-    ProfileReviseEditor.TextNumber(
-        label = { stringResource(id = R.string.network_type) },
-        value = { networkType },
-        onValueChange = { copy(networkType = it) },
-        stringToNumber = { it.toIntOrNull() },
-        suggestRepo = inject<NetworkType>(NetworkType::class.java).value
-    ),
-    mobileNetworkTypeEditor,
+private val wifiEditors = listOf(
     ProfileReviseEditor.Text(
         label = { stringResource(R.string.profile_wifi_ssid) },
         value = { wifiSsid },
@@ -301,6 +297,18 @@ private val NetworkReviseItems = listOf(
         suggestRepo = MacAddressRandomRepo
     )
 )
+
+private val NetworkReviseItems = listOf(
+    ProfileReviseHeader(R.string.network_info),
+    ProfileReviseEditor.TextNumber(
+        label = { stringResource(id = R.string.network_type) },
+        value = { networkType },
+        onValueChange = { copy(networkType = it) },
+        stringToNumber = { it.toIntOrNull() },
+        suggestRepo = inject<NetworkType>(NetworkType::class.java).value
+    ),
+    mobileNetworkTypeEditor,
+) + wifiEditors
 
 private fun isOperatorCode(value: String?) =
     value == null || (value.length in 5..6 && value.all { it in '0'..'9' })
@@ -378,6 +386,11 @@ val ProfilesReviseItemsDef = listOf(
 
 internal val DeviceProfileItems = listOf(
     (CarrierReviseItems - simPresenceEditor) + mobileNetworkTypeEditor,
+)
+
+internal val DeviceSystemProfileItems = listOf(
+    listOf(ProfileReviseHeader(R.string.device_profile_wifi)) + wifiEditors + hideWifiLocationEditor,
+    locationCoordinateItems,
 )
 
 private fun Profiles.properties(function: PropertiesProfile.() -> PropertiesProfile) =

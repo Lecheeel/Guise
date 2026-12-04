@@ -1,18 +1,33 @@
 package io.github.lecheeel.guise.hook
 
 import android.util.Log
+import android.os.Build
 import android.os.Process
 import io.github.lecheeel.guise.hook.hooker.*
 import io.github.lecheeel.guise.hook.hooker.device.DeviceProfileSource
+import io.github.lecheeel.guise.hook.hooker.device.DeviceLocationHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceTelephonyHooker
+import io.github.lecheeel.guise.hook.hooker.device.DeviceWifiHooker
 import io.github.lecheeel.guise.hook.hooker.location.*
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
+import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 
 class HookEntry : XposedModule() {
+    override fun onSystemServerStarting(param: SystemServerStartingParam) {
+        if (Build.VERSION.SDK_INT < 31) return
+        val runtime = HookRuntime(this, param.classLoader, "android")
+        val source = DeviceProfileSource(runtime) { getRemotePreferences(SharedPreferenceModuleStore.NAME) }
+        runCatching { DeviceLocationHooker(runtime, source).install() }
+            .onFailure { runtime.warn("Device location hook installation failed", it) }
+        runCatching { DeviceWifiHooker(runtime, source).install() }
+            .onFailure { runtime.warn("Device Wi-Fi hook installation failed", it) }
+        source.start()
+    }
+
     override fun onPackageReady(param: PackageReadyParam) {
         if (param.packageName == "com.android.phone" && Process.myUid() == 1001) {
             val runtime = HookRuntime(this, param.classLoader, param.packageName)

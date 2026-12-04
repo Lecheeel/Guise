@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.ui.screen.profile
 
+import android.os.Build
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
@@ -30,6 +31,7 @@ import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.screen.profile.components.DeviceProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.components.DeviceSystemProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.components.ProfileRevise
 import io.github.lecheeel.guise.ui.screen.profile.components.rememberProfileReviseState
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +55,8 @@ fun DeviceProfileRoute() {
     val resources = LocalResources.current
     val draft = DeviceProfile(enabled, profile)
     val phoneApproved = "com.android.phone" in approved.orEmpty()
+    val systemSupported = Build.VERSION.SDK_INT >= 31
+    val systemApproved = approved.orEmpty().any { it == "android" || it == "system" }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
 
     Scaffold(topBar = {
@@ -81,7 +85,7 @@ fun DeviceProfileRoute() {
         ProfileRevise(
             state = state,
             modifier = Modifier.padding(padding),
-            groups = DeviceProfileItems,
+            groups = if (systemSupported) DeviceProfileItems + DeviceSystemProfileItems else DeviceProfileItems,
             simulateSimPresence = false,
             headerContent = {
                 ListItem(
@@ -96,6 +100,15 @@ fun DeviceProfileRoute() {
                     )
                     TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope() } }) {
                         Text(stringResource(R.string.device_profile_request_scope))
+                    }
+                }
+                if (systemSupported && !systemApproved) {
+                    ListItem(
+                        content = { Text(stringResource(R.string.device_profile_system_scope)) },
+                        supportingContent = { Text(stringResource(R.string.device_profile_system_scope_detail)) },
+                    )
+                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope(systemServer = true) } }) {
+                        Text(stringResource(R.string.device_profile_request_system_scope))
                     }
                 }
             },

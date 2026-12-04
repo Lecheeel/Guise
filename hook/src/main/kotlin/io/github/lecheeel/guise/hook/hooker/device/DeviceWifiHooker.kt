@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.hook.hooker.device
 
 import android.net.NetworkCapabilities
+import android.net.TransportInfo
 import android.net.wifi.WifiInfo
 import androidx.annotation.RequiresApi
 import io.github.lecheeel.guise.hook.profile.HookProfiles
@@ -40,7 +41,7 @@ internal class DeviceWifiHooker(
                 val info = capabilities.transportInfo as? WifiInfo ?: return@after original
                 val update = overlay(info, source.profile)
                 if (update === info) return@after original
-                NetworkCapabilities.Builder(capabilities).setTransportInfo(update).build()
+                NetworkCapabilities(capabilities).apply { setTransportInfo.invoke(this, update) }
             }
         }
     }
@@ -54,6 +55,9 @@ internal class DeviceWifiHooker(
     private val setSsid by lazy { ssidClass?.let { WifiInfo::class.java.getMethod("setSSID", it) } }
     private val setBssid by lazy { WifiInfo::class.java.getMethod("setBSSID", String::class.java) }
     private val setMac by lazy { WifiInfo::class.java.getMethod("setMacAddress", String::class.java) }
+    private val setTransportInfo by lazy {
+        NetworkCapabilities::class.java.getMethod("setTransportInfo", TransportInfo::class.java)
+    }
 
     private fun overlay(info: WifiInfo, profile: HookProfiles): WifiInfo {
         val unknown = "<unknown ssid>"
