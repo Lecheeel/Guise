@@ -2,12 +2,10 @@ package io.github.lecheeel.guise
 
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -131,11 +129,22 @@ class PredictiveNavigationTest {
 
     @Test
     fun carrierSearchFindsAnOfflineOperatorOutsideTheCuratedPresets() {
-        compose.runOnIdle { nav.navigate(DeviceProfileDestination) }
-        compose.onNodeWithText(label(R.string.profile_carrier_preset)).performClick()
-        compose.onNodeWithText(label(R.string.profile_carrier_search)).performTextInput("274/01")
-        compose.onNodeWithText("Síminn (27401)", substring = true).performClick()
-        compose.onAllNodesWithText("27401").assertCountEquals(2)
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val original = store.configuration.value.device
+        try {
+            store.setDeviceProfile(original.copy(profile = original.profile.copy(simOperator = null, networkOperator = null)))
+            compose.runOnIdle { nav.navigate(DeviceProfileDestination) }
+            compose.onNodeWithText(label(R.string.profile_carrier_preset)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.profile_carrier_search)).performTextInput("274/01")
+            compose.onNodeWithText("Síminn (27401)", substring = true).performClick()
+            compose.onNodeWithText(label(R.string.settings_save)).performClick()
+            compose.waitUntil(5_000) {
+                val profile = store.configuration.value.device.profile
+                profile.simOperator == "27401" && profile.networkOperator == "27401"
+            }
+        } finally {
+            store.setDeviceProfile(original)
+        }
     }
 
     @Test

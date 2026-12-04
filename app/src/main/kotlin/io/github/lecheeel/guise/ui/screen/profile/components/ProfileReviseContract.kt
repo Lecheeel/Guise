@@ -32,6 +32,7 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
 
     data object None : ProfileReviseEditor()
     data object CarrierPreset : ProfileReviseEditor()
+    data object Templates : ProfileReviseEditor()
 
     sealed class Editor<T> : ProfileReviseEditor() {
         abstract val label: @Composable () -> String
@@ -40,6 +41,11 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
 
         open val display: (T?) -> String = { it.toString() }
         open val validator: (T?) -> Boolean = { true }
+
+        internal abstract fun withValue(profile: Profiles, value: T): Profiles
+
+        internal fun applyTemplate(profile: Profiles, template: Profiles): Profiles =
+            value(template)?.let { withValue(profile, it) } ?: profile
 
         val placeholder get() = ProfilesPlaceholderRepo.get(value)?.let(display).orEmpty()
 
@@ -51,6 +57,7 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
         override val value: Profiles.() -> String? = { simPhoneNumber }
         override val onValueClear: Profiles.() -> Profiles = { copy(simPhoneNumber = null) }
         override val validator: (String?) -> Boolean = { it == null || isPhoneNumber(it) }
+        override fun withValue(profile: Profiles, value: String): Profiles = profile.copy(simPhoneNumber = value)
     }
 
     class Text(
@@ -61,7 +68,9 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
         override val validator: (String?) -> Boolean = { true },
         val multiline: Boolean = false,
         override val onValueClear: Profiles.() -> Profiles = { onValueChange(null) }
-    ) : Editor<String>()
+    ) : Editor<String>() {
+        override fun withValue(profile: Profiles, value: String): Profiles = onValueChange(profile, value)
+    }
 
     class TextNumber<T : Number>(
         override val label: @Composable () -> String,
@@ -72,7 +81,9 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
         val decimal: Boolean = false,
         override val validator: (T?) -> Boolean = { it != null },
         override val onValueClear: Profiles.() -> Profiles = { onValueChange(null) },
-    ) : Editor<T>()
+    ) : Editor<T>() {
+        override fun withValue(profile: Profiles, value: T): Profiles = onValueChange(profile, value)
+    }
 
     open class Enum<T>(
         override val label: @Composable () -> String,
@@ -80,7 +91,9 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
         override val onValueClear: Profiles.() -> Profiles,
         val options: ProfilesSuggestRepo_Enum.() -> List<ProfileSuggest<T>>,
         open val onSelectedChange: Profiles.(ProfileSuggest<T>) -> Profiles,
-    ) : Editor<T>()
+    ) : Editor<T>() {
+        override fun withValue(profile: Profiles, value: T): Profiles = onSelectedChange(profile, ProfileSuggest(display(value), value))
+    }
 
     class BooleanEnum(
         override val label: @Composable () -> String,

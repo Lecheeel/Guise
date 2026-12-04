@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +40,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfilesPlaceholderRepo
 import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.util.app.App
@@ -57,12 +60,13 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileRevise(
+internal fun ProfileRevise(
     state: ProfileReviseState,
     modifier: Modifier = Modifier,
     app: App? = null,
     description: String? = null,
     groups: List<List<ProfileReviseContract>> = ProfilesReviseItemsDef,
+    templateKind: ProfileTemplateKind = ProfileTemplateKind.APP,
     simulateSimPresence: Boolean = true,
     enabled: Boolean = true,
     headerContent: @Composable (() -> Unit)? = null,
@@ -73,6 +77,14 @@ fun ProfileRevise(
         headerContent?.let { item(key = "header") { it() } }
         description?.let {
             item { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium) }
+        }
+        item(key = "templates") {
+            ListItem(
+                content = { Text(stringResource(R.string.templates_title)) },
+                leadingContent = { Icon(Icons.Outlined.Bookmarks, null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                modifier = Modifier.clickable(enabled = enabled) { state.edit(ProfileReviseEditor.Templates) },
+            )
         }
         groups.forEachIndexed { index, group ->
             val heading = group.first() as ProfileReviseHeader
@@ -111,6 +123,12 @@ fun ProfileRevise(
         }
     }
     when (val editor = state.editor) {
+        ProfileReviseEditor.Templates -> ModalBottomSheet(onDismissRequest = state::editNone) {
+            val editors = remember(groups) { groups.flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>() }
+            Column(Modifier.imePadding()) {
+                ProfileTemplateEditor(state, templateKind, editors)
+            }
+        }
         ProfileReviseEditor.CarrierPreset, ProfileReviseEditor.SimPhoneNumber -> ModalBottomSheet(
             onDismissRequest = state::editNone,
             sheetState = rememberBottomSheetState(
@@ -168,14 +186,9 @@ private fun PortalLink(@StringRes detail: Int) {
 @Composable
 private fun <T> EditorRow(editor: ProfileReviseEditor.Editor<T>, state: ProfileReviseState, profile: Profiles, enabled: Boolean) {
     val value = editor.value(profile)
-    val text = when (value) {
-        null -> stringResource(R.string.settings_follow_system)
-        is Boolean -> stringResource(if (value) R.string.turn_on else R.string.turn_off)
-        else -> editor.display(value)
-    }
     ListItem(
         content = { Text(editor.label()) },
-        supportingContent = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { Text(profileFieldValue(editor, value), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
             if (value == null) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
@@ -187,6 +200,13 @@ private fun <T> EditorRow(editor: ProfileReviseEditor.Editor<T>, state: ProfileR
         },
         modifier = Modifier.padding(start = 12.dp).clickable(enabled = enabled) { state.edit(editor) }
     )
+}
+
+@Composable
+internal fun <T> profileFieldValue(editor: ProfileReviseEditor.Editor<T>, value: T?): String = when (value) {
+    null -> stringResource(R.string.settings_follow_system)
+    is Boolean -> stringResource(if (value) R.string.turn_on else R.string.turn_off)
+    else -> editor.display(value)
 }
 
 @Composable
@@ -220,9 +240,13 @@ private val profileStateSaver = Saver<ProfileReviseState, Bundle>(
         Bundle().apply {
             putString("profile", state.profilesState.value.toJsonStr())
             putString("package", state.profilesState.value.packageName)
+            putBoolean("templates", state.editor == ProfileReviseEditor.Templates)
         }
     },
     restore = {
-        ProfileReviseState(Profiles.fromJsonStr(it.getString("profile").orEmpty()).copy(packageName = it.getString("package")))
+        val profile = Profiles.fromJsonStr(it.getString("profile").orEmpty()).copy(packageName = it.getString("package"))
+        ProfileReviseState(profile).apply {
+            if (it.getBoolean("templates")) edit(ProfileReviseEditor.Templates)
+        }
     }
 )

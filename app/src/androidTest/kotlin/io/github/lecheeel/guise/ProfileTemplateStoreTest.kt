@@ -1,0 +1,47 @@
+package io.github.lecheeel.guise
+
+import android.content.ContextWrapper
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.lecheeel.guise.data.repository.profile.DuplicateProfileTemplateName
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
+import io.github.lecheeel.guise.hook.profile.HookProfiles
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.util.Locale
+import java.util.UUID
+
+class ProfileTemplateStoreTest {
+    @Test
+    fun templatesPersistWithoutAnAppBindingAndNamesAreUniqueWithinTheirKind() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = Files.createTempDirectory(target.cacheDir.toPath(), "guise-template-test").toFile()
+        val context = object : ContextWrapper(target) {
+            override fun getFilesDir(): File = directory
+        }
+        val first = ProfileTemplateStore(context)
+        val original = first.list()
+        val name = "模板-${UUID.randomUUID()}"
+        val source = HookProfiles(packageName = "example.test", simOperator = "234015", simPresent = false)
+        try {
+            first.add(" $name ", ProfileTemplateKind.APP, source)
+            val second = ProfileTemplateStore(context)
+            val app = second.list().single { it.name == name }
+            assertNull(app.profile.packageName)
+            assertEquals(source.copy(packageName = null), app.profile)
+            val duplicate = runCatching { first.add(name.uppercase(Locale.ROOT), ProfileTemplateKind.APP, source) }
+            assertTrue(duplicate.exceptionOrNull() is DuplicateProfileTemplateName)
+            second.add(name, ProfileTemplateKind.DEVICE, source.copy(simPresent = null))
+            assertEquals(setOf(ProfileTemplateKind.APP, ProfileTemplateKind.DEVICE), first.list().filter { it.name == name }.map { it.kind }.toSet())
+            first.list().filter { it.name == name }.forEach { first.remove(it.id) }
+            assertEquals(original, second.list())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+}

@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.deviceScopePackages
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
@@ -97,6 +98,7 @@ fun DeviceProfileRoute() {
                 if (systemSupported) addAll(DeviceSystemProfileItems)
             },
             simulateSimPresence = false,
+            templateKind = ProfileTemplateKind.DEVICE,
             headerContent = {
                 ListItem(
                     content = { Text(stringResource(R.string.device_profile_enable)) },
