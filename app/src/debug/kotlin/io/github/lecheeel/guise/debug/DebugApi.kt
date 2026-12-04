@@ -101,9 +101,15 @@ internal object DebugApi {
         "profiles.options" -> request.page(options(request.kind), ::optionJson)
         "settings.get" -> settings()
         "device.get" -> Json.encodeToJsonElement(store.configuration.value.device)
+        "device.scopes" -> {
+            val configuration = store.configuration.value
+            val required = configuration.environmentReplay?.requiredDeviceScopes ?: configuration.device.requiredDeviceScopes()
+            Json.encodeToJsonElement(packageManager.deviceScopePackages(required).sorted())
+        }
         "device.put" -> {
             val device = requireNotNull(request.device) { "A device profile is required" }
-            runBlocking { FrameworkClient.saveAppSettings(store, packageManager) { store.setDeviceProfile(device) } }
+            val pending = GlobalContext.get().get<PendingScopeRequests>()
+            runBlocking { FrameworkClient.saveAppSettings(store, packageManager, pending) { store.setDeviceProfile(device) } }
             Json.encodeToJsonElement(store.configuration.value.device)
         }
         "settings.profile.put" -> {

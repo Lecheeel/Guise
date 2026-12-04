@@ -39,12 +39,34 @@ class EnvironmentReplayTest {
         assertEquals(emptySet<String>(), replay.requiredDeviceScopes)
         assertEquals(system, replay.copy(satellites = emptyList()).requiredDeviceScopes)
         assertEquals(system, replay.copy(wifi = emptyList()).requiredDeviceScopes)
+        assertEquals(system, replay.copy(profile = HookProfiles(batteryLevel = 0)).requiredDeviceScopes)
         assertEquals(DeviceServiceScope.bluetoothPackages, replay.copy(bluetooth = emptyList()).requiredDeviceScopes)
         assertEquals(phone, replay.copy(profile = HookProfiles(mobileNetType = 13)).requiredDeviceScopes)
         assertEquals(system + phone, replay.copy(cell = ReplayCell("LTE", null)).requiredDeviceScopes)
         assertEquals(system + phone, replay.copy(profile = HookProfiles(disableCellLocation = true)).requiredDeviceScopes)
         assertEquals(location, replay.copy(profile = HookProfiles(latitude = 26.0)).requiredDeviceScopes)
         assertEquals(location + phone, replay.copy(profile = HookProfiles(longitude = 39.0, simOperator = "00101")).requiredDeviceScopes)
+    }
+
+    @Test
+    fun manualDeviceScopesFollowInstalledHookFamiliesAndAndroidVersions() {
+        val system = setOf(DeviceServiceScope.SYSTEM)
+        val phone = setOf(DeviceServiceScope.PHONE)
+        fun needed(profile: HookProfiles, sdk: Int = 34) = DeviceProfile(true, profile).requiredDeviceScopes(sdk)
+        assertEquals(emptySet<String>(), DeviceProfile(false, HookProfiles(batteryLevel = 37)).requiredDeviceScopes(34))
+        assertEquals(emptySet<String>(), needed(HookProfiles(batteryLevel = -1)))
+        assertEquals(emptySet<String>(), needed(HookProfiles(language = "ja", simPresent = false)))
+        assertEquals(system, needed(HookProfiles(batteryLevel = 0)))
+        assertEquals(system, needed(HookProfiles(wifiMac = "02:11:22:33:44:55")))
+        assertEquals(phone, needed(HookProfiles(simPhoneNumber = "+12025550101", mobileNetType = 13)))
+        assertEquals(system + phone, needed(HookProfiles(simOperator = "00101")))
+        assertEquals(system + phone, needed(HookProfiles(disableCellLocation = true)))
+        assertEquals(system + DeviceServiceScope.fusedPackages, needed(HookProfiles(longitude = 0.0)))
+        assertEquals(emptySet<String>(), needed(HookProfiles(batteryLevel = 100), 30))
+        assertEquals(phone, needed(HookProfiles(cid = 0), 30))
+        assertEquals(emptySet<String>(), needed(HookProfiles(cid = 0), 29))
+        assertEquals(phone, needed(HookProfiles(simPhoneNumber = "+12025550101", mobileNetType = 13), 26))
+        assertEquals(emptySet<String>(), needed(HookProfiles(longitude = 0.0), 30))
     }
 
     @Test

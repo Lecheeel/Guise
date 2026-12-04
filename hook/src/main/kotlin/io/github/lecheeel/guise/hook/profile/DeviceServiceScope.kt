@@ -10,6 +10,5 @@ object DeviceServiceScope {
 
     val fusedPackages = setOf(ANDROID_FUSED, XIAOMI_FUSED)
     val bluetoothPackages = setOf(ANDROID_BLUETOOTH, GOOGLE_BLUETOOTH)
-    val manualProfilePackages = setOf(SYSTEM, PHONE) + fusedPackages
-    val packages = manualProfilePackages + bluetoothPackages
+    val packages = setOf(SYSTEM, PHONE) + fusedPackages + bluetoothPackages
 }

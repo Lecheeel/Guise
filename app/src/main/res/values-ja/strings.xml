@@ -327,10 +327,10 @@
     <string name="device_profile_enable">端末全体の偽装を有効にする</string>
     <string name="device_profile_detail">システムサービスを通じて適用します。SIM と通信事業者の設定には最初のスロットを使います。</string>
     <string name="device_profile_scope_title">システムサービスのスコープ</string>
-    <string name="device_profile_scope_detail">%1$s の承認が必要です。有効にして保存すると申請します。承認後に端末を再起動してください。</string>
+    <string name="device_profile_scope_detail">%1$s の承認が必要です。端末モードを有効にして保存すると、承認を申請します。</string>
     <string name="device_profile_scope_offline">LSPosed に未接続です。ここで有効にして保存すると、再接続時に Guise が承認を申請します。</string>
     <string name="device_profile_request_scope">未承認のスコープを申請</string>
-    <string name="device_profile_scope_approved">システムサービスのスコープが承認されました。端末を再起動すると適用されます。</string>
+    <string name="device_profile_scope_approved">サービスのスコープが承認されました。対象のサービスを再起動すると適用されます。システムのスコープには端末の再起動が必要です。</string>
     <string name="scope_app_and_device_approved">アプリとシステムサービスのスコープが承認されました。端末を再起動すると適用されます。</string>
     <string name="device_profile_wifi">Wi-Fi</string>
     <string name="device_profile_saved">端末のプロファイルを保存しました。</string>

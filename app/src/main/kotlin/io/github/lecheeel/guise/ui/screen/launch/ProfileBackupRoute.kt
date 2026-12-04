@@ -123,15 +123,11 @@ internal fun ProfileBackupRoute() {
         scope.launch {
             try {
                 val status = withContext(Dispatchers.IO) {
-                    var deviceWasEnabled = false
                     val pm = context.packageManager
                     val result = FrameworkClient.saveAppSettings(store, pm) {
-                        store.updateConfiguration { before ->
-                            deviceWasEnabled = before.device.enabled
-                            ProfileBackup.restore(before, imported, sections, replace)
-                        }
+                        store.updateConfiguration { before -> ProfileBackup.restore(before, imported, sections, replace) }
                     }
-                    if (BackupSection.DEVICE in sections) pendingScope.onDeviceProfileSaved(deviceWasEnabled)
+                    if (BackupSection.DEVICE in sections) pendingScope.onFrameworkAvailable()
                     result
                 }
                 uri = null

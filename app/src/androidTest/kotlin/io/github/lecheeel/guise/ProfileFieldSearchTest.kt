@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import org.junit.Assert.assertEquals
@@ -81,7 +82,8 @@ class ProfileFieldSearchTest {
         compose.onNodeWithText(label(R.string.device_profile_title)).performScrollTo().performClick()
         compose.onNode(hasText(label(R.string.device_profile_enable)) and isToggleable())
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
-        compose.onNodeWithText(label(R.string.device_profile_scope_offline)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.device_profile_scope_title)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.device_profile_scope_offline)).assertDoesNotExist()
         compose.onNodeWithText(label(R.string.device_profile_request_scope)).assertDoesNotExist()
         val section = hasText(label(R.string.profile_carrier_title)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         fieldList.performScrollToNode(section)
@@ -103,6 +105,67 @@ class ProfileFieldSearchTest {
         fieldList.performScrollToNode(presetRow)
         compose.onNode(presetRow).performClick()
         compose.onNodeWithText(label(R.string.profile_carrier_search)).assertIsDisplayed()
+        compose.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
+    }
+
+    @Test
+    fun enablingABatteryProfileShowsTheOfflineScopeStatus() {
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val original = store.configuration.value.device
+        try {
+            store.setDeviceProfile(DeviceProfile(profile = HookProfiles(batteryLevel = 37)))
+            compose.onNodeWithText(label(R.string.device_profile_title)).performScrollTo().performClick()
+            compose.onNodeWithText(label(R.string.device_profile_scope_title)).assertDoesNotExist()
+            compose.onNode(hasText(label(R.string.device_profile_enable)) and isToggleable()).performClick()
+            compose.onNodeWithText(label(R.string.device_profile_scope_offline)).assertIsDisplayed()
+            compose.onNodeWithText(label(R.string.device_profile_request_scope)).assertDoesNotExist()
+
+            val search = compose.onNodeWithText(label(R.string.profile_search_fields))
+            val battery = label(R.string.profile_battery_level)
+            search.performScrollTo().performTextInput(battery)
+            search.performImeAction()
+            val batteryRow = hasText(battery) and !hasSetTextAction()
+            fieldList.performScrollToNode(batteryRow)
+            compose.onNode(batteryRow).assertIsDisplayed()
+        } finally {
+            store.setDeviceProfile(original)
+        }
+    }
+
+    @Test
+    fun deviceEditorRebasesSavedBatteryValueAfterReturningFromTemplates() {
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val original = store.configuration.value.device
+        val first = DeviceProfile(enabled = true, profile = HookProfiles(batteryLevel = 37))
+        val updated = DeviceProfile(enabled = true, profile = HookProfiles(batteryLevel = 82))
+        val battery = label(R.string.profile_battery_level)
+        val batteryRow = hasText(battery) and !hasSetTextAction()
+        try {
+            store.setDeviceProfile(first)
+            compose.onNodeWithText(label(R.string.device_profile_title)).performScrollTo().performClick()
+
+            val search = compose.onNodeWithText(label(R.string.profile_search_fields))
+            search.performScrollTo().performTextInput(battery)
+            search.performImeAction()
+            fieldList.performScrollToNode(batteryRow)
+            compose.onNodeWithText("37").assertIsDisplayed()
+
+            compose.onNodeWithText(label(R.string.templates_title)).performScrollTo().performClick()
+            store.setDeviceProfile(updated)
+            compose.activityRule.scenario.onActivity { activity ->
+                activity.onBackPressedDispatcher.onBackPressed()
+            }
+
+            val returnedSearch = compose.onNodeWithText(label(R.string.profile_search_fields))
+            returnedSearch.performScrollTo().performTextReplacement(battery)
+            returnedSearch.performImeAction()
+            fieldList.performScrollToNode(batteryRow)
+            compose.onNodeWithText("82").assertIsDisplayed()
+        } finally {
+            store.setDeviceProfile(original)
+        }
     }
 
     @Test

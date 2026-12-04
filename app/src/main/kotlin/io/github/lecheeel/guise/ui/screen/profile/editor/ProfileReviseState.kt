@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 
 @Composable
 fun rememberProfileReviseState(profiles: Profiles): ProfileReviseState =
-    rememberSaveable(saver = profileStateSaver) { ProfileReviseState(profiles) }
+    rememberSaveable(profiles, saver = profileStateSaver) { ProfileReviseState(profiles) }
 
 @Stable
 class ProfileReviseState(profiles: Profiles) {

@@ -34,6 +34,7 @@ import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.client.deviceScopePackages
+import io.github.lecheeel.guise.client.requiredDeviceScopes
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
@@ -64,13 +65,12 @@ fun DeviceProfileRoute() {
     val scope = rememberCoroutineScope()
     val packageManager = LocalContext.current.packageManager
     val draft = DeviceProfile(enabled, profile)
-    val devicePackages = remember(packageManager) { packageManager.deviceScopePackages() }
+    val requiredScopes = if (configuration.environmentReplay == null) draft.requiredDeviceScopes() else emptySet()
+    val devicePackages = remember(packageManager, requiredScopes) { packageManager.deviceScopePackages(requiredScopes) }
     val missing = approved?.let { devicePackages - it }.orEmpty()
     val changed = draft != configuration.device
     val editor = rememberDraftEditor(changed, state.editor != ProfileReviseEditor.None) {
-        val wasEnabled = store.configuration.value.device.enabled
-        val result = FrameworkClient.saveAppSettings(store, packageManager) { store.setDeviceProfile(draft) }
-        pendingScope.onDeviceProfileSaved(wasEnabled)
+        val result = FrameworkClient.saveAppSettings(store, packageManager, pendingScope) { store.setDeviceProfile(draft) }
         if (result == ProfileApplyStatus.WAITING_FOR_FRAMEWORK) result.message else R.string.device_profile_saved
     }
     LaunchedEffect(framework) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
@@ -108,7 +108,7 @@ fun DeviceProfileRoute() {
                     trailingContent = { Switch(checked = enabled, onCheckedChange = null, enabled = !editor.saving) },
                     modifier = Modifier.toggleable(enabled, enabled = !editor.saving, role = Role.Switch) { enabled = it },
                 )
-                if (framework == null || approved == null || missing.isNotEmpty()) {
+                if (requiredScopes.isNotEmpty() && (framework == null || approved == null || missing.isNotEmpty())) {
                     val detail = when {
                         framework == null -> stringResource(R.string.device_profile_scope_offline)
                         approved == null -> stringResource(R.string.scope_framework_loading)
@@ -120,8 +120,8 @@ fun DeviceProfileRoute() {
                     )
                     if (framework != null && missing.isNotEmpty()) {
                         TextButton(
-                            enabled = !editor.saving,
-                            onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScopes(devicePackages) } },
+                            enabled = !editor.saving && !changed,
+                            onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScopes(missing) } },
                         ) {
                             Text(stringResource(R.string.device_profile_request_scope))
                         }

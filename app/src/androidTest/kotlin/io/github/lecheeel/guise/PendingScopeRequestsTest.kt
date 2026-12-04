@@ -36,19 +36,23 @@ class PendingScopeRequestsTest {
     private val bluetoothScope = setOf(DeviceServiceScope.ANDROID_BLUETOOTH)
     private val systemScope = setOf(DeviceServiceScope.SYSTEM)
     private val phoneScope = setOf(DeviceServiceScope.PHONE)
+    private val fusedScope = setOf(DeviceServiceScope.XIAOMI_FUSED)
+    private val batteryProfile = DeviceProfile(true, HookProfiles(batteryLevel = 37))
+    private val combinedProfile = DeviceProfile(true, HookProfiles(latitude = 1.0, mobileNetType = 13))
     private var configuration = ModuleConfiguration(
         scope = AppScope(allowlist = setOf(first, second)),
         profile = profile,
-        device = DeviceProfile(enabled = true),
     )
     private var connected = false
     private val submitted = mutableListOf<Pair<Set<String>, Set<String>>>()
+    private val approvedDevicePackages = mutableSetOf<String>()
 
     private fun requests(current: () -> ModuleConfiguration = { configuration }) = PendingScopeRequests(
         preferences,
         configuration = current,
         isInstalled = installed::contains,
         resolveDeviceScopes = { it.intersect(deviceScopes + bluetoothScope) },
+        approvedDeviceScopes = { approvedDevicePackages },
         submit = { applications, device ->
             if (connected) submitted.add(applications to device)
             connected
@@ -62,35 +66,93 @@ class PendingScopeRequestsTest {
     }
 
     @Test
-    fun disconnectedDeviceSaveResumesOnceWithANewRequestHandler() = runBlocking {
-        requests().onDeviceProfileSaved(wasEnabled = false)
+    fun disconnectedBatterySaveSubmitsSystemOnceThroughARecreatedHandler() = runBlocking {
+        val store = TestProfileStore(configuration)
+        val pending = requests { store.configuration.value }
+        FrameworkClient.saveAppSettings(store, context.packageManager, pending) { store.setDeviceProfile(batteryProfile) }
+        assertTrue(pending.snapshot().device)
         assertTrue(submitted.isEmpty())
         connected = true
-        requests().onFrameworkAvailable()
-        requests().onFrameworkAvailable()
-        requests().onDeviceProfileSaved(wasEnabled = true)
-        assertEquals(listOf(emptySet<String>() to deviceScopes), submitted)
+        val reopened = requests { store.configuration.value }
+        reopened.onFrameworkAvailable()
+        reopened.onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to systemScope), submitted)
+        assertTrue(reopened.snapshot().device)
+        approvedDevicePackages += systemScope
+        reopened.onFrameworkAvailable()
+        assertFalse(reopened.snapshot().device)
     }
 
     @Test
     fun disablingTheDeviceProfileCancelsPendingDelivery() = runBlocking {
         val pending = requests()
-        pending.onDeviceProfileSaved(wasEnabled = false)
-        configuration = configuration.copy(device = DeviceProfile())
-        pending.onDeviceProfileSaved(wasEnabled = true)
-        configuration = configuration.copy(device = DeviceProfile(enabled = true))
+        configuration = configuration.copy(device = batteryProfile)
+        pending.onFrameworkAvailable()
+        assertTrue(pending.snapshot().device)
+        configuration = configuration.copy(device = batteryProfile.copy(enabled = false))
+        connected = true
+        requests().onFrameworkAvailable()
+        assertFalse(pending.snapshot().device)
+        assertTrue(submitted.isEmpty())
+    }
+
+    @Test
+    fun enabledProfileWithoutDeviceFieldsDoesNotCreateARequest() = runBlocking {
+        configuration = configuration.copy(device = DeviceProfile(true, HookProfiles(language = "ja")))
         connected = true
         requests().onFrameworkAvailable()
         assertTrue(submitted.isEmpty())
     }
 
     @Test
-    fun previouslyEnabledDeviceModeDoesNotCreateARequest() = runBlocking {
+    fun editingAnEnabledProfileRequestsOnlyNewServices() = runBlocking {
+        val store = TestProfileStore(configuration.copy(device = batteryProfile))
+        val pending = requests { store.configuration.value }
+        connected = true
+        pending.onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to systemScope), submitted)
+        approvedDevicePackages += systemScope
+        pending.onFrameworkAvailable()
+        val carrier = batteryProfile.profile.copy(mobileNetType = 13)
+        FrameworkClient.saveAppSettings(store, context.packageManager, pending) {
+            store.setDeviceProfile(DeviceProfile(true, carrier))
+        }
+        FrameworkClient.saveAppSettings(store, context.packageManager, pending) {
+            store.setDeviceProfile(DeviceProfile(true, carrier.copy(mobileNetType = 20, batteryLevel = 81)))
+        }
+        FrameworkClient.saveAppSettings(store, context.packageManager, pending) {
+            store.setDeviceProfile(DeviceProfile(true, carrier.copy(latitude = 0.0)))
+        }
+        assertEquals(listOf(emptySet<String>() to systemScope, emptySet<String>() to phoneScope,
+            emptySet<String>() to fusedScope), submitted)
+    }
+
+    @Test
+    fun deniedManualRequestStaysPendingAndRetriesOnceApproved() = runBlocking {
+        configuration = configuration.copy(device = batteryProfile)
         connected = true
         val pending = requests()
-        pending.onDeviceProfileSaved(wasEnabled = true)
         pending.onFrameworkAvailable()
-        assertTrue(submitted.isEmpty())
+        assertEquals(listOf(emptySet<String>() to systemScope), submitted)
+        assertTrue(pending.snapshot().device)
+        pending.onFrameworkAvailable()
+        assertEquals(1, submitted.size)
+        approvedDevicePackages += systemScope
+        pending.onFrameworkAvailable()
+        assertFalse(pending.snapshot().device)
+        configuration = configuration.copy(device = batteryProfile.copy(profile = batteryProfile.profile.copy(mobileNetType = 13)))
+        pending.onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to systemScope, emptySet<String>() to phoneScope), submitted)
+    }
+
+    @Test
+    fun replayReusesAnOutstandingManualRequestForTheSameService() = runBlocking {
+        configuration = configuration.copy(device = batteryProfile)
+        connected = true
+        requests().onFrameworkAvailable()
+        configuration = configuration.copy(environmentReplay = satelliteReplay())
+        requests().onFrameworkAvailable()
+        assertEquals(listOf(emptySet<String>() to systemScope), submitted)
     }
 
     @Test
@@ -135,8 +197,7 @@ class PendingScopeRequestsTest {
     @Test
     fun bluetoothReplayQueuesOnlyTheInstalledBluetoothServiceAndKeepsManualScopesSeparate() = runBlocking {
         val pending = requests()
-        pending.onDeviceProfileSaved(wasEnabled = false)
-        configuration = configuration.copy(environmentReplay = EnvironmentReplay(
+        configuration = configuration.copy(device = combinedProfile, environmentReplay = EnvironmentReplay(
             "bluetooth", 3, HookProfiles.Empty, sessionId = "session", bluetooth = emptyList(),
         ))
         pending.onFrameworkAvailable()
@@ -153,15 +214,16 @@ class PendingScopeRequestsTest {
     @Test
     fun manualDeviceRequestResumesAfterReplayStops() = runBlocking {
         val pending = requests()
-        pending.onDeviceProfileSaved(wasEnabled = false)
-        configuration = configuration.copy(environmentReplay = satelliteReplay())
+        configuration = configuration.copy(device = combinedProfile, environmentReplay = satelliteReplay())
         connected = true
         requests().onFrameworkAvailable()
         assertTrue(pending.snapshot().device)
         assertEquals(listOf(emptySet<String>() to systemScope), submitted)
         configuration = configuration.copy(environmentReplay = null)
         pending.onFrameworkAvailable()
-        assertEquals(listOf(emptySet<String>() to systemScope, emptySet<String>() to deviceScopes), submitted)
+        assertEquals(listOf(emptySet<String>() to systemScope, emptySet<String>() to (phoneScope + fusedScope)), submitted)
+        approvedDevicePackages += systemScope + phoneScope + fusedScope
+        pending.onFrameworkAvailable()
         assertFalse(pending.snapshot().device)
     }
 
@@ -189,6 +251,7 @@ class PendingScopeRequestsTest {
 
     @Test
     fun reconnectBatchesAllowlistAndIndividualRequestsWithTheExistingDeviceQueue() = runBlocking {
+        configuration = configuration.copy(device = combinedProfile)
         preferences.edit().putBoolean("pending_device_scope", true).commit()
         requests().onAllowlistSaved(setOf(first))
         requests().onAppProfileSaved(first)
@@ -196,7 +259,7 @@ class PendingScopeRequestsTest {
         connected = true
         requests().onFrameworkAvailable()
         requests().onFrameworkAvailable()
-        assertEquals(listOf(setOf(first, second) to deviceScopes), submitted)
+        assertEquals(listOf(setOf(first, second) to (systemScope + phoneScope + fusedScope)), submitted)
     }
 
     @Test

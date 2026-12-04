@@ -3,19 +3,41 @@ package io.github.lecheeel.guise.client
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
+import io.github.lecheeel.guise.hook.profile.HookProfiles
 
 internal val EnvironmentReplay.replaysCarrier: Boolean
-    get() = with(profile) {
+    get() = profile.hasCarrierSettings
+
+private val HookProfiles.hasCarrierSettings: Boolean
+    get() =
         simOperator != null || simOperatorName != null || simCountryIso != null ||
-            networkOperator != null || networkOperatorName != null || networkCountryIso != null || mobileNetType != null
+            networkOperator != null || networkOperatorName != null || networkCountryIso != null ||
+            mobileNetType != null || !simPhoneNumber.isNullOrBlank()
+
+internal fun DeviceProfile.requiredDeviceScopes(sdk: Int = Build.VERSION.SDK_INT): Set<String> = with(active) {
+    val cellFields = disableCellLocation || cid != null || lac != null || pci != null
+    val wifi = disableWifiLocation || wifiSsid != null || wifiBssid != null || wifiMac != null
+    val location = latitude?.let { it in -90.0..90.0 } == true || longitude?.let { it in -180.0..180.0 } == true
+    buildSet {
+        if (hasCarrierSettings || sdk >= 30 && cellFields) add(DeviceServiceScope.PHONE)
+        if (sdk >= 31) {
+            if (cellFields || simOperator != null || networkOperator != null || wifi || location ||
+                batteryLevel?.let { it in 0..100 } == true
+            ) add(DeviceServiceScope.SYSTEM)
+            if (location) addAll(DeviceServiceScope.fusedPackages)
+        }
     }
+}
 
 internal val EnvironmentReplay.requiredDeviceScopes: Set<String>
     get() = buildSet {
         val cells = cell != null || profile.disableCellLocation
-        if (profile.isLocationAvailable || wifi != null || satellites != null || gnssMeasurements != null || cells) {
+        if (profile.isLocationAvailable || wifi != null || satellites != null || gnssMeasurements != null || cells ||
+            profile.batteryLevel?.let { it in 0..100 } == true
+        ) {
             add(DeviceServiceScope.SYSTEM)
         }
         if (profile.isLocationAvailable) addAll(DeviceServiceScope.fusedPackages)
@@ -24,9 +46,7 @@ internal val EnvironmentReplay.requiredDeviceScopes: Set<String>
     }
 
 @Suppress("DEPRECATION")
-internal fun PackageManager.deviceScopePackages(
-    required: Set<String> = DeviceServiceScope.manualProfilePackages,
-): Set<String> = buildSet {
+internal fun PackageManager.deviceScopePackages(required: Set<String>): Set<String> = buildSet {
     if (DeviceServiceScope.PHONE in required && hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
         add(DeviceServiceScope.PHONE)
     }

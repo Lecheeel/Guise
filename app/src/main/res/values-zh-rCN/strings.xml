@@ -327,10 +327,10 @@
     <string name="device_profile_enable">启用设备级模拟</string>
     <string name="device_profile_detail">通过系统服务应用参数。SIM 和运营商参数使用第一卡槽。</string>
     <string name="device_profile_scope_title">系统服务作用域</string>
-    <string name="device_profile_scope_detail">%1$s 需要授权。启用并保存会发起申请，批准后重启设备。</string>
+    <string name="device_profile_scope_detail">%1$s 需要授权。在设备模式启用时保存即可发起申请。</string>
     <string name="device_profile_scope_offline">LSPosed 未连接。现在启用并保存，Guise 会在重连后提交申请。</string>
     <string name="device_profile_request_scope">申请缺少的作用域</string>
-    <string name="device_profile_scope_approved">已批准系统服务作用域，重启设备后生效。</string>
+    <string name="device_profile_scope_approved">服务作用域已批准。重启对应服务后生效，系统作用域需要重启设备。</string>
     <string name="scope_app_and_device_approved">已批准应用和系统服务作用域，重启设备后生效。</string>
     <string name="device_profile_wifi">Wi-Fi</string>
     <string name="device_profile_saved">设备级参数已保存。</string>

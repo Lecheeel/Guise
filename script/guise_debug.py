@@ -17,7 +17,7 @@ APP_ACTIONS = ("apps.launch", "apps.restart", "apps.stop", "apps.details", "apps
 PACKAGE_METHODS = ("apps.get", "profiles.get", "profiles.put", "profiles.clear", "settings.effective",
                    "scope.request", "camera.target", *APP_ACTIONS)
 LIST_METHODS = ("apps.list", "profiles.list", "profiles.options", "scope.list")
-SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put", "device.get", "device.put")
+SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put", "device.get", "device.put", "device.scopes")
 RELOAD_METHODS = ("reload.targets", "reload.request")
 REPLAY_METHODS = ("replay.get", "replay.start", "replay.stop")
 CAMERA_MEDIA_METHODS = ("camera.image", "camera.video")
