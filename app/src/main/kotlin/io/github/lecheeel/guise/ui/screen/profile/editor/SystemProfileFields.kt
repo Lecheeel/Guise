@@ -130,6 +130,16 @@ internal val IdentityReviseItems = listOf(
     )
 )
 
+internal val ScreenshotsReviseItems = listOf(
+    ProfileReviseHeader(R.string.profile_privacy),
+    ProfileReviseEditor.BooleanEnum(
+        title = R.string.profile_allow_screenshots,
+        value = { allowScreenshots },
+        onValueClear = { copy(allowScreenshots = null) },
+        onSelectedChange = { copy(allowScreenshots = it.value) },
+    ),
+)
+
 internal val BatteryReviseItems = listOf(
     ProfileReviseHeader(R.string.profile_battery),
     ProfileReviseEditor.TextNumber(

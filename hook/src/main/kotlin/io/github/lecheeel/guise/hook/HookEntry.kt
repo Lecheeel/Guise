@@ -42,6 +42,8 @@ class HookEntry : XposedModule() {
     private var initialConfiguration: String? = null
     private var timezoneOverride: TimezoneHooker? = null
     private var virtualCamera: VirtualCameraHooker? = null
+    private var screenshotHooker: ScreenshotHooker? = null
+    private var inheritedScreenshotState: Array<*>? = null
     private var inheritedCameraState: Any? = null
     private val bluetoothHookers = ConcurrentHashMap<String, DeviceBluetoothHooker>()
     private val inheritedBluetoothStates = ConcurrentHashMap<String, String>()
@@ -169,6 +171,15 @@ class HookEntry : XposedModule() {
                     AppHookFeature.NETWORK -> NetworkHooker(runtime, profiles).install()
                     AppHookFeature.CARRIER -> CarrierHooker(runtime, profiles).install()
                     AppHookFeature.WIFI -> WifiHooker(runtime, profiles).install()
+                    AppHookFeature.SCREENSHOTS -> {
+                        val screenshotState = inheritedScreenshotState?.map { it }?.toTypedArray()
+                        ScreenshotHooker(runtime, checkNotNull(profiles.allowScreenshots), screenshotState)
+                            .also { hooker ->
+                                hooker.install()
+                                screenshotHooker = hooker
+                                inheritedScreenshotState = null
+                            }
+                    }
                 }
             }.onFailure { runtime.warn("Cannot install $feature hooks", it) }
         }
@@ -187,7 +198,7 @@ class HookEntry : XposedModule() {
         param.setSavedInstanceState(arrayOf(
             systemLoader, HashMap(packageLoaders), wifiServiceLoaders.toTypedArray(),
             locationCallbacks.toTypedArray(), HashMap(staticFields), profileSource?.configurationJson,
-            timezoneOverride?.state, virtualCamera?.reloadState, bluetoothStates,
+            timezoneOverride?.state, virtualCamera?.reloadState, bluetoothStates, screenshotHooker?.reloadState,
         ))
         return true
     }
@@ -204,6 +215,7 @@ class HookEntry : XposedModule() {
         (saved?.getOrNull(8) as? Map<*, *>)?.forEach { (packageName, state) ->
             if (packageName is String && state is String) inheritedBluetoothStates[packageName] = state
         }
+        inheritedScreenshotState = saved?.getOrNull(9) as? Array<*>
         val inheritedFields = (saved?.getOrNull(4) as? Map<*, *>)?.entries.orEmpty().mapNotNull { (key, record) ->
             val field = key as? Field ?: return@mapNotNull null
             val values = (record as? Array<*>)?.takeIf { it.size == 2 } ?: return@mapNotNull null
@@ -247,6 +259,8 @@ class HookEntry : XposedModule() {
                         .onFailure { log(Log.WARN, "GuiseHook", "Could not remove $method", it) }
                 }
             }
+            inheritedScreenshotState?.let(ScreenshotHooker::restoreState)
+            inheritedScreenshotState = null
             initialConfiguration = null
             inheritedCameraState = null
         }

@@ -65,6 +65,12 @@ class AppReloadPlanTest {
     }
 
     @Test
+    fun screenshotPolicyChangesReloadOnlyProfilesThatUseTheSharedSettings() {
+        val after = before.copy(profile = before.profile.copy(allowScreenshots = false))
+        assertEquals(setOf("com.example.app"), changedApprovedAppProfiles(approved, before, after))
+    }
+
+    @Test
     fun savingAnAllowlistRequestsOnlyAppsThatNewlyHaveAProfile() {
         val added = before.copy(scope = AppScope(allowlist = approved + "com.example.new"))
         assertEquals(setOf("com.example.new"), newlyEffectiveAllowlistedApps(before, added))

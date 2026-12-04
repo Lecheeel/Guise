@@ -16,6 +16,14 @@ class AppHookPlanTest {
         assertEquals(listOf(AppHookFeature.BATTERY), HookProfiles(batteryLevel = 100).activeAppHooks())
         assertEquals(emptyList<AppHookFeature>(), HookProfiles(batteryLevel = -1).activeAppHooks())
         assertEquals(emptyList<AppHookFeature>(), HookProfiles(batteryLevel = 101).activeAppHooks())
+        assertEquals(emptyList<AppHookFeature>(), HookProfiles(allowScreenshots = null).activeAppHooks())
+        assertEquals(listOf(AppHookFeature.SCREENSHOTS), HookProfiles(allowScreenshots = true).activeAppHooks())
+        assertEquals(listOf(AppHookFeature.SCREENSHOTS), HookProfiles(allowScreenshots = false).activeAppHooks())
+        assertEquals(null, HookProfiles.fromJsonStr("""{"batteryLevel":37}""").allowScreenshots)
+        assertEquals(
+            false,
+            HookProfiles.fromJsonStr(HookProfiles(allowScreenshots = false).toJsonStr()).allowScreenshots,
+        )
     }
 
     @Test

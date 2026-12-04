@@ -27,7 +27,12 @@ class ProfileFieldIndexTest {
         assertEquals(deviceEditors.size, deviceEditors.distinctBy { it.title }.size)
         assertTrue(appEditors.containsAll(deviceEditors))
 
-        val configured = HookProfiles(wifiSsid = "A network", simPresent = false, disableCellLocation = true)
+        val configured = HookProfiles(
+            wifiSsid = "A network",
+            simPresent = false,
+            disableCellLocation = true,
+            allowScreenshots = false,
+        )
         val indexed = appGroups.map { group ->
             val header = group.filterIsInstance<ProfileReviseHeader>().single()
             val editors = group.filterIsInstance<ProfileReviseEditor>()
@@ -42,9 +47,18 @@ class ProfileFieldIndexTest {
         assertEquals(listOf(R.string.density_dpi), matching("ＤＰＩ"))
         assertEquals(listOf(R.string.profile_cell_lac_tac), matching("lac/tac"))
         assertTrue(R.string.profile_carrier_preset in matching(resources.getString(R.string.profile_carrier_preset)))
+        assertEquals(
+            listOf(R.string.profile_allow_screenshots),
+            matching(resources.getString(R.string.profile_allow_screenshots)),
+        )
         assertFalse(R.string.profile_carrier_preset in matching("", configuredOnly = true))
         assertEquals(
-            setOf(R.string.profile_wifi_ssid, R.string.profile_sim_present, R.string.profile_hide_cell),
+            setOf(
+                R.string.profile_wifi_ssid,
+                R.string.profile_sim_present,
+                R.string.profile_hide_cell,
+                R.string.profile_allow_screenshots,
+            ),
             matching("", configuredOnly = true).toSet(),
         )
     }
