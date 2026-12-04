@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lecheeel.guise.data.AppsStore
 import io.github.lecheeel.guise.util.app.App
+import io.github.lecheeel.guise.util.app.AppCatalog
 import io.github.lecheeel.guise.util.app.AppScanner
 import io.github.lecheeel.guise.util.app.AppSortOrder
 import kotlinx.coroutines.flow.first
@@ -78,28 +79,57 @@ class AppCatalogTest {
 
     @Test
     fun catalogReflectsPackageInstallationAndRemoval() = runBlocking {
-        val packageName = InstrumentationRegistry.getArguments().getString("appCatalogPackage")
+        val arguments = InstrumentationRegistry.getArguments()
+        val packageName = arguments.getString("appCatalogPackage")
         assumeTrue(packageName != null)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val store = GlobalContext.get().get<AppsStore>()
+        val scanner = GlobalContext.get().get<AppScanner>()
         instrumentation.runOnMainSync { store.refresh() }
         val initial = withTimeout(10_000) { checkNotNull(store.appState.first { !it.isLoading }.catalog) }
-        assertTrue(initial.ordered(AppSortOrder.PACKAGE).none { it.packageName == packageName })
+        fun AppCatalog.app(name: String?) = ordered(AppSortOrder.PACKAGE).find { it.packageName == name }
+        assertEquals(null, initial.app(packageName))
+        val unchanged = checkNotNull(initial.app("com.android.settings"))
         instrumentation.sendStatus(2, Bundle().apply { putString("apps.package_fixture", "ready_to_install") })
 
-        suspend fun awaitPackage(present: Boolean) = withTimeout(10_000) {
-            store.appState.first { state ->
-                state.catalog?.ordered(AppSortOrder.PACKAGE)?.any { it.packageName == packageName } == present
-            }
+        suspend fun awaitPackage(versionCode: Long?) = withTimeout(10_000) {
+            checkNotNull(store.appState.first { it.catalog != null && it.catalog.app(packageName)?.versionCode == versionCode }.catalog)
         }
 
-        val installed = checkNotNull(awaitPackage(present = true).catalog)
+        val installed = awaitPackage(versionCode = 1)
         assertNotSame(initial, installed)
+        assertSame(unchanged, installed.app(unchanged.packageName))
         assertTrue(installed.ordered(AppSortOrder.INSTALL_TIME).any { it.packageName == packageName })
+
+        val full = LongArray(7)
+        val incremental = LongArray(7)
+        for (index in full.indices) {
+            val started = SystemClock.elapsedRealtimeNanos()
+            val rebuilt = scanner.refreshCatalog(null)
+            val rebuiltAt = SystemClock.elapsedRealtimeNanos()
+            val refreshed = scanner.refreshCatalog(initial)
+            full[index] = rebuiltAt - started
+            incremental[index] = SystemClock.elapsedRealtimeNanos() - rebuiltAt
+            AppSortOrder.entries.forEach { order -> assertEquals(rebuilt.ordered(order), refreshed.ordered(order)) }
+        }
+        instrumentation.sendStatus(2, Bundle().apply {
+            putLong("apps.fixture_full_refresh_median_us", full.sorted()[full.size / 2] / 1_000)
+            putLong("apps.fixture_incremental_refresh_median_us", incremental.sorted()[incremental.size / 2] / 1_000)
+        })
+
+        val newLabel = arguments.getString("appCatalogReplacementLabel")
+        if (newLabel != null) {
+            instrumentation.sendStatus(2, Bundle().apply { putString("apps.package_fixture", "ready_to_replace") })
+            val replaced = awaitPackage(versionCode = 2)
+            assertSame(unchanged, replaced.app(unchanged.packageName))
+            assertEquals(newLabel, replaced.app(packageName)?.name)
+            assertEquals(installed.app(packageName)?.firstInstallTime, replaced.app(packageName)?.firstInstallTime)
+        }
         instrumentation.sendStatus(2, Bundle().apply { putString("apps.package_fixture", "ready_to_remove") })
 
-        val removed = checkNotNull(awaitPackage(present = false).catalog)
+        val removed = awaitPackage(versionCode = null)
         assertNotSame(installed, removed)
+        assertSame(unchanged, removed.app(unchanged.packageName))
         assertTrue(removed.ordered(AppSortOrder.UPDATE_TIME).none { it.packageName == packageName })
     }
 }

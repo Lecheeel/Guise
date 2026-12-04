@@ -16,7 +16,6 @@ import io.github.lecheeel.guise.util.isSystemApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -32,6 +31,7 @@ class AppScanner(
     private val icons = object : LruCache<IconKey, Bitmap>(8 * 1024 * 1024) {
         override fun sizeOf(key: IconKey, value: Bitmap): Int = value.allocationByteCount
     }
+    private val recentPackages = ArrayDeque<String>(PACKAGE_CHANGE_HISTORY)
     private val packageGeneration = MutableStateFlow(0)
     internal val packageChanges by lazy {
         // PackageManager can omit removed packages from getChangedPackages once they are no longer visible.
@@ -43,9 +43,13 @@ class AppScanner(
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                val packageName = intent.data?.schemeSpecificPart ?: return
                 val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
-                if (intent.action != Intent.ACTION_PACKAGE_REMOVED || !replacing) {
-                    packageGeneration.update { it + 1 }
+                if (intent.action == Intent.ACTION_PACKAGE_REMOVED && replacing) return
+                synchronized(recentPackages) {
+                    if (recentPackages.size == PACKAGE_CHANGE_HISTORY) recentPackages.removeFirst()
+                    recentPackages.addLast(packageName)
+                    packageGeneration.value++
                 }
             }
         }
@@ -60,17 +64,31 @@ class AppScanner(
     internal suspend fun refreshCatalog(previous: AppCatalog?): AppCatalog = withContext(Dispatchers.IO) {
         val locales = context.resources.configuration.locales
         val localeTags = locales.toLanguageTags()
-        val generation = packageChanges.value
-        val reusable = previous?.takeIf { catalog ->
-            catalog.localeTags == localeTags && catalog.packageGeneration == generation &&
-                catalog.ordered(AppSortOrder.NAME).isNotEmpty()
+        val changeSignal = packageChanges
+        val (generation, broadcastPackages) = synchronized(recentPackages) {
+            val latest = changeSignal.value
+            val sincePrevious = latest - (previous?.packageGeneration ?: latest)
+            latest to if (sincePrevious in 0..recentPackages.size) recentPackages.takeLast(sincePrevious) else null
         }
         val sequence = previous?.sequence ?: 0
         val changes = packageManager.getChangedPackages(sequence)
-        if (changes == null && reusable != null) return@withContext reusable
+        val reusable = previous?.takeIf { it.localeTags == localeTags && broadcastPackages != null }
+        if (reusable != null && changes == null && broadcastPackages.isNullOrEmpty()) return@withContext reusable
 
         // Take the sequence before querying installed packages so concurrent changes remain visible to the next refresh.
-        val apps = scan(ScanMode.ALL, localeTags)
+        val apps = if (reusable != null) {
+            val changedPackages = broadcastPackages.orEmpty().toMutableSet()
+            changes?.packageNames?.let(changedPackages::addAll)
+            val byPackage = reusable.ordered(AppSortOrder.PACKAGE).associateByTo(LinkedHashMap(), App::packageName)
+            changedPackages.removeAll(excludedPackages)
+            for (packageName in changedPackages) {
+                val updated = packageManager.getPackageInfoOrNull(packageName)?.let { createApp(it, localeTags) }
+                if (updated == null) byPackage.remove(packageName) else byPackage[packageName] = updated
+            }
+            byPackage.values.toList()
+        } else {
+            scan(ScanMode.ALL, localeTags)
+        }
         withContext(Dispatchers.Default) {
             AppCatalog(changes?.sequenceNumber ?: sequence, generation, localeTags, apps, locales[0] ?: Locale.getDefault())
         }
@@ -120,5 +138,9 @@ class AppScanner(
             SYSTEM -> packageInfo.isSystemApp
             USER -> !packageInfo.isSystemApp
         }
+    }
+
+    private companion object {
+        const val PACKAGE_CHANGE_HISTORY = 64
     }
 }
