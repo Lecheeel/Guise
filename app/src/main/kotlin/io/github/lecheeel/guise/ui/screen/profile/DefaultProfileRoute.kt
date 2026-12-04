@@ -33,7 +33,7 @@ fun DefaultProfileRoute() {
     val changed = profile != configuration.profile
     val pm = LocalContext.current.packageManager
     val editor = rememberDraftEditor(changed, state.editor != ProfileReviseEditor.None) {
-        FrameworkClient.saveAppSettings(store, pm) { store.setDefaultProfile(profile) }.message
+        FrameworkClient.saveAppSettings(store, pm, requestNewAllowlistedApps = true) { store.setDefaultProfile(profile) }.message
     }
 
     Scaffold(topBar = {

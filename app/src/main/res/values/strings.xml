@@ -116,6 +116,7 @@
     <string name="scope_framework_loading">Checking framework approvals</string>
     <string name="scope_framework_summary">%1$d configured apps awaiting approval</string>
     <string name="scope_framework_detail">Approve the request in your Xposed framework, then restart the target apps.</string>
+    <string name="scope_framework_automatic_detail">Saving requests approval for newly configured apps on the allowlist. Approve in your Xposed framework, then restart those apps.</string>
     <string name="scope_request">Request framework approval</string>
     <string name="scope_selected_only">Selected only</string>
     <string name="scope_excluded">Out of scope</string>

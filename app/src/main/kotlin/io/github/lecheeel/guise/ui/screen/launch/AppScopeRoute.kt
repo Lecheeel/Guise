@@ -81,7 +81,7 @@ fun AppScopeRoute() {
     val changed = draft != currentScope
     val pm = LocalContext.current.packageManager
     val editor = rememberDraftEditor(changed, onSaved = { draftJson = null }) {
-        FrameworkClient.saveAppSettings(store, pm) { store.setAppScope(draft) }.message
+        FrameworkClient.saveAppSettings(store, pm, requestNewAllowlistedApps = true) { store.setAppScope(draft) }.message
     }
     val selected = if (draft.mode == ScopeMode.ALLOWLIST) draft.allowlist.orEmpty() else draft.blocklist
     val installed = remember(appState.apps) {
@@ -163,7 +163,10 @@ fun AppScopeRoute() {
                             },
                             style = MaterialTheme.typography.titleSmall
                         )
-                        Text(stringResource(R.string.scope_framework_detail), style = MaterialTheme.typography.bodyMedium)
+                        val approvalDetail = if (draft.mode == ScopeMode.ALLOWLIST) {
+                            R.string.scope_framework_automatic_detail
+                        } else R.string.scope_framework_detail
+                        Text(stringResource(approvalDetail), style = MaterialTheme.typography.bodyMedium)
                         Button(
                             onClick = { coroutineScope.launch(Dispatchers.IO) { FrameworkClient.requestScope(missing) } },
                             enabled = approved != null && missing.isNotEmpty() && !changed && !editor.saving

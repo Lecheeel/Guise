@@ -65,12 +65,20 @@ object FrameworkClient {
     internal suspend fun saveAppSettings(
         store: ModuleStore.Hooker,
         packageManager: PackageManager,
+        requestNewAllowlistedApps: Boolean = false,
         write: () -> Unit,
     ): ProfileApplyStatus = profileMutation.withLock {
         val before = store.configuration.value
         write()
         val service = ModuleStatus.service ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
-        applyRunningProfiles(service, packageManager, before, store.configuration.value)
+        val after = store.configuration.value
+        if (requestNewAllowlistedApps) {
+            val installed = newlyEffectiveAllowlistedApps(before, after).filterTo(mutableSetOf()) {
+                runCatching { packageManager.getPackageUid(it, 0) }.isSuccess
+            }
+            requestScope(installed)
+        }
+        applyRunningProfiles(service, packageManager, before, after)
     }
 
     private suspend fun applyRunningProfiles(

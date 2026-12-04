@@ -115,6 +115,7 @@
     <string name="scope_framework_loading">正在读取框架授权</string>
     <string name="scope_framework_summary">有 %1$d 个待授权的应用已匹配配置</string>
     <string name="scope_framework_detail">在 Xposed 框架中批准请求后，重启目标应用。</string>
+    <string name="scope_framework_automatic_detail">保存后会为白名单中新增的生效应用申请授权。在 Xposed 框架中批准后，重启这些应用。</string>
     <string name="scope_request">申请框架授权</string>
     <string name="scope_selected_only">仅显示已选</string>
     <string name="scope_excluded">范围外</string>
