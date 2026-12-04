@@ -96,7 +96,7 @@ class HookEntry : XposedModule() {
         val runtime = runtime(loader, packageName)
         when (packageName) {
             DeviceServiceScope.PHONE -> installPhone(runtime)
-            in DeviceServiceScope.fusedPackages -> installFusedLocation(runtime)
+            in DeviceServiceScope.fusedPackages -> if (Build.VERSION.SDK_INT >= 31) installFusedLocation(runtime)
             else -> installApp(runtime, previousTimezone)
         }
     }
@@ -111,6 +111,7 @@ class HookEntry : XposedModule() {
         }
     }
 
+    @androidx.annotation.RequiresApi(31)
     private fun installFusedLocation(runtime: HookRuntime) {
         val source = deviceProfile(runtime)
         runCatching { DeviceLocationHooker(runtime, source).installFused() }

@@ -2,11 +2,14 @@ package io.github.lecheeel.guise.hook.hooker.device
 
 import android.location.GnssStatus
 import android.location.Location
+import android.os.Build
+import androidx.annotation.RequiresApi
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import io.github.libxposed.api.XposedInterface
 import java.util.function.Function
 
+@RequiresApi(31)
 internal class DeviceLocationHooker(
     private val runtime: HookRuntime,
     private val source: DeviceProfileSource,
@@ -135,9 +138,11 @@ internal class DeviceLocationHooker(
                     replay.altitudeMeters?.let { altitude = it } ?: removeAltitude()
                     replay.speedMetersPerSecond?.let { speed = it } ?: removeSpeed()
                     replay.bearingDegrees?.let { bearing = it } ?: removeBearing()
-                    removeVerticalAccuracy()
-                    removeSpeedAccuracy()
-                    removeBearingAccuracy()
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        removeVerticalAccuracy()
+                        removeSpeedAccuracy()
+                        removeBearingAccuracy()
+                    }
                 }
                 extras = null
                 setMock.invoke(this, true)

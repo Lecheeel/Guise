@@ -67,8 +67,10 @@ internal class CarrierNumberHooker(private val runtime: HookRuntime, private val
         app.checkSelfPermission(permission) == PERMISSION_GRANTED && appOpAllowed(app, ops, operation)
 
     @Suppress("DEPRECATION")
-    private fun appOpAllowed(app: Context, ops: AppOpsManager, operation: String): Boolean =
-        ops.checkOpNoThrow(operation, Process.myUid(), app.opPackageName) == AppOpsManager.MODE_ALLOWED
+    private fun appOpAllowed(app: Context, ops: AppOpsManager, operation: String): Boolean {
+        val packageName = if (Build.VERSION.SDK_INT >= 29) app.opPackageName else app.packageName
+        return ops.checkOpNoThrow(operation, Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
+    }
 
     private fun hasCarrierPrivileges(manager: TelephonyManager? = null, subscriptionId: Int?): Boolean {
         val telephony = manager ?: context?.getSystemService(TelephonyManager::class.java) ?: return false
