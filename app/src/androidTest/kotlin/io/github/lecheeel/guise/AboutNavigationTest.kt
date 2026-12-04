@@ -1,5 +1,9 @@
 package io.github.lecheeel.guise
 
+import android.app.LocaleConfig
+import android.content.IntentFilter
+import android.os.PatternMatcher
+import android.provider.Settings
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +21,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lecheeel.guise.ui.AboutDestination
 import io.github.lecheeel.guise.ui.AttributionDestination
 import io.github.lecheeel.guise.ui.AttributionsDestination
@@ -77,6 +83,29 @@ class AboutNavigationTest {
         compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<SettingsDestination>() == true) }
         compose.runOnIdle { dispatcher.onBackPressed() }
         compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<EnvironmentDestination>() == true) }
+    }
+
+    @SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun appLanguageOpensAndroidSettingsForTheInstalledPackage() {
+        val localeConfig = LocaleConfig(compose.activity)
+        assertEquals(LocaleConfig.STATUS_SUCCESS, localeConfig.status)
+        assertEquals("en,zh-CN", localeConfig.supportedLocales?.toLanguageTags())
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val filter = IntentFilter(Settings.ACTION_APP_LOCALE_SETTINGS).apply {
+            addDataScheme("package")
+            addDataSchemeSpecificPart(compose.activity.packageName, PatternMatcher.PATTERN_LITERAL)
+        }
+        val monitor = instrumentation.addMonitor(filter, null, true)
+        try {
+            compose.onNodeWithContentDescription(label(R.string.app_settings_title)).performClick()
+            compose.onNodeWithText(label(R.string.app_language_title)).performScrollTo().performClick()
+            assertEquals(1, monitor.hits)
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<SettingsDestination>() == true) }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
     }
 
     @Test

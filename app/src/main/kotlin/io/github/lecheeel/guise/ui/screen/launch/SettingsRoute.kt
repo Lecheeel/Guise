@@ -1,5 +1,12 @@
 package io.github.lecheeel.guise.ui.screen.launch
 
+import android.app.LocaleManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -42,6 +51,7 @@ import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.ui.AboutDestination
 import io.github.lecheeel.guise.ui.AppearanceDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.LocalShowMessage
 import io.github.lecheeel.guise.ui.UpdatesDestination
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.theme.AppearancePreferences
@@ -60,6 +70,10 @@ internal fun SettingsRoute() {
                     stringResource(R.string.appearance_title),
                     stringResource(appearance.mode.label),
                 ) { nav.navigate(AppearanceDestination) }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    SettingDivider()
+                    AppLanguageSetting()
+                }
                 SettingDivider()
                 SettingLink(
                     Icons.Outlined.SystemUpdateAlt,
@@ -73,6 +87,26 @@ internal fun SettingsRoute() {
                     stringResource(R.string.about_summary),
                 ) { nav.navigate(AboutDestination) }
             }
+        }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun AppLanguageSetting() {
+    val context = LocalContext.current
+    val showMessage = LocalShowMessage.current
+    val locale = context.getSystemService(LocaleManager::class.java)?.applicationLocales?.get(0)
+    SettingLink(
+        Icons.Outlined.Language,
+        stringResource(R.string.app_language_title),
+        locale?.getDisplayName(locale) ?: stringResource(R.string.app_language_system),
+    ) {
+        val packageUri = Uri.fromParts("package", context.packageName, null)
+        try {
+            context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, packageUri))
+        } catch (_: ActivityNotFoundException) {
+            showMessage(R.string.app_language_settings_unavailable)
         }
     }
 }
