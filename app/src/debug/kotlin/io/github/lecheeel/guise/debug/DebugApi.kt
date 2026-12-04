@@ -14,7 +14,11 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.util.app.App
 import io.github.lecheeel.guise.util.app.AppScanner
+import io.github.libxposed.service.HookedTarget
+import io.github.libxposed.service.HotReloadResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -32,6 +36,7 @@ private val packageNamePattern = Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z
 internal data class DebugRequest(
     val method: String,
     val packageName: String? = null,
+    val pid: Int? = null,
     val profile: HookProfiles? = null,
     val scope: AppScope? = null,
     val device: DeviceProfile? = null,
@@ -90,7 +95,35 @@ internal object DebugApi {
             effective(packageName)
         }
         "scope.list" -> ModuleStatus.service?.let { request.page(it.scope.sorted(), ::JsonPrimitive) } ?: JsonNull
+        "reload.targets" -> ModuleStatus.service?.let { service ->
+            buildJsonArray { service.runningTargets.sortedBy { it.pid }.forEach { add(it.toJson()) } }
+        } ?: JsonNull
+        "reload.request" -> reload(request.pid)
         else -> throw IllegalArgumentException("Unknown method: ${request.method}")
+    }
+
+    private fun reload(pid: Int?): JsonElement {
+        require(pid != null && pid > 0) { "A positive process ID is required" }
+        val service = checkNotNull(ModuleStatus.service) { "Framework service unavailable" }
+        val target = requireNotNull(service.runningTargets.firstOrNull { it.pid == pid }) {
+            "Process $pid has no running Guise module"
+        }
+        val response = CompletableDeferred<HotReloadResult>()
+        service.hotReloadModule(target, null) { _, result -> response.complete(result) }
+        val result = runBlocking { withTimeout(20_000) { response.await() } }
+        return buildJsonObject {
+            put("target", target.toJson())
+            put("status", result.status().name)
+            result.message()?.let { put("message", it) }
+        }
+    }
+
+    private fun HookedTarget.toJson() = buildJsonObject {
+        put("pid", pid)
+        put("uid", uid)
+        put("processName", processName)
+        put("versionCode", loadedVersionCode)
+        put("state", state.name)
     }
 
     private fun status() = buildJsonObject {

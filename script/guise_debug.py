@@ -18,6 +18,7 @@ PACKAGE_METHODS = ("apps.get", "profiles.get", "profiles.put", "profiles.clear",
                    "scope.request", *APP_ACTIONS)
 LIST_METHODS = ("apps.list", "profiles.list", "profiles.options", "scope.list")
 SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put", "device.get", "device.put")
+RELOAD_METHODS = ("reload.targets", "reload.request")
 
 
 def find_adb():
@@ -101,7 +102,7 @@ def main():
     parser.add_argument("-s", "--serial", help="USB serial or wireless IP:port from adb devices")
     parser.add_argument("--user", type=int, default=0, help="Android user ID (default: 0)")
     parser.add_argument("--root", action="store_true", help="run apps.clear-data via su on a rooted test device")
-    parser.add_argument("method", choices=("status", *PACKAGE_METHODS, *LIST_METHODS, *SETTINGS_METHODS))
+    parser.add_argument("method", choices=("status", *PACKAGE_METHODS, *LIST_METHODS, *SETTINGS_METHODS, *RELOAD_METHODS))
     parser.add_argument("package", nargs="?", help="target Android package name")
     parser.add_argument("--profile", type=Path, help="UTF-8 JSON file for profiles.put or settings.profile.put")
     parser.add_argument("--scope", type=Path, help="UTF-8 JSON scope file for settings.scope.put")
@@ -110,6 +111,7 @@ def main():
     parser.add_argument("--query", help="app label or package substring for apps.list")
     parser.add_argument("--offset", type=int, help="list offset (default: 0)")
     parser.add_argument("--limit", type=int, help="list page size (default: 50, max: 100)")
+    parser.add_argument("--pid", type=int, help="running Guise target process from reload.targets")
     args = parser.parse_args()
     if args.root and args.method != "apps.clear-data":
         parser.error("--root applies to apps.clear-data")
@@ -121,6 +123,8 @@ def main():
         parser.error("Specify --scope for settings.scope.put")
     if (args.method == "device.put") != bool(args.device):
         parser.error("Specify --device for device.put")
+    if (args.method == "reload.request") != (args.pid is not None) or (args.pid is not None and args.pid <= 0):
+        parser.error("Specify a positive --pid for reload.request")
     if args.kind is not None and args.method not in ("apps.list", "profiles.options"):
         parser.error("--kind applies to apps.list and profiles.options")
     if args.method == "profiles.options" and args.kind is None:
@@ -131,7 +135,7 @@ def main():
         parser.error("--offset and --limit apply to list methods")
 
     request = {"method": args.method}
-    for key, value in (("packageName", args.package), ("kind", args.kind), ("query", args.query),
+    for key, value in (("packageName", args.package), ("pid", args.pid), ("kind", args.kind), ("query", args.query),
                        ("offset", args.offset), ("limit", args.limit)):
         if value is not None:
             request[key] = value
@@ -147,6 +151,8 @@ def main():
         print(f"Guise Debug: {error}", file=sys.stderr)
         return 1
     print(json.dumps(response, ensure_ascii=False, indent=2))
+    if args.method == "reload.request" and response["ok"]:
+        return 0 if response["result"]["status"] == "SUCCEEDED" else 1
     return 0 if response["ok"] else 1
 
 
