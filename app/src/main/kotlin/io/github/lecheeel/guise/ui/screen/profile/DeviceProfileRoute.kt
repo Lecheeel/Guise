@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,7 +47,7 @@ fun DeviceProfileRoute() {
     val state = rememberProfileReviseState(configuration.device.profile)
     val profile by state.profilesState
     var enabled by rememberSaveable { mutableStateOf(configuration.device.enabled) }
-    var saving by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackBarHostState.current
     val resources = LocalResources.current
@@ -84,13 +85,13 @@ fun DeviceProfileRoute() {
             simulateSimPresence = false,
             headerContent = {
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.device_profile_enable)) },
+                    content = { Text(stringResource(R.string.device_profile_enable)) },
                     supportingContent = { Text(stringResource(R.string.device_profile_detail)) },
                     trailingContent = { Switch(checked = enabled, onCheckedChange = { enabled = it }, enabled = !saving) },
                 )
                 if (!phoneApproved) {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.device_profile_phone_scope)) },
+                        content = { Text(stringResource(R.string.device_profile_phone_scope)) },
                         supportingContent = { Text(stringResource(R.string.device_profile_phone_scope_detail)) },
                     )
                     TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope() } }) {

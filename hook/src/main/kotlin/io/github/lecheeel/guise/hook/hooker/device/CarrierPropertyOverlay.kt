@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** Own slot 0 only. A modem write to any other slot survives apply and restore. */
 @Serializable
-internal data class CarrierPropertyOverlay(
+data class CarrierPropertyOverlay(
     val previous: String?,
     val hadSlot: Boolean,
     val applied: String,
@@ -24,7 +24,7 @@ internal data class CarrierPropertyOverlay(
 }
 
 @Serializable
-internal data class CarrierPropertyEntry(
+data class CarrierPropertyEntry(
     val committed: CarrierPropertyOverlay? = null,
     val pending: CarrierPropertyOverlay? = null,
 ) {

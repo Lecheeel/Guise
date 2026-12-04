@@ -42,7 +42,7 @@ internal class DeviceCarrierProperties(private val runtime: HookRuntime, private
                 if (desired == null) {
                     if (original != current) setter.invoke(null, original)
                     store.put(name, null)
-                } else if (desired != current.firstOrNull().orEmpty() || owned?.applied != desired || entry?.pending != null) {
+                } else if (desired != current.firstOrNull().orEmpty() || owned?.applied != desired || entry.pending != null) {
                     val updated = listOf(desired.ifEmpty { null }) + original.drop(1)
                     if (updated == original) {
                         store.put(name, null)

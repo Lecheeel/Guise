@@ -27,12 +27,16 @@ internal class DeviceProfileSource(
         }
         worker.scheduleWithFixedDelay({
             try {
-                val remote = preferences ?: openPreferences().also { preferences = it }
+                val remote = preferences ?: openPreferences().also {
+                    preferences = it
+                    runtime.debug("Connected to device preferences in ${runtime.packageName}")
+                }
                 val json = SharedPreferenceModuleStore.configurationJson(remote)
                 if (json != previous) {
                     profile = json?.let { Json.decodeFromString<ModuleConfiguration>(it).device.active }
                         ?: HookProfiles.Empty
                     previous = json
+                    runtime.debug("Device profile refreshed in ${runtime.packageName}. Active: ${profile.isAvailable}")
                 }
                 reconcile(profile)
                 lastFailure = null
@@ -40,7 +44,9 @@ internal class DeviceProfileSource(
                 profile = HookProfiles.Empty
                 preferences = null
                 previous = null
-                runCatching { reconcile(HookProfiles.Empty) }
+                runCatching { reconcile(HookProfiles.Empty) }.onFailure {
+                    if (lastFailure == null) runtime.warn("Cannot restore device profile", it)
+                }
                 val failure = error.javaClass.name
                 if (failure != lastFailure) runtime.warn("Device profile unavailable", error)
                 lastFailure = failure

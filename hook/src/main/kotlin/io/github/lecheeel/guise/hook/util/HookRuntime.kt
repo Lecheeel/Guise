@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.hook.util
 
 import android.util.Log
+import io.github.lecheeel.guise.hook.BuildConfig
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -13,6 +14,8 @@ internal class HookRuntime(
     val packageName: String,
 ) {
     private val installed = ConcurrentHashMap.newKeySet<Method>()
+
+    fun withClassLoader(loader: ClassLoader) = HookRuntime(module, loader, packageName)
 
     fun findClass(name: String): Class<*>? = runCatching {
         Class.forName(name, false, classLoader)
@@ -81,4 +84,8 @@ internal class HookRuntime(
     }
 
     fun warn(message: String, error: Throwable?) = module.log(Log.WARN, "GuiseHook", message, error)
+
+    fun debug(message: String) {
+        if (BuildConfig.DEBUG) module.log(Log.DEBUG, "GuiseHook", message)
+    }
 }
