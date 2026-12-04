@@ -1,7 +1,7 @@
 package io.github.lecheeel.guise.hook.profile
 
 object DeviceServiceScope {
-    const val SYSTEM = "android"
+    const val SYSTEM = "system"
     const val PHONE = "com.android.phone"
     const val ANDROID_FUSED = "com.android.location.fused"
     const val XIAOMI_FUSED = "com.xiaomi.location.fused"

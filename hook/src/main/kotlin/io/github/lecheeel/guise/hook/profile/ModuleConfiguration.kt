@@ -19,7 +19,7 @@ data class AppScope(
         fun supports(packageName: String): Boolean = packageName !in excludedPackages
 
         private val excludedPackages = DeviceServiceScope.packages + setOf(
-            "system", "io.github.lecheeel.guise", "io.github.lecheeel.guise.debug"
+            "android", "io.github.lecheeel.guise", "io.github.lecheeel.guise.debug"
         )
     }
 }

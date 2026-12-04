@@ -44,12 +44,12 @@ object FrameworkClient {
 
     fun requestScope(packages: Set<String>) = requestFrameworkScope(packages.filter(AppScope::supports).toSet())
 
-    fun requestDeviceScope(packageName: String) {
-        require(packageName in DeviceServiceScope.packages)
-        requestFrameworkScope(setOf(packageName))
-    }
+    fun requestDeviceScopes(packages: Set<String>) = requestFrameworkScope(
+        packages.intersect(DeviceServiceScope.packages),
+        R.string.device_profile_scope_approved,
+    )
 
-    private fun requestFrameworkScope(packages: Set<String>) {
+    private fun requestFrameworkScope(packages: Set<String>, successMessage: Int = R.string.scope_approved) {
         if (packages.isEmpty()) return
         val service = ModuleStatus.service
         if (service == null) {
@@ -59,12 +59,12 @@ object FrameworkClient {
         runCatching {
             val approved = service.scope.toSet()
             scope.value = approved
-            val missing = packages.filter { it !in approved }
+            val missing = (packages - approved).toList()
             if (missing.isNotEmpty()) {
                 service.requestScope(missing, object : XposedService.OnScopeEventListener {
                     override fun onScopeRequestApproved(approved: List<String>) {
                         if (ModuleStatus.service === service) scope.value = scope.value.orEmpty() + approved
-                        messages.trySend(if (approved.containsAll(missing)) R.string.scope_approved else R.string.scope_failed)
+                        messages.trySend(if (approved.containsAll(missing)) successMessage else R.string.scope_failed)
                     }
 
                     override fun onScopeRequestFailed(message: String) {

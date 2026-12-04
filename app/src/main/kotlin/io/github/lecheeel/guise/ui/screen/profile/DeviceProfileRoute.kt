@@ -23,11 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
@@ -50,6 +53,7 @@ import org.koin.compose.koinInject
 fun DeviceProfileRoute() {
     val store = koinInject<ModuleStore.Hooker>()
     val configuration by store.configuration.collectAsStateWithLifecycle()
+    val framework by ModuleStatus.serviceState.collectAsStateWithLifecycle()
     val approved by FrameworkClient.approvedPackages.collectAsStateWithLifecycle()
     val state = rememberProfileReviseState(configuration.device.profile)
     val profile by state.profilesState
@@ -60,13 +64,21 @@ fun DeviceProfileRoute() {
     val resources = LocalResources.current
     val packageManager = LocalContext.current.packageManager
     val draft = DeviceProfile(enabled, profile)
-    val phoneApproved = DeviceServiceScope.PHONE in approved.orEmpty()
     val systemSupported = Build.VERSION.SDK_INT >= 31
-    val systemApproved = approved.orEmpty().any { it == DeviceServiceScope.SYSTEM || it == "system" }
-    val separateFusedPackages = remember(packageManager) {
-        if (systemSupported) findSeparateFusedPackages(packageManager) else emptySet()
+    val devicePackages = remember(packageManager) {
+        buildSet {
+            if (packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) add(DeviceServiceScope.PHONE)
+            if (systemSupported) {
+                add(DeviceServiceScope.SYSTEM)
+                addAll(findSeparateFusedPackages(packageManager))
+            }
+        }
     }
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
+    val missing = devicePackages - approved.orEmpty()
+    LaunchedEffect(framework) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch(Dispatchers.IO) { FrameworkClient.refreshScope() }
+    }
 
     Scaffold(topBar = {
         TopAppBar(
@@ -79,9 +91,14 @@ fun DeviceProfileRoute() {
                     }
                 }
                 TextButton(enabled = !saving && draft != configuration.device, onClick = {
+                    val enabling = draft.enabled && !configuration.device.enabled
                     saving = true
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { store.setDeviceProfile(draft) } }
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { store.setDeviceProfile(draft) }.onSuccess {
+                                if (enabling) FrameworkClient.requestDeviceScopes(devicePackages)
+                            }
+                        }
                         saving = false
                         snackbar.showSnackbar(resources.getString(
                             if (result.isSuccess) R.string.device_profile_saved else R.string.profile_save_failed
@@ -106,31 +123,15 @@ fun DeviceProfileRoute() {
                     supportingContent = { Text(stringResource(R.string.device_profile_detail)) },
                     trailingContent = { Switch(checked = enabled, onCheckedChange = { enabled = it }, enabled = !saving) },
                 )
-                if (!phoneApproved) {
+                if (missing.isNotEmpty()) {
                     ListItem(
-                        content = { Text(stringResource(R.string.device_profile_phone_scope)) },
-                        supportingContent = { Text(stringResource(R.string.device_profile_phone_scope_detail)) },
+                        content = { Text(stringResource(R.string.device_profile_scope_title)) },
+                        supportingContent = {
+                            Text(stringResource(R.string.device_profile_scope_detail, missing.joinToString()))
+                        },
                     )
-                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope(DeviceServiceScope.PHONE) } }) {
+                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScopes(devicePackages) } }) {
                         Text(stringResource(R.string.device_profile_request_scope))
-                    }
-                }
-                if (systemSupported && !systemApproved) {
-                    ListItem(
-                        content = { Text(stringResource(R.string.device_profile_system_scope)) },
-                        supportingContent = { Text(stringResource(R.string.device_profile_system_scope_detail)) },
-                    )
-                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope(DeviceServiceScope.SYSTEM) } }) {
-                        Text(stringResource(R.string.device_profile_request_system_scope))
-                    }
-                }
-                for (packageName in separateFusedPackages - approved.orEmpty()) {
-                    ListItem(
-                        content = { Text(stringResource(R.string.device_profile_fused_scope)) },
-                        supportingContent = { Text(stringResource(R.string.device_profile_fused_scope_detail, packageName)) },
-                    )
-                    TextButton(onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScope(packageName) } }) {
-                        Text(stringResource(R.string.device_profile_request_fused_scope))
                     }
                 }
             },
