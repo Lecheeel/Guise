@@ -25,7 +25,6 @@ class AppsStore(
     private val _appState = MutableStateFlow(AppState())
     internal val appState = _appState.asStateFlow()
     private var refreshJob: Job? = null
-    private var catalogGeneration = 0
     private var publishedGeneration = -1
 
     init {
@@ -50,11 +49,6 @@ class AppsStore(
     internal fun setSortOrder(screen: AppListScreen, order: AppSortOrder) {
         preferences.edit { putString(screen.preferenceKey, order.name) }
         sortOrders.getValue(screen).value = order
-    }
-
-    @MainThread
-    internal fun invalidateCatalog() {
-        catalogGeneration++
     }
 
     @MainThread
@@ -85,4 +79,13 @@ class AppsStore(
         val isLoading: Boolean = true,
     )
 
+    internal companion object {
+        // Activity startup can invalidate a previously used catalog without constructing the app-list store.
+        private var catalogGeneration = 0
+
+        @MainThread
+        fun invalidateCatalog() {
+            catalogGeneration++
+        }
+    }
 }

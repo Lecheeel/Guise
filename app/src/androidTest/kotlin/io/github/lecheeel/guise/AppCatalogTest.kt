@@ -20,6 +20,25 @@ import org.koin.core.context.GlobalContext
 
 class AppCatalogTest {
     @Test
+    fun foregroundInvalidationRefreshesTheCatalogOnDemand() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val store = GlobalContext.get().get<AppsStore>()
+        instrumentation.runOnMainSync { store.refresh() }
+        val original = withTimeout(10_000) { checkNotNull(store.appState.first { !it.isLoading }.catalog) }
+
+        instrumentation.runOnMainSync {
+            AppsStore.invalidateCatalog()
+            assertSame(original, store.appState.value.catalog)
+            store.refresh()
+        }
+
+        val updated = withTimeout(10_000) {
+            checkNotNull(store.appState.first { it.catalog != null && it.catalog !== original }.catalog)
+        }
+        assertTrue(updated.ordered(AppSortOrder.PACKAGE).isNotEmpty())
+    }
+
+    @Test
     fun catalogSortsRealPackageTimestampsAndReusesAnUnchangedSnapshot() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val scanner = GlobalContext.get().get<AppScanner>()

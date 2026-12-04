@@ -6,11 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.lecheeel.guise.data.AppsStore
 import io.github.lecheeel.guise.ui.GuiseApp
-import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
-    private val appsStore by inject<AppsStore>()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -22,6 +19,6 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // OEM app visibility settings can change while Guise is in the background.
-        appsStore.invalidateCatalog()
+        AppsStore.invalidateCatalog()
     }
 }
