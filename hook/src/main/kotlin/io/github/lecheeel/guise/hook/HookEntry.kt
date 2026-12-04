@@ -43,6 +43,8 @@ class HookEntry : XposedModule() {
     private var timezoneOverride: TimezoneHooker? = null
     private var virtualCamera: VirtualCameraHooker? = null
     private var inheritedCameraState: Any? = null
+    private val bluetoothHookers = ConcurrentHashMap<String, DeviceBluetoothHooker>()
+    private val inheritedBluetoothStates = ConcurrentHashMap<String, String>()
     private val packageLoaders = ConcurrentHashMap<String, ClassLoader>()
     private val wifiServiceLoaders = ConcurrentHashMap.newKeySet<ClassLoader>()
     private val locationCallbacks = ConcurrentHashMap.newKeySet<Method>()
@@ -113,7 +115,9 @@ class HookEntry : XposedModule() {
 
     @androidx.annotation.RequiresApi(34)
     private fun installBluetooth(runtime: HookRuntime) {
-        runCatching { DeviceBluetoothHooker(runtime, deviceProfile(runtime)).install() }
+        val hooker = DeviceBluetoothHooker(runtime, deviceProfile(runtime), inheritedBluetoothStates.remove(runtime.packageName))
+        runCatching { hooker.install() }
+            .onSuccess { bluetoothHookers[runtime.packageName] = hooker }
             .onFailure { runtime.warn("Device Bluetooth scan hook installation failed", it) }
     }
 
@@ -173,11 +177,17 @@ class HookEntry : XposedModule() {
     override fun onHotReloading(param: HotReloadingParam): Boolean {
         if (profileSource?.stopForReload() == false) return false
         virtualCamera?.stopVideo()
+        val bluetoothStates = HashMap<String, String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            bluetoothHookers.forEach { (packageName, hooker) ->
+                hooker.trackingStateForReload()?.let { bluetoothStates[packageName] = it }
+            }
+        }
         // Only platform classes and plain values may cross the module classloader boundary.
         param.setSavedInstanceState(arrayOf(
             systemLoader, HashMap(packageLoaders), wifiServiceLoaders.toTypedArray(),
             locationCallbacks.toTypedArray(), HashMap(staticFields), profileSource?.configurationJson,
-            timezoneOverride?.state, virtualCamera?.reloadState,
+            timezoneOverride?.state, virtualCamera?.reloadState, bluetoothStates,
         ))
         return true
     }
@@ -191,6 +201,9 @@ class HookEntry : XposedModule() {
         (saved?.getOrNull(3) as? Array<*>)?.filterIsInstance<Method>()?.let(locationCallbacks::addAll)
         initialConfiguration = saved?.getOrNull(5) as? String
         inheritedCameraState = saved?.getOrNull(7)
+        (saved?.getOrNull(8) as? Map<*, *>)?.forEach { (packageName, state) ->
+            if (packageName is String && state is String) inheritedBluetoothStates[packageName] = state
+        }
         val inheritedFields = (saved?.getOrNull(4) as? Map<*, *>)?.entries.orEmpty().mapNotNull { (key, record) ->
             val field = key as? Field ?: return@mapNotNull null
             val values = (record as? Array<*>)?.takeIf { it.size == 2 } ?: return@mapNotNull null

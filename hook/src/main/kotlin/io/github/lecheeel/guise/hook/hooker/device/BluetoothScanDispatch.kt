@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.hook.hooker.device
 
+import android.annotation.SuppressLint
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import io.github.lecheeel.guise.hook.util.HookRuntime
@@ -12,16 +13,141 @@ internal class BluetoothScanDispatch private constructor(
     val currentOwner: () -> Any?,
     val onNativeResult: Method,
     val dispatchResult: Method,
+    val onTrackingResult: Method?,
     private val scanManager: (Any) -> Any?,
     private val regularQueue: Method,
+    private val scannerIdField: Field?,
+    private val associatedDevices: Field?,
+    private val hasScanResultPermission: Method?,
+    private val matchesFilters: Method?,
+    private val matchResultGetter: Method?,
+    private val trackingInfoFactory: Method?,
+    private val trackingInfoDispatcher: Method?,
     val parseBatch: Method?,
     val fullBatch: Method?,
     private val disavowedLocation: Field?,
     private val locationDenylist: Field?,
     private val scanSettings: Field?,
 ) {
+    val supportsMatchTracking: Boolean
+        get() = onTrackingResult != null && scannerIdField != null && hasScanResultPermission != null && matchesFilters != null &&
+            (matchesFilters.returnType == Boolean::class.javaPrimitiveType || matchResultGetter != null) &&
+            disavowedLocation != null && locationDenylist != null && trackingInfoFactory != null &&
+            trackingInfoDispatcher != null
+
+    val matchTrackingSupportSummary: String
+        get() = listOf(
+            "callback=${onTrackingResult != null}",
+            "scannerId=${scannerIdField != null}",
+            "permission=${hasScanResultPermission != null}",
+            "filter=${matchesFilters != null}",
+            "matchResult=${matchResultGetter != null || matchesFilters?.returnType == Boolean::class.javaPrimitiveType}",
+            "location=${disavowedLocation != null && locationDenylist != null}",
+            "event=${trackingInfoFactory != null && trackingInfoDispatcher != null}",
+        ).joinToString()
+
+    private val matchModeGetter by lazy(::findMatchModeGetter)
+
+    @SuppressLint("SoonBlockedPrivateApi")
+    private fun findMatchModeGetter(): Method? =
+        // Bluetooth's hidden accessor can be blocked by the platform. In that case, use sticky matching.
+        runCatching { ScanSettings::class.java.getDeclaredMethod("getMatchMode").apply { isAccessible = true } }
+            .getOrNull()
+
     fun hasRegularClients(owner: Any): Boolean? =
         scanManager(owner)?.let { (regularQueue.invoke(it) as Collection<*>).isNotEmpty() }
+
+    fun regularClients(owner: Any): Collection<*>? =
+        scanManager(owner)?.let { regularQueue.invoke(it) as Collection<*> }
+
+    fun scannerId(client: Any): Int? = scannerIdField?.getInt(client)
+
+    fun callbackType(client: Any): Int = (checkNotNull(scanSettings).get(client) as ScanSettings).callbackType
+
+    fun requiredSightings(client: Any): Int =
+        if (runCatching { matchModeGetter?.invoke(checkNotNull(scanSettings).get(client)) as? Int }.getOrNull() ==
+            ScanSettings.MATCH_MODE_AGGRESSIVE
+        ) {
+            AGGRESSIVE_SIGHTINGS
+        } else {
+            STICKY_SIGHTINGS
+        }
+
+    fun permitsTrackingResult(owner: Any, client: Any, result: ScanResult, address: String): Boolean =
+        trackingResultRejection(owner, client, result, address) == null
+
+    fun trackingPermissionDetails(owner: Any, client: Any): String {
+        val flags = generateSequence(client.javaClass) { it.superclass }
+            .flatMap { it.declaredFields.asSequence() }
+            .filter { it.type == Boolean::class.javaPrimitiveType &&
+                (it.name.contains("location", ignoreCase = true) || it.name.contains("permission", ignoreCase = true))
+            }
+            .mapNotNull { field ->
+                runCatching {
+                    field.isAccessible = true
+                    "${field.name}=${field.getBoolean(client)}"
+                }.getOrNull()
+            }
+            .joinToString()
+        val hasPermission = runCatching { hasScanResultPermission?.invoke(owner, client) }.getOrNull()
+        return "hasScanResultPermission=$hasPermission, $flags"
+    }
+
+    fun trackingResultRejection(owner: Any, client: Any, result: ScanResult, address: String): String? {
+        if (checkNotNull(disavowedLocation).getBoolean(client) && denylist(owner).test(result)) {
+            return "location denylist"
+        }
+
+        val hasPermission = hasScanResultPermission?.invoke(owner, client) as? Boolean ?: return "scan permission"
+        val hasAssociation = !hasPermission &&
+            (associatedDevices?.get(client) as? Collection<*>)?.any { associated ->
+                (associated as? String)?.equals(address, ignoreCase = true) == true
+            } == true
+        if (!hasPermission && !hasAssociation) return "scan permission"
+
+        val matcher = matchesFilters ?: return "scan filters"
+        val receiver = if (Modifier.isStatic(matcher.modifiers)) null else owner
+        val matches = if (matcher.parameterCount == 3) {
+            matcher.invoke(receiver, client, result, address)
+        } else {
+            matcher.invoke(receiver, client, result)
+        }
+        val matched = when (matches) {
+            is Boolean -> matches
+            null -> false
+            else -> matchResultGetter?.invoke(matches) as? Boolean == true
+        }
+        return if (matched) null else "scan filters"
+    }
+
+    fun dispatchTrackingResult(
+        owner: Any,
+        scanner: Int,
+        address: String,
+        addressType: Int,
+        bytes: ByteArray,
+        txPowerDbm: Int?,
+        rssiDbm: Int,
+        state: Int,
+    ) {
+        val event = checkNotNull(trackingInfoFactory).invoke(
+            owner,
+            scanner,
+            bytes.size,
+            bytes,
+            0,
+            byteArrayOf(),
+            0,
+            state,
+            0,
+            address,
+            addressType,
+            txPowerDbm ?: ScanResult.TX_POWER_NOT_PRESENT,
+            rssiDbm,
+            0,
+        )
+        checkNotNull(trackingInfoDispatcher).invoke(owner, event)
+    }
 
     fun fullBatchDenylist(owner: Any, client: Any): Predicate<ScanResult>? {
         if (!checkNotNull(disavowedLocation).getBoolean(client)) return null
@@ -85,8 +211,34 @@ internal class BluetoothScanDispatch private constructor(
             }
             val fullBatch = runtime.methods(owner, "deliverBatchScan").firstOrNull {
                 it.parameterCount == 2 && it.parameterTypes[1] == Set::class.java && it.returnType == Void.TYPE
-            }
+            }?.accessible()
             val client = fullBatch?.parameterTypes?.firstOrNull()
+            val scannerId = (client?.field("scannerId") ?: client?.field("mScannerId"))
+                ?.takeIf { it.type == Int::class.javaPrimitiveType }
+            val associatedDevices = client?.field("associatedDevices") ?: client?.field("mAssociatedDevices")
+            val permission = runtime.methods(owner, "hasScanResultPermission").firstOrNull {
+                it.parameterCount == 1 && it.parameterTypes[0] == client && it.returnType == Boolean::class.javaPrimitiveType
+            }?.accessible()
+            val filterMatcher = runtime.methods(owner, "matchesFilters").firstOrNull {
+                it.parameterCount == 3 && it.parameterTypes[0] == client &&
+                    it.parameterTypes[1] == ScanResult::class.java && it.parameterTypes[2] == String::class.java &&
+                    it.returnsFilterMatch()
+            }?.accessible() ?: runtime.methods(owner, "matchesFilters").firstOrNull {
+                it.parameterCount == 2 && it.parameterTypes[0] == client &&
+                    it.parameterTypes[1] == ScanResult::class.java && it.returnsFilterMatch()
+            }?.accessible()
+            val matchResultGetter = filterMatcher?.takeIf {
+                it.returnType != Boolean::class.javaPrimitiveType
+            }?.findMatchResultGetter()
+            val trackingFactory = runtime.methods(owner, "createOnTrackAdvFoundLostObject").firstOrNull {
+                it.parameterCount == 13 && it.returnType.name.endsWith("AdvtFilterOnFoundOnLostInfo")
+            }?.accessible()
+            val trackingInfoClass = trackingFactory?.returnType
+            val trackingDispatcher = trackingInfoClass?.let { infoClass ->
+                runtime.methods(owner, "onTrackAdvFoundLost").firstOrNull {
+                    it.parameterCount == 1 && it.parameterTypes[0] == infoClass
+                }?.accessible()
+            }
             val disavowed = (client?.field("hasDisavowedLocation") ?: client?.field("mHasDisavowedLocation"))
                 ?.takeIf { it.type == Boolean::class.javaPrimitiveType }
             val denylist = native.declaringClass.field("mLocationDenylistPredicate")
@@ -94,7 +246,9 @@ internal class BluetoothScanDispatch private constructor(
             val settings = (client?.field("settings") ?: client?.field("mSettings"))
                 ?.takeIf { it.type == ScanSettings::class.java }
             return BluetoothScanDispatch(
-                currentOwner, native, dispatch, { getter?.invoke(it) ?: manager?.get(it) }, regular,
+                currentOwner, native, dispatch, trackingDispatcher,
+                { getter?.invoke(it) ?: manager?.get(it) }, regular,
+                scannerId, associatedDevices, permission, filterMatcher, matchResultGetter, trackingFactory, trackingDispatcher,
                 parseBatch.takeIf { denylist != null }, fullBatch.takeIf { disavowed != null && denylist != null && settings != null },
                 disavowed, denylist, settings,
             )
@@ -104,12 +258,29 @@ internal class BluetoothScanDispatch private constructor(
 
         private fun Method.isGetterOf(type: String): Boolean = parameterCount == 0 && returnType.name == type
 
+        private fun Method.returnsFilterMatch(): Boolean =
+            returnType == Boolean::class.javaPrimitiveType || findMatchResultGetter() != null
+
+        private fun Method.findMatchResultGetter(): Method? =
+            generateSequence(returnType) { it.superclass }
+                .flatMap { it.declaredMethods.asSequence() }
+                .firstOrNull {
+                    it.name == "getMatches" && it.parameterCount == 0 &&
+                        it.returnType == Boolean::class.javaPrimitiveType
+                }
+                ?.accessible()
+
         private fun Method.isScanDispatch(): Boolean =
             returnType == Void.TYPE && parameterTypes.contentEquals(scanSignature)
 
         private fun Method.accessible() = apply { isAccessible = true }
 
-        private fun Class<*>.field(name: String): Field? =
-            runCatching { getDeclaredField(name).apply { isAccessible = true } }.getOrNull()
+        private fun Class<*>.field(name: String): Field? = generateSequence(this) { it.superclass }
+            .mapNotNull { current -> runCatching { current.getDeclaredField(name) }.getOrNull() }
+            .firstOrNull()
+            ?.apply { isAccessible = true }
+
+        private const val AGGRESSIVE_SIGHTINGS = 1
+        private const val STICKY_SIGHTINGS = 4
     }
 }

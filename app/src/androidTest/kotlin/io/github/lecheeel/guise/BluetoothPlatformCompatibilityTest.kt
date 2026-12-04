@@ -21,7 +21,7 @@ import java.util.function.Predicate
 class BluetoothPlatformCompatibilityTest {
     @Test
     fun installedSystemBluetoothStackExposesTheHookedScanDispatchLayout() {
-        assumeTrue("Bluetooth scan dispatch layout is supported on Android 15 and newer", Build.VERSION.SDK_INT >= 35)
+        assumeTrue("Bluetooth scan dispatch layout is supported on Android 14 and newer", Build.VERSION.SDK_INT >= 34)
 
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val bluetoothPackage = context.packageManager.queryIntentServices(
@@ -37,34 +37,38 @@ class BluetoothPlatformCompatibilityTest {
             context.classLoader,
         )
 
-        val adapterClass = loader.loadClass("com.android.bluetooth.btservice.AdapterService")
-        val adapterGetter = adapterClass.declaredMethods.firstOrNull {
-            it.name == "getAdapterService" && Modifier.isStatic(it.modifiers) && it.parameterCount == 0
-        }
-        assertNotNull("AdapterService.getAdapterService()", adapterGetter)
-        assertTrue("AdapterService getter returns its class", adapterGetter?.returnType == adapterClass)
-
-        val controllerClass = loader.loadClass("com.android.bluetooth.le_scan.ScanController")
-        val controllerField = adapterClass.findField("mScanController")
-        assertTrue("AdapterService owns the active ScanController", controllerField.type == controllerClass)
         val resultSignature = arrayOf<Class<*>?>(
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java,
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
             ByteArray::class.java, String::class.java,
         )
-        val directDispatch = controllerClass.findScanDispatch("onScanResult", resultSignature) != null &&
-            controllerClass.findScanDispatch("onScanResultInternal", resultSignature) != null &&
-            runCatching { controllerClass.findField("mScanManager") }.isSuccess
-        val dispatchClass = if (directDispatch) {
-            controllerClass
+        val dispatchClass = if (Build.VERSION.SDK_INT == 34) {
+            loader.loadClass("com.android.bluetooth.gatt.GattService")
         } else {
-            val helperGetter = controllerClass.declaredMethods.firstOrNull {
-                it.name == "getTransitionalScanHelper" && it.parameterCount == 0 &&
-                    it.returnType.name == "com.android.bluetooth.le_scan.TransitionalScanHelper"
+            val adapterClass = loader.loadClass("com.android.bluetooth.btservice.AdapterService")
+            val adapterGetter = adapterClass.declaredMethods.firstOrNull {
+                it.name == "getAdapterService" && Modifier.isStatic(it.modifiers) && it.parameterCount == 0
             }
-            assertNotNull("ScanController scan-helper getter", helperGetter)
-            loader.loadClass("com.android.bluetooth.le_scan.TransitionalScanHelper")
+            assertNotNull("AdapterService.getAdapterService()", adapterGetter)
+            assertTrue("AdapterService getter returns its class", adapterGetter?.returnType == adapterClass)
+
+            val controllerClass = loader.loadClass("com.android.bluetooth.le_scan.ScanController")
+            val controllerField = adapterClass.findField("mScanController")
+            assertTrue("AdapterService owns the active ScanController", controllerField.type == controllerClass)
+            val directDispatch = controllerClass.findScanDispatch("onScanResult", resultSignature) != null &&
+                controllerClass.findScanDispatch("onScanResultInternal", resultSignature) != null &&
+                runCatching { controllerClass.findField("mScanManager") }.isSuccess
+            if (directDispatch) {
+                controllerClass
+            } else {
+                val helperGetter = controllerClass.declaredMethods.firstOrNull {
+                    it.name == "getTransitionalScanHelper" && it.parameterCount == 0 &&
+                        it.returnType.name == "com.android.bluetooth.le_scan.TransitionalScanHelper"
+                }
+                assertNotNull("ScanController scan-helper getter", helperGetter)
+                loader.loadClass("com.android.bluetooth.le_scan.TransitionalScanHelper")
+            }
         }
         println("Android ${Build.VERSION.SDK_INT} Bluetooth service $bluetoothPackage dispatches in ${dispatchClass.name}")
 
@@ -78,18 +82,43 @@ class BluetoothPlatformCompatibilityTest {
         }
         assertNotNull("ScanManager.getRegularScanQueue()", queueGetter)
 
-        val clientClass = dispatchClass.declaredClasses.firstOrNull { it.simpleName == "ScanClient" }
-            ?: loader.loadClass("com.android.bluetooth.le_scan.ScanClient")
+        val fullBatch = dispatchClass.declaredMethods.firstOrNull {
+            it.name == "deliverBatchScan" && it.parameterCount == 2 &&
+                it.parameterTypes[1] == Set::class.java && it.returnType == Void.TYPE
+        }
+        assertNotNull("full batch delivery", fullBatch)
+        val clientClass = checkNotNull(fullBatch).parameterTypes[0]
+        assertTrue("client scanner ID", clientClass.findIntField("scannerId", "mScannerId") != null)
         assertTrue("client disavow-location flag", clientClass.findBooleanField("hasDisavowedLocation", "mHasDisavowedLocation") != null)
         assertTrue("client settings", clientClass.findField("settings", "mSettings").type == ScanSettings::class.java)
+        assertTrue("client device associations", clientClass.findField("associatedDevices", "mAssociatedDevices").type == List::class.java)
         assertTrue("location denylist", dispatchClass.findField("mLocationDenylistPredicate").type == Predicate::class.java)
+
+        val clientMethods = generateSequence(dispatchClass) { it.superclass }.flatMap { it.declaredMethods.asSequence() }
+        assertTrue("scan result permission check", clientMethods.any {
+            it.name == "hasScanResultPermission" && it.parameterCount == 1 &&
+                it.parameterTypes[0] == clientClass && it.returnType == Boolean::class.javaPrimitiveType
+        })
+        assertTrue("scan filter check", clientMethods.any {
+            it.name == "matchesFilters" && it.parameterTypes.size in 2..3 &&
+                it.parameterTypes[0] == clientClass && it.parameterTypes[1] == android.bluetooth.le.ScanResult::class.java &&
+                (it.parameterCount == 2 || it.parameterTypes[2] == String::class.java) &&
+                (it.returnType == Boolean::class.javaPrimitiveType || it.returnType.hasBooleanMatchGetter())
+        })
+
+        val trackingFactory = dispatchClass.declaredMethods.firstOrNull {
+            it.name == "createOnTrackAdvFoundLostObject" && it.parameterCount == 13 &&
+                it.returnType.simpleName == "AdvtFilterOnFoundOnLostInfo"
+        }
+        assertNotNull("found/lost event factory", trackingFactory)
+        assertTrue("found/lost event delivery", clientMethods.any {
+            it.name == "onTrackAdvFoundLost" && it.parameterCount == 1 &&
+                it.parameterTypes[0] == trackingFactory?.returnType
+        })
 
         val batchSignature = arrayOf(Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, ByteArray::class.java)
         assertTrue("batch parser", dispatchClass.declaredMethods.any {
             it.name == "parseBatchScanResults" && it.parameterTypes.contentEquals(batchSignature) && it.returnType == Set::class.java
-        })
-        assertTrue("full batch delivery", dispatchClass.declaredMethods.any {
-            it.name == "deliverBatchScan" && it.parameterCount == 2 && it.parameterTypes[1] == Set::class.java && it.returnType == Void.TYPE
         })
     }
 
@@ -107,4 +136,15 @@ class BluetoothPlatformCompatibilityTest {
 
     private fun Class<*>.findBooleanField(vararg names: String): Field? =
         runCatching { findField(*names) }.getOrNull()?.takeIf { it.type == Boolean::class.javaPrimitiveType }
+
+    private fun Class<*>.findIntField(vararg names: String): Field? =
+        runCatching { findField(*names) }.getOrNull()?.takeIf { it.type == Int::class.javaPrimitiveType }
+
+    private fun Class<*>.hasBooleanMatchGetter(): Boolean =
+        generateSequence(this) { it.superclass }
+            .flatMap { it.declaredMethods.asSequence() }
+            .any {
+                it.name == "getMatches" && it.parameterCount == 0 &&
+                    it.returnType == Boolean::class.javaPrimitiveType
+            }
 }
