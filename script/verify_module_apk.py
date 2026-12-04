@@ -81,7 +81,7 @@ def verify(path, variant=None):
         properties = dict(line.split("=", 1) for line in apk.read("META-INF/xposed/module.prop").decode().splitlines() if "=" in line)
         assert properties["minApiVersion"] == properties["targetApiVersion"] == "102"
         assert properties["staticScope"] == "false"
-        assert properties["autoHotReload"] == "false"
+        assert properties["autoHotReload"] == "true"
         classes = {}
         has_debug_marker = False
         for name in names:
@@ -93,7 +93,7 @@ def verify(path, variant=None):
         descriptor = "L" + entries[0].replace(".", "/") + ";"
         entry = classes[descriptor]
         assert entry[0] == "Lio/github/libxposed/api/XposedModule;", entry
-        assert "<init>" in entry[1] and "onPackageReady" in entry[1], entry
+        assert {"<init>", "onPackageReady", "onHotReloading", "onHotReloaded"}.issubset(entry[1]), entry
         assert not any(name.startswith("Lio/github/libxposed/api/") for name in classes), "Framework API was bundled"
         assert not any(manifest_has(manifest, name) for name in LEGACY_MANIFEST_NAMES), "Legacy module manifest metadata"
         assert "assets/xposed_init" not in names, "Legacy Xposed entry list"

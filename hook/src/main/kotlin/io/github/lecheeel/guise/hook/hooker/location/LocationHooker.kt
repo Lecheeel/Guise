@@ -6,11 +6,18 @@ import android.location.LocationManager
 import android.os.SystemClock
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.util.HookRuntime
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import java.util.function.Consumer
 
-internal class LocationHooker(private val runtime: HookRuntime, private val profile: HookProfiles) {
+internal class LocationHooker(
+    private val runtime: HookRuntime,
+    private val profile: HookProfiles,
+    private val callbacks: MutableSet<Method>,
+) {
     fun install() {
         if (!profile.isLocationAvailable) return
+        callbacks.forEach(::installCallback)
         GnssStatusHooker(runtime).install()
         runtime.after("android.location.LocationManager", "getLastKnownLocation", "getLastLocation") { original, _ ->
             provideLocation(original as? Location)
@@ -40,17 +47,22 @@ internal class LocationHooker(private val runtime: HookRuntime, private val prof
         var current: Class<*>? = type
         while (current != null && current != Any::class.java) {
             current.declaredMethods.filter { method ->
-                method.name in setOf("onLocationChanged", "accept") && !java.lang.reflect.Modifier.isAbstract(method.modifiers)
+                method.name in setOf("onLocationChanged", "accept") && !Modifier.isAbstract(method.modifiers)
             }.forEach { method ->
-                runtime.before(method) { chain ->
-                    chain.args.map { arg -> when (arg) {
-                        is Location -> provideLocation(arg)
-                        is List<*> -> if (arg.all { it is Location }) arg.map { provideLocation(it as Location) } else arg
-                        else -> arg
-                    } }.toTypedArray()
-                }
+                callbacks.add(method)
+                installCallback(method)
             }
             current = current.superclass
+        }
+    }
+
+    private fun installCallback(method: Method) {
+        runtime.before(method) { chain ->
+            chain.args.map { arg -> when (arg) {
+                is Location -> provideLocation(arg)
+                is List<*> -> if (arg.all { it is Location }) arg.map { provideLocation(it as Location) } else arg
+                else -> arg
+            } }.toTypedArray()
         }
     }
 

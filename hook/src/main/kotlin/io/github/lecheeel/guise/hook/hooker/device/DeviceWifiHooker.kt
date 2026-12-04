@@ -13,14 +13,16 @@ import java.util.concurrent.ConcurrentHashMap
 internal class DeviceWifiHooker(
     private val runtime: HookRuntime,
     private val source: DeviceProfileSource,
+    private val serviceLoaders: MutableSet<ClassLoader>,
 ) {
     private val installed = ConcurrentHashMap.newKeySet<Class<*>>()
 
     fun install() {
         attach(runtime)
+        serviceLoaders.forEach { attach(runtime.withClassLoader(it)) }
         runtime.after("com.android.server.SystemServiceManager", "startServiceFromJar", "startService") { original, _ ->
             val loader = original?.javaClass?.classLoader ?: return@after original
-            attach(runtime.withClassLoader(loader))
+            if (serviceLoaders.add(loader)) attach(runtime.withClassLoader(loader))
             original
         }
     }

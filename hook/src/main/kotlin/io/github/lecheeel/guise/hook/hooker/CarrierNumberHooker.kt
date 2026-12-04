@@ -19,6 +19,7 @@ internal class CarrierNumberHooker(private val runtime: HookRuntime, private val
     private var context: Context? = null
 
     fun install() {
+        context = runtime.currentApplication()
         runtime.after("android.app.Application", "attach") { result, chain ->
             (chain.thisObject as? Context)?.takeIf { it.packageName == runtime.packageName }?.let { context = it }
             result

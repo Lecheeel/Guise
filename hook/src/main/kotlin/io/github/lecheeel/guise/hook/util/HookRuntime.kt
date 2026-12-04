@@ -1,8 +1,11 @@
 package io.github.lecheeel.guise.hook.util
 
+import android.app.Application
 import android.util.Log
 import io.github.lecheeel.guise.hook.BuildConfig
 import io.github.libxposed.api.XposedInterface
+import java.lang.reflect.Executable
+import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.concurrent.ConcurrentHashMap
@@ -12,14 +15,20 @@ internal class HookRuntime(
     private val module: XposedInterface,
     val classLoader: ClassLoader,
     val packageName: String,
+    private val previousHooks: MutableMap<Executable, XposedInterface.HookHandle>,
+    private val staticFields: MutableMap<Field, Array<Any?>>,
 ) {
     private val installed = ConcurrentHashMap.newKeySet<Method>()
 
-    fun withClassLoader(loader: ClassLoader) = HookRuntime(module, loader, packageName)
+    fun withClassLoader(loader: ClassLoader) = HookRuntime(module, loader, packageName, previousHooks, staticFields)
 
     fun findClass(name: String): Class<*>? = runCatching {
         Class.forName(name, false, classLoader)
     }.getOrNull()
+
+    fun currentApplication(): Application? = runCatching {
+        findClass("android.app.ActivityThread")?.getMethod("currentApplication")?.invoke(null) as? Application
+    }.getOrNull()?.takeIf { it.packageName == packageName }
 
     fun methods(type: String, vararg names: String): List<Method> {
         val clazz = findClass(type) ?: return emptyList()
@@ -61,6 +70,16 @@ internal class HookRuntime(
     private fun install(method: Method, interceptor: XposedInterface.Hooker) {
         if (!installed.add(method)) return
         try {
+            val previous = previousHooks.remove(method)
+            if (previous != null) {
+                try {
+                    previous.replaceHook(interceptor)
+                    return
+                } catch (error: Exception) {
+                    warn("Cannot replace $method", error)
+                    previous.unhook()
+                }
+            }
             module.hook(method).intercept(interceptor)
         } catch (error: Throwable) {
             installed.remove(method)
@@ -68,14 +87,20 @@ internal class HookRuntime(
         }
     }
 
-    fun setField(target: Any?, type: Class<*>, name: String, value: Any?) {
+    fun setStaticField(type: Class<*>, name: String, value: Any) {
         var current: Class<*>? = type
         while (current != null) {
             val owner = current
             val field = runCatching { owner.getDeclaredField(name) }.getOrNull()
             if (field != null) {
-                runCatching { field.isAccessible = true; field.set(target, value) }
-                    .onFailure { warn("Cannot set ${type.name}.$name", it) }
+                runCatching {
+                    field.isAccessible = true
+                    val original = field.get(null)
+                    field.set(null, value)
+                    staticFields.compute(field) { _, previous ->
+                        arrayOf(if (previous != null) previous[0] else original, value)
+                    }
+                }.onFailure { warn("Cannot set ${type.name}.$name", it) }
                 return
             }
             current = current.superclass

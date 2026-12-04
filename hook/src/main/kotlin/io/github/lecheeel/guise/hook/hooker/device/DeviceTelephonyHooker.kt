@@ -29,6 +29,7 @@ internal class DeviceTelephonyHooker(
 
     fun install() {
         runtime.debug("Installing device telephony hooks")
+        context = runtime.currentApplication()
         runtime.after("android.app.Application", "attach") { result, chain ->
             (chain.thisObject as? Context)?.takeIf { it.packageName == runtime.packageName }?.let {
                 context = it

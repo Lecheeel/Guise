@@ -16,7 +16,7 @@ internal class PropertiesHooker(private val runtime: HookRuntime, private val pr
             Triple("FINGERPRINT", "ro.build.fingerprint", profile.fingerprint),
         )
         values.forEach { (field, _, value) ->
-            if (value != null) runtime.setField(null, Build::class.java, field, value)
+            if (value != null) runtime.setStaticField(Build::class.java, field, value)
         }
         val properties = buildMap {
             values.forEach { (_, key, value) -> if (value != null) put(key, value) }
