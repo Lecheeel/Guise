@@ -13,6 +13,7 @@
 私钥和密码不应提交到 Git。当前本地备份保存在维护者 Windows 账户的 `.codex/private/guise-release-signing/` 下，密码由该账户的 Windows DPAPI 加密；换机或重装系统前需要另行导出可恢复的备份。
 
 工作流执行 R8 优化、代码混淆和资源压缩，按 x86、arm64-v8a、armeabi-v7a 分别构建 APK，只保留英文和简体中文资源。
+AGP 合并依赖与 `app/src/release/baselineProfiles/` 的启动规则。校验脚本检查各 APK 是否包含可直接读取的 ART 配置文件和元数据。[Android Baseline Profile](https://developer.android.com/topic/performance/baselineprofiles/difference-baseline-startup)
 未带 `releaseAbis` 参数的普通 CI 仍生成一个通用 unsigned release APK；正式发布强制要求完整签名配置，缺失时失败。
 
 发布前自动验证：APK v2/v3 签名、证书指纹、独立 ABI 和 ELF 架构、16 KB 对齐、版本号、非 debug 标志、API 102 模块入口及 R8 mapping。

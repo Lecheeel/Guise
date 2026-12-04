@@ -107,6 +107,14 @@ def verify(path, variant=None):
                 assert not has_debug_authority, "Debug API authority must be excluded from Release"
                 assert not has_debug_marker and not any(name.startswith(DEBUG_CLASS_PREFIX) for name in classes), \
                     "Debug API classes must be excluded from Release"
+                assert manifest_has(manifest, "androidx.profileinstaller.ProfileInstallerInitializer"), \
+                    "ProfileInstaller initialization is missing"
+                for name, magic in (("baseline.prof", b"pro\0"), ("baseline.profm", b"prm\0")):
+                    asset = apk.getinfo(f"assets/dexopt/{name}")
+                    assert asset.compress_type == zipfile.ZIP_STORED, f"{name} must be stored for ProfileInstaller"
+                    with apk.open(asset) as profile:
+                        assert profile.read(len(magic)) == magic, f"Invalid {name}"
+                print(f"PASS {path}: ART profile, metadata and ProfileInstaller are bundled")
             print(f"PASS {path}: Debug API packaging matches {variant}")
         print(f"PASS {path}: API 102 entry {entries[0]}, constructor/callback retained, framework API excluded, legacy bridge absent")
 

@@ -1,0 +1,18 @@
+# Guise cold start through the first dashboard frame.
+Lio/github/lecheeel/guise/Application;
+HSLio/github/lecheeel/guise/Application;-><init>()V
+HSLio/github/lecheeel/guise/Application;->onCreate()V
+Lio/github/lecheeel/guise/MainActivity;
+HSLio/github/lecheeel/guise/MainActivity;-><init>()V
+HSLio/github/lecheeel/guise/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSLio/github/lecheeel/guise/MainActivity;->onStart()V
+HSLio/github/lecheeel/guise/injection/ModulesKt;-><clinit>()V
+HSLio/github/lecheeel/guise/hook/ModuleStatus;->initialize(Landroid/content/Context;)V
+HSLio/github/lecheeel/guise/hook/store/impl/SharedPreferenceModuleStore$Hooker;-><init>(Landroid/content/Context;)V
+HSLio/github/lecheeel/guise/ui/theme/AppearancePreferences;-><init>(Landroid/content/Context;)V
+HSLio/github/lecheeel/guise/ui/theme/ThemeKt;->AppTheme(Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+HSLio/github/lecheeel/guise/ui/GuiseAppKt;->GuiseApp(Landroidx/navigation/NavHostController;Landroidx/compose/material3/SnackbarHostState;Landroidx/compose/runtime/Composer;II)V
+HSLio/github/lecheeel/guise/ui/GuiseNavigationKt;->GuiseNavHost(Landroidx/navigation/NavHostController;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+HSLio/github/lecheeel/guise/ui/screen/launch/LaunchScreenKt;->MainScreen(Landroidx/compose/runtime/Composer;I)V
+HSLio/github/lecheeel/guise/ui/screen/launch/LaunchScreenKt;->DeviceProfileCard(ZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
+HSLio/github/lecheeel/guise/ui/screen/launch/LaunchScreenKt;->LaunchScaffold(ZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
