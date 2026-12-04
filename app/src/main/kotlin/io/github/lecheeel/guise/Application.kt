@@ -1,6 +1,11 @@
 package io.github.lecheeel.guise
 
+import android.app.LocaleManager
+import android.os.Build
+import android.os.LocaleList
+import android.os.UserManager
 import android.util.Log
+import androidx.annotation.RequiresApi
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.hook.ModuleStatus
@@ -21,6 +26,10 @@ class Application : AndroidApplication() {
 
     override fun onCreate() {
         super.onCreate()
+
+        if (Build.VERSION.SDK_INT >= 33 && getSystemService(UserManager::class.java)?.isUserUnlocked == true) {
+            removeRetiredAppLanguage()
+        }
 
         Log.d(TAG, "uid: $MY_USER_ID")
         Log.d(TAG, "module_active: ${ModuleStatus.isModuleActive}")
@@ -45,6 +54,14 @@ class Application : AndroidApplication() {
             },
             onDisconnected = FrameworkClient::onFrameworkDisconnected,
         )
+    }
+
+    @RequiresApi(33)
+    private fun removeRetiredAppLanguage() {
+        val manager = getSystemService(LocaleManager::class.java) ?: return
+        val locales = manager.applicationLocales
+        val retained = (0 until locales.size()).mapNotNull { locales[it]?.takeUnless { locale -> locale.language == "ar" } }
+        if (retained.size != locales.size()) manager.applicationLocales = LocaleList(*retained.toTypedArray())
     }
 
     companion object {

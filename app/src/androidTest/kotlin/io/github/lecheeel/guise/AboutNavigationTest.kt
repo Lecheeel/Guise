@@ -90,7 +90,7 @@ class AboutNavigationTest {
     fun appLanguageOpensAndroidSettingsForTheInstalledPackage() {
         val localeConfig = LocaleConfig(compose.activity)
         assertEquals(LocaleConfig.STATUS_SUCCESS, localeConfig.status)
-        assertEquals(setOf("en", "zh-CN", "ja", "ar"), localeConfig.supportedLocales?.toLanguageTags()?.split(',')?.toSet())
+        assertEquals(setOf("en", "zh-CN", "ja"), localeConfig.supportedLocales?.toLanguageTags()?.split(',')?.toSet())
 
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val filter = IntentFilter(Settings.ACTION_APP_LOCALE_SETTINGS).apply {
