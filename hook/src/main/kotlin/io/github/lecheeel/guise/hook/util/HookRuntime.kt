@@ -97,10 +97,11 @@ internal class HookRuntime(
             if (field != null) {
                 runCatching {
                     field.isAccessible = true
-                    val original = field.get(null)
-                    field.set(null, value)
                     staticFields.compute(field) { _, previous ->
-                        arrayOf(if (previous != null) previous[0] else original, value)
+                        val current = field.get(null)
+                        val original = if (previous != null && current == previous[1]) previous[0] else current
+                        field.set(null, value)
+                        arrayOf(original, value)
                     }
                 }.onFailure { warn("Cannot set ${type.name}.$name", it) }
                 return

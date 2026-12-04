@@ -151,24 +151,29 @@ class HookEntry : XposedModule() {
         (saved?.getOrNull(2) as? Array<*>)?.filterIsInstance<ClassLoader>()?.let(wifiServiceLoaders::addAll)
         (saved?.getOrNull(3) as? Array<*>)?.filterIsInstance<Method>()?.let(locationCallbacks::addAll)
         initialConfiguration = saved?.getOrNull(5) as? String
+        val inheritedFields = (saved?.getOrNull(4) as? Map<*, *>)?.entries.orEmpty().mapNotNull { (key, record) ->
+            val field = key as? Field ?: return@mapNotNull null
+            val values = (record as? Array<*>)?.takeIf { it.size == 2 } ?: return@mapNotNull null
+            field to arrayOf(values[0], values[1])
+        }
+        inheritedFields.forEach { (field, previous) -> staticFields[field] = previous }
         for (handle in param.oldHookHandles) {
             previousHooks.put(handle.executable, handle)?.unhook()
         }
         try {
-            val originalFields = saved?.getOrNull(4) as? Map<*, *>
-            originalFields?.forEach { (key, record) ->
-                val field = key as? Field ?: return@forEach
-                val values = record as? Array<*> ?: return@forEach
-                runCatching {
-                    if (field.get(null) == values[1]) field.set(null, values[0])
-                }.onFailure { log(Log.WARN, "GuiseHook", "Could not restore ${field.name}", it) }
-            }
             if (systemProcess) installSystem(systemLoader ?: ClassLoader.getSystemClassLoader())
             packages?.forEach { (name, loader) ->
                 if (name is String && loader is ClassLoader) installPackage(name, loader)
             }
-            log(Log.INFO, "GuiseHook", "Hot reloaded Guise in $processName (PID ${Process.myPid()})")
         } finally {
+            // Installation replaces records for fields it still owns. Restore only retired fields.
+            inheritedFields.forEach { (field, previous) ->
+                if (staticFields.remove(field, previous)) {
+                    runCatching {
+                        if (field.get(null) == previous[1]) field.set(null, previous[0])
+                    }.onFailure { log(Log.WARN, "GuiseHook", "Could not restore ${field.name}", it) }
+                }
+            }
             previousHooks.forEach { (method, handle) ->
                 if (previousHooks.remove(method, handle)) {
                     runCatching { handle.unhook() }
@@ -177,6 +182,7 @@ class HookEntry : XposedModule() {
             }
             initialConfiguration = null
         }
+        log(Log.INFO, "GuiseHook", "Hot reloaded Guise in $processName (PID ${Process.myPid()})")
     }
 
     private fun runtime(loader: ClassLoader, name: String) = HookRuntime(this, loader, name, previousHooks, staticFields)
