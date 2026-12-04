@@ -2,10 +2,12 @@ package io.github.lecheeel.guise.hook.store.impl
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
+import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.lecheeel.guise.hook.profile.changedApprovedAppProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.PendingAppReloads
@@ -21,13 +23,15 @@ object SharedPreferenceModuleStore {
     private const val CONFIGURATION_KEY = "@configuration"
     private const val RELOAD_GENERATION = "app_reload_generation"
     private const val RELOAD_PACKAGES = "app_reload_packages"
+    private const val VIRTUAL_CAMERA = "virtual_camera"
     private val lock = Any()
 
     /** Local storage remains the source of truth when the framework service is unavailable. */
     class Hooker(context: Context) : ModuleStore.Hooker() {
         private val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
         private val frameworkPrefs by lazy { context.getSharedPreferences(FRAMEWORK_STATE, Context.MODE_PRIVATE) }
-        private val state = MutableStateFlow(read(prefs))
+        private val state = MutableStateFlow(read(prefs).copy(virtualCamera = frameworkPrefs.getString(VIRTUAL_CAMERA, null)
+            ?.let { Json.decodeFromString<VirtualCameraSession>(it) }))
         override val configuration = state.asStateFlow()
 
         override val configuredPackages: Set<String>
@@ -54,22 +58,28 @@ object SharedPreferenceModuleStore {
         }
 
         override fun updateConfiguration(transform: (ModuleConfiguration) -> ModuleConfiguration) = synchronized(lock) {
-            val current = read(prefs)
+            val current = read(prefs).copy(virtualCamera = state.value.virtualCamera)
             val updated = transform(current)
             check(current.environmentReplay == null ||
                 (updated.profile == current.profile && updated.overrides == current.overrides)) {
                 "Application profiles are locked during environment replay"
             }
-            val json = Json.encodeToString(updated)
+            val json = Json.encodeToString(updated.copy(virtualCamera = null))
             check(prefs.edit().clear().putString(CONFIGURATION_KEY, json).commit()) { "Could not save configuration" }
             state.value = updated
             Unit
         }
 
+        override fun setVirtualCamera(session: VirtualCameraSession?) = synchronized(lock) {
+            val json = session?.let { Json.encodeToString(it) }
+            check(frameworkPrefs.edit().putString(VIRTUAL_CAMERA, json).commit()) { "Could not save virtual camera session" }
+            state.value = state.value.copy(virtualCamera = session)
+        }
+
         override fun synchronize(service: XposedService): PendingAppReloads = synchronized(lock) {
             val remote = service.getRemotePreferences(NAME)
             val values = remote.all
-            val current = read(prefs)
+            val current = read(prefs).copy(virtualCamera = state.value.virtualCamera)
             val previous = try {
                 values.takeIf { it.isNotEmpty() }?.let(::read)
             } catch (_: SerializationException) {
@@ -78,8 +88,10 @@ object SharedPreferenceModuleStore {
             var pending = pendingAppReloads()
             if (previous == current && CONFIGURATION_KEY in values) return@synchronized pending
 
+            val camera = current.virtualCamera
             if (previous == null || previous.profile != current.profile ||
                 previous.scope != current.scope || previous.overrides != current.overrides ||
+                previous.virtualCamera != camera ||
                 (previous.environmentReplay == null) != (current.environmentReplay == null)
             ) {
                 val changed = changedApprovedAppProfiles(service.scope.toSet(), previous, current)
@@ -91,6 +103,10 @@ object SharedPreferenceModuleStore {
             }
             val editor = remote.edit().clear().putString(CONFIGURATION_KEY, Json.encodeToString(current))
             check(editor.commit()) { "Could not synchronize configuration to Xposed" }
+            previous?.virtualCamera?.remoteFile?.takeUnless { it == camera?.remoteFile }?.let { file ->
+                runCatching { service.deleteRemoteFile(file) }
+                    .onFailure { Log.w("GuiseService", "Could not delete inactive camera media", it) }
+            }
             pending
         }
 
@@ -120,7 +136,9 @@ object SharedPreferenceModuleStore {
     }
 
     class Hooked(private val prefs: SharedPreferences) : ModuleStore.Hooked() {
-        override fun get(packageName: String) = read(prefs).effectiveProfile(packageName)
+        internal fun configuration() = read(prefs)
+
+        override fun get(packageName: String) = configuration().effectiveProfile(packageName)
         override fun isEnabled(packageName: String) = get(packageName).isAvailable
     }
 

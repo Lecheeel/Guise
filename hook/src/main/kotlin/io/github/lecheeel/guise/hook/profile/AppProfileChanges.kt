@@ -6,5 +6,6 @@ fun changedApprovedAppProfiles(
     current: ModuleConfiguration,
 ): Set<String> = approved.filterTo(mutableSetOf()) { packageName ->
     AppScope.supports(packageName) &&
-        (previous == null || previous.effectiveProfile(packageName) != current.effectiveProfile(packageName))
+        (previous == null || previous.effectiveProfile(packageName) != current.effectiveProfile(packageName) ||
+            previous.cameraFor(packageName) != current.cameraFor(packageName))
 }

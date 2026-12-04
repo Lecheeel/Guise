@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.debug
 
 import android.content.Context
+import android.net.Uri
 import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
@@ -8,6 +9,7 @@ import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.client.deviceScopePackages
 import io.github.lecheeel.guise.client.requiredDeviceScopes
+import io.github.lecheeel.guise.data.camera.VirtualCameraSettings
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
 import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
@@ -16,6 +18,7 @@ import io.github.lecheeel.guise.data.repository.profile.NetworkType
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
+import io.github.lecheeel.guise.hook.profile.CameraMediaType
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
@@ -36,6 +39,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import org.koin.core.context.GlobalContext
+import java.io.File
 
 private val packageNamePattern = Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)*")
 
@@ -52,6 +56,7 @@ internal data class DebugRequest(
     val offset: Int = 0,
     val limit: Int = 50,
     val recordId: String? = null,
+    val mediaName: String? = null,
 ) {
     fun targetPackage(): String {
         require(packageName != null && packageNamePattern.matches(packageName)) { "A valid packageName is required" }
@@ -120,6 +125,9 @@ internal object DebugApi {
         }
         "settings.effective" -> effective(request.targetPackage())
         "replay.get" -> replayState()
+        "camera.get", "camera.target", "camera.image", "camera.video", "camera.pattern", "camera.start", "camera.stop",
+        "camera.clear-target" ->
+            camera(request)
         "replay.start", "replay.stop" -> {
             val id = requireNotNull(request.recordId) { "A record ID is required" }
             val playback = GlobalContext.get().get<EnvironmentPlayback>()
@@ -140,6 +148,34 @@ internal object DebugApi {
         } ?: JsonNull
         "reload.request" -> reload(request.pid)
         else -> throw IllegalArgumentException("Unknown method: ${request.method}")
+    }
+
+    private fun camera(request: DebugRequest): JsonElement = runBlocking {
+        val settings = GlobalContext.get().get<VirtualCameraSettings>()
+        val apply = when (request.method) {
+            "camera.target" -> { settings.selectTarget(request.targetPackage()); null }
+            "camera.clear-target" -> { settings.selectTarget(null); null }
+            "camera.image", "camera.video" -> {
+                val context = GlobalContext.get().get<Context>()
+                val name = requireNotNull(request.mediaName) { "A media filename is required" }
+                require(name.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]{0,119}"))) { "Invalid media filename" }
+                val type = if (request.method == "camera.video") CameraMediaType.VIDEO else CameraMediaType.IMAGE
+                settings.selectMedia(Uri.fromFile(File(File(context.cacheDir, "camera-debug"), name)), type)
+                null
+            }
+            "camera.pattern" -> { settings.useTestPattern(); null }
+            "camera.start" -> settings.start()
+            "camera.stop" -> settings.stop()
+            else -> null
+        }
+        val source = settings.selection.value
+        buildJsonObject {
+            put("targetPackage", source.packageName?.let(::JsonPrimitive) ?: JsonNull)
+            put("mediaName", source.mediaName?.let(::JsonPrimitive) ?: JsonNull)
+            put("mediaType", source.mediaType.name)
+            put("session", Json.encodeToJsonElement(store.configuration.value.virtualCamera))
+            apply?.let { put("applyStatus", it.name) }
+        }
     }
 
     private fun replayState(apply: ProfileApplyStatus? = null) = buildJsonObject {

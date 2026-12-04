@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Process
 import android.util.Log
 import io.github.lecheeel.guise.hook.hooker.*
+import io.github.lecheeel.guise.hook.hooker.camera.VirtualCameraHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceCellHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceGnssMeasurementsHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceProfileSource
@@ -38,6 +39,8 @@ class HookEntry : XposedModule() {
     private var profileSource: DeviceProfileSource? = null
     private var initialConfiguration: String? = null
     private var timezoneOverride: TimezoneHooker? = null
+    private var virtualCamera: VirtualCameraHooker? = null
+    private var inheritedCameraState: Any? = null
     private val packageLoaders = ConcurrentHashMap<String, ClassLoader>()
     private val wifiServiceLoaders = ConcurrentHashMap.newKeySet<ClassLoader>()
     private val locationCallbacks = ConcurrentHashMap.newKeySet<Method>()
@@ -116,12 +119,17 @@ class HookEntry : XposedModule() {
     }
 
     private fun installApp(runtime: HookRuntime, previousTimezone: TimezoneHooker?) {
-        val profiles = runCatching {
-            SharedPreferenceModuleStore.Hooked(getRemotePreferences(SharedPreferenceModuleStore.NAME)).get(runtime.packageName)
+        val configuration = runCatching {
+            SharedPreferenceModuleStore.Hooked(getRemotePreferences(SharedPreferenceModuleStore.NAME)).configuration()
         }.getOrElse {
             runtime.warn("Cannot load profiles for ${runtime.packageName}", it)
             return
         }
+        runCatching {
+            VirtualCameraHooker(runtime, configuration.cameraFor(runtime.packageName), ::openRemoteFile, inheritedCameraState)
+                .also { virtualCamera = it }.install()
+        }.onFailure { runtime.warn("Cannot install virtual camera hooks", it) }
+        val profiles = configuration.effectiveProfile(runtime.packageName)
         profiles.activeAppHooks().forEach { feature ->
             runCatching {
                 when (feature) {
@@ -146,11 +154,12 @@ class HookEntry : XposedModule() {
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
         if (profileSource?.stopForReload() == false) return false
+        virtualCamera?.stopVideo()
         // Only platform classes and plain values may cross the module classloader boundary.
         param.setSavedInstanceState(arrayOf(
             systemLoader, HashMap(packageLoaders), wifiServiceLoaders.toTypedArray(),
             locationCallbacks.toTypedArray(), HashMap(staticFields), profileSource?.configurationJson,
-            timezoneOverride?.state,
+            timezoneOverride?.state, virtualCamera?.reloadState,
         ))
         return true
     }
@@ -163,6 +172,7 @@ class HookEntry : XposedModule() {
         (saved?.getOrNull(2) as? Array<*>)?.filterIsInstance<ClassLoader>()?.let(wifiServiceLoaders::addAll)
         (saved?.getOrNull(3) as? Array<*>)?.filterIsInstance<Method>()?.let(locationCallbacks::addAll)
         initialConfiguration = saved?.getOrNull(5) as? String
+        inheritedCameraState = saved?.getOrNull(7)
         val inheritedFields = (saved?.getOrNull(4) as? Map<*, *>)?.entries.orEmpty().mapNotNull { (key, record) ->
             val field = key as? Field ?: return@mapNotNull null
             val values = (record as? Array<*>)?.takeIf { it.size == 2 } ?: return@mapNotNull null
@@ -207,6 +217,7 @@ class HookEntry : XposedModule() {
                 }
             }
             initialConfiguration = null
+            inheritedCameraState = null
         }
         log(Log.INFO, "GuiseHook", "Hot reloaded Guise in $processName (PID ${Process.myPid()})")
     }

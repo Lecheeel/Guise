@@ -7,4 +7,5 @@
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="guise.framework.xml" />
+    <exclude domain="sharedpref" path="guise.virtual-camera.xml" />
 </full-backup-content>

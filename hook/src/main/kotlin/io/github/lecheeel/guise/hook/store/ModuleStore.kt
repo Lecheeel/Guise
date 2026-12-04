@@ -4,6 +4,7 @@ import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
+import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,6 +26,7 @@ abstract class ModuleStore {
         abstract fun setAppScope(scope: AppScope)
         abstract fun setDeviceProfile(device: DeviceProfile)
         abstract fun updateConfiguration(transform: (ModuleConfiguration) -> ModuleConfiguration)
+        abstract fun setVirtualCamera(session: VirtualCameraSession?)
         abstract fun pendingAppReloads(): PendingAppReloads
         abstract fun synchronize(service: XposedService): PendingAppReloads
         abstract fun completeAppReloads(generation: Long, packages: Set<String>)

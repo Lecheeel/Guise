@@ -26,6 +26,7 @@ import io.github.lecheeel.guise.ui.screen.launch.ProfileBackupRoute
 import io.github.lecheeel.guise.ui.screen.launch.SettingsRoute
 import io.github.lecheeel.guise.ui.screen.launch.ThemeColorRoute
 import io.github.lecheeel.guise.ui.screen.launch.UpdatesRoute
+import io.github.lecheeel.guise.ui.screen.launch.VirtualCameraRoute
 import io.github.lecheeel.guise.ui.screen.launch.home.HomeRoute
 import io.github.lecheeel.guise.ui.screen.profile.AppProfileReviseRoute
 import io.github.lecheeel.guise.ui.screen.profile.DefaultProfileRoute
@@ -47,6 +48,7 @@ import kotlinx.serialization.Serializable
 @Serializable internal data object ProfileBackupDestination
 @Serializable internal data object FrameworkDiagnosticsDestination
 @Serializable internal data object UpdatesDestination
+@Serializable internal data object VirtualCameraDestination
 @Serializable internal data object EnvironmentDestination
 @Serializable internal data class EnvironmentDetailDestination(val recordId: String)
 @Serializable internal data object AppScopeDestination
@@ -93,6 +95,7 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         composable<ProfileBackupDestination> { ProfileBackupRoute() }
         composable<FrameworkDiagnosticsDestination> { FrameworkDiagnosticsRoute() }
         composable<UpdatesDestination> { UpdatesRoute() }
+        composable<VirtualCameraDestination> { VirtualCameraRoute() }
         composable<EnvironmentDestination> { EnvironmentRoute() }
         composable<EnvironmentDetailDestination> { EnvironmentDetailRoute(it.toRoute<EnvironmentDetailDestination>().recordId) }
         composable<AppScopeDestination> { AppScopeRoute() }

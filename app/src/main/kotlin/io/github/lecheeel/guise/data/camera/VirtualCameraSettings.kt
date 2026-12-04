@@ -1,0 +1,185 @@
+package io.github.lecheeel.guise.data.camera
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.media.MediaExtractor
+import android.net.Uri
+import android.os.Build
+import android.provider.OpenableColumns
+import androidx.annotation.RequiresApi
+import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.hook.hooker.camera.findCameraVideoTrack
+import io.github.lecheeel.guise.hook.profile.CameraMediaType
+import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
+import io.github.lecheeel.guise.hook.store.ModuleStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+
+internal data class CameraSelection(
+    val packageName: String?,
+    val mediaId: String?,
+    val mediaName: String?,
+    val mediaType: CameraMediaType,
+)
+
+internal class VirtualCameraSettings(private val context: Context, private val store: ModuleStore.Hooker) {
+    private val prefs = context.getSharedPreferences("guise.virtual-camera", Context.MODE_PRIVATE)
+    private val mutex = Mutex()
+    private val state = MutableStateFlow(CameraSelection(
+        prefs.getString(TARGET, null), prefs.getString(MEDIA_ID, null), prefs.getString(MEDIA_NAME, null),
+        if (prefs.getBoolean(VIDEO, false)) CameraMediaType.VIDEO else CameraMediaType.IMAGE,
+    ))
+    val selection = state.asStateFlow()
+
+    suspend fun selectTarget(packageName: String?) = edit {
+        if (packageName != null) {
+            VirtualCameraSession(packageName)
+            context.packageManager.getPackageUid(packageName, 0)
+        }
+        save(state.value.copy(packageName = packageName))
+    }
+
+    suspend fun selectMedia(uri: Uri, type: CameraMediaType) = edit {
+        val id = UUID.randomUUID().toString().replace("-", "")
+        val destination = localMedia(id, type)
+        check(destination.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
+        try {
+            when (type) {
+                CameraMediaType.IMAGE -> saveImage(uri, destination)
+                CameraMediaType.VIDEO -> saveVideo(uri, destination)
+            }
+            replaceMedia(state.value.copy(mediaId = id, mediaName = mediaName(uri), mediaType = type))
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+    }
+
+    suspend fun useTestPattern() = edit {
+        replaceMedia(state.value.copy(mediaId = null, mediaName = null, mediaType = CameraMediaType.IMAGE))
+    }
+
+    suspend fun start() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val selection = state.value
+            val target = checkNotNull(selection.packageName) { "Choose a camera target first" }
+            context.packageManager.getPackageUid(target, 0)
+            FrameworkClient.setVirtualCamera(
+                store, context.packageManager, VirtualCameraSession(target, selection.mediaId, selection.mediaType),
+                selection.mediaId?.let { localMedia(it, selection.mediaType) },
+            )
+        }
+    }
+
+    suspend fun stop() = withContext(Dispatchers.IO) {
+        mutex.withLock { FrameworkClient.setVirtualCamera(store, context.packageManager, null) }
+    }
+
+    private suspend fun edit(change: () -> Unit) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            check(store.configuration.value.virtualCamera == null) { "Stop the virtual camera before editing it" }
+            change()
+        }
+    }
+
+    private fun replaceMedia(next: CameraSelection) {
+        val previous = state.value
+        save(next)
+        previous.mediaId?.takeUnless { it == next.mediaId }?.let { localMedia(it, previous.mediaType).delete() }
+    }
+
+    private fun save(next: CameraSelection) {
+        check(prefs.edit().putString(TARGET, next.packageName).putString(MEDIA_ID, next.mediaId)
+            .putString(MEDIA_NAME, next.mediaName).putBoolean(VIDEO, next.mediaType == CameraMediaType.VIDEO)
+            .commit()) { "Could not save camera selection" }
+        state.value = next
+    }
+
+    private fun localMedia(id: String, type: CameraMediaType): File =
+        VirtualCameraSession.localMedia(context.noBackupFilesDir, id, type)
+
+    private fun mediaName(uri: Uri): String? = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0)?.take(160) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.take(160)
+
+    private fun saveImage(uri: Uri, destination: File) {
+        val image = decodeImage(uri)
+        try {
+            destination.outputStream().use { output ->
+                check(image.compress(Bitmap.CompressFormat.JPEG, 92, output)) { "Could not encode camera image" }
+            }
+        } finally {
+            image.recycle()
+        }
+    }
+
+    private fun saveVideo(uri: Uri, destination: File) {
+        val stream = requireNotNull(context.contentResolver.openInputStream(uri))
+        stream.use { input ->
+            destination.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_VIDEO_BYTES) { "Camera video is over 100 MiB" }
+                    output.write(buffer, 0, count)
+                }
+            }
+        }
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(destination.absolutePath)
+            findCameraVideoTrack(extractor)
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun decodeImage(uri: Uri): Bitmap {
+        if (Build.VERSION.SDK_INT >= 28) return decodeModernImage(uri)
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val longestSide = maxOf(bounds.outWidth, bounds.outHeight)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid camera image" }
+        val options = BitmapFactory.Options().apply {
+            while (longestSide / inSampleSize.coerceAtLeast(1) > MAX_SIDE) {
+                inSampleSize = inSampleSize.coerceAtLeast(1) * 2
+            }
+        }
+        return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: throw IllegalArgumentException("Could not decode camera image")
+    }
+
+    @RequiresApi(28)
+    private fun decodeModernImage(uri: Uri): Bitmap {
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val (width, height) = info.size.run { width to height }
+            val scale = minOf(1.0, MAX_SIDE.toDouble() / maxOf(width, height))
+            decoder.setTargetSize((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }
+
+    private companion object {
+        const val TARGET = "target"
+        const val MEDIA_ID = "media_id"
+        const val MEDIA_NAME = "media_name"
+        const val VIDEO = "video"
+        const val MAX_SIDE = 1600
+        const val MAX_VIDEO_BYTES = 100L * 1024 * 1024
+    }
+}

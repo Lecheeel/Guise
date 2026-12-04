@@ -7,6 +7,7 @@ import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.profile.ScopeMode
+import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.lecheeel.guise.hook.profile.changedApprovedAppProfiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,6 +51,17 @@ class AppReloadPlanTest {
     fun deviceOnlyChangesDoNotScheduleAppReloads() {
         val after = before.copy(device = DeviceProfile(enabled = true, profile = HookProfiles(wifiSsid = "test")))
         assertEquals(emptySet<String>(), changedApprovedAppProfiles(approved, before, after))
+    }
+
+    @Test
+    fun virtualCameraReloadsOnlyTheApprovedTargetOnStartAndStop() {
+        val target = "com.example.app"
+        val stopped = before.copy(scope = AppScope(allowlist = emptySet()))
+        val started = stopped.copy(virtualCamera = VirtualCameraSession(target))
+        assertEquals(setOf(target), changedApprovedAppProfiles(approved, stopped, started))
+        assertEquals(setOf(target), changedApprovedAppProfiles(approved, started, stopped))
+        assertEquals(emptySet<String>(), changedApprovedAppProfiles(approved - target, stopped, started))
+        assertEquals(stopped.effectiveProfile(target), started.effectiveProfile(target))
     }
 
     @Test

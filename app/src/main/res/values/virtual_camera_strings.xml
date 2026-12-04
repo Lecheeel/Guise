@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="virtual_camera_title">Virtual camera</string>
+    <string name="virtual_camera_running">Started</string>
+    <string name="virtual_camera_stopped">Stopped</string>
+    <string name="virtual_camera_target">Target app</string>
+    <string name="virtual_camera_choose_target">Choose target app</string>
+    <string name="virtual_camera_source">Source</string>
+    <string name="virtual_camera_pattern">Test pattern</string>
+    <string name="virtual_camera_image">Local image</string>
+    <string name="virtual_camera_choose_image">Choose image</string>
+    <string name="virtual_camera_start">Start virtual camera</string>
+    <string name="virtual_camera_stop">Stop virtual camera</string>
+    <string name="virtual_camera_approve_target">Request framework approval</string>
+    <string name="virtual_camera_search">Search by name or package</string>
+    <string name="virtual_camera_error">Could not update the virtual camera.</string>
+    <string name="virtual_camera_video">Local video</string>
+    <string name="virtual_camera_choose_video">Choose video</string>
+    <string name="virtual_camera_outputs">Local video loops silently. The target app still needs Android camera permission. Supports Camera2 YUV and JPEG images and Camera1 NV21 and JPEG callbacks. Direct Surface previews and recording use the device camera.</string>
+</resources>

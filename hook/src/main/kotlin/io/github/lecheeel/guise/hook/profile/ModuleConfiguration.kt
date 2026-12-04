@@ -31,6 +31,7 @@ data class ModuleConfiguration(
     val overrides: Map<String, HookProfiles> = emptyMap(),
     val device: DeviceProfile = DeviceProfile(),
     val environmentReplay: EnvironmentReplay? = null,
+    val virtualCamera: VirtualCameraSession? = null,
 ) {
     // With no explicit allowlist, old per-app profiles retain their original scope.
     val allowedPackages: Set<String> get() = scope.allowlist ?: overrides.keys
@@ -53,6 +54,8 @@ data class ModuleConfiguration(
     fun hasEffectiveProfile(packageName: String): Boolean = environmentReplay == null && hasConfiguredProfile(packageName)
 
     fun hasConfiguredProfile(packageName: String): Boolean = profileInScope(packageName).isAvailable
+
+    fun cameraFor(packageName: String): VirtualCameraSession? = virtualCamera?.takeIf { it.packageName == packageName }
 }
 
 @Serializable

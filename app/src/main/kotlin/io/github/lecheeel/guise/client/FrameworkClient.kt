@@ -1,12 +1,14 @@
 package io.github.lecheeel.guise.client
 
 import android.content.pm.PackageManager
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.PendingAppReloads
 import io.github.libxposed.service.HookedTarget
@@ -27,6 +29,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import java.io.File
 
 /** Public framework API; scope approval belongs to the framework's own UI. */
 object FrameworkClient {
@@ -71,7 +74,8 @@ object FrameworkClient {
         if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
         val result = applyRunningProfiles(store, service, packageManager, pending)
         if (ModuleStatus.service === service &&
-            !after.effectiveProfile(packageName).isAvailable && before.effectiveProfile(packageName).isAvailable
+            !after.effectiveProfile(packageName).isAvailable && before.effectiveProfile(packageName).isAvailable &&
+            after.cameraFor(packageName) == null
         ) {
             // A process already in memory needs to retire its hooks before scope is removed.
             runCatching { service.removeScope(listOf(packageName)) }
@@ -94,6 +98,42 @@ object FrameworkClient {
         if (service == null && before != after) activityLog.record(FrameworkEventKind.PROFILES_SAVED_LOCALLY)
         val pending = service?.let { synchronize(store, it) }
         scopeRequests?.onAllowlistSaved(newlyEffectiveAllowlistedApps(before, after))
+        if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+        applyRunningProfiles(store, service, packageManager, pending)
+    }
+
+    internal suspend fun setVirtualCamera(
+        store: ModuleStore.Hooker,
+        packageManager: PackageManager,
+        session: VirtualCameraSession?,
+        media: File? = null,
+    ): ProfileApplyStatus = profileMutation.withLock {
+        val service = ModuleStatus.service
+        val before = store.configuration.value.virtualCamera
+        if (session != null) {
+            check(before == null) { "The virtual camera is already running" }
+            check(service != null && session.packageName in service.scope) { "Approve the camera target in the framework first" }
+            val remoteFile = session.remoteFile
+            if (remoteFile != null) {
+                checkNotNull(media)
+                try {
+                    media.inputStream().use { input ->
+                        ParcelFileDescriptor.AutoCloseOutputStream(service.openRemoteFile(remoteFile)).use { output ->
+                            output.channel.truncate(0)
+                            input.copyTo(output)
+                            output.fd.sync()
+                        }
+                    }
+                } catch (error: Exception) {
+                    runCatching { service.deleteRemoteFile(remoteFile) }.onFailure {
+                        Log.w("GuiseService", "Could not delete an incomplete camera media file", it)
+                    }
+                    throw error
+                }
+            }
+        }
+        store.setVirtualCamera(session)
+        val pending = service?.let { synchronize(store, it) }
         if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
         applyRunningProfiles(store, service, packageManager, pending)
     }

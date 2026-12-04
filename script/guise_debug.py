@@ -15,11 +15,13 @@ from pathlib import Path
 AUTHORITY = "io.github.lecheeel.guise.debug.api"
 APP_ACTIONS = ("apps.launch", "apps.restart", "apps.stop", "apps.details", "apps.clear-data")
 PACKAGE_METHODS = ("apps.get", "profiles.get", "profiles.put", "profiles.clear", "settings.effective",
-                   "scope.request", *APP_ACTIONS)
+                   "scope.request", "camera.target", *APP_ACTIONS)
 LIST_METHODS = ("apps.list", "profiles.list", "profiles.options", "scope.list")
 SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put", "device.get", "device.put")
 RELOAD_METHODS = ("reload.targets", "reload.request")
 REPLAY_METHODS = ("replay.get", "replay.start", "replay.stop")
+CAMERA_MEDIA_METHODS = ("camera.image", "camera.video")
+CAMERA_METHODS = ("camera.get", "camera.start", "camera.stop", "camera.pattern", "camera.clear-target", *CAMERA_MEDIA_METHODS)
 
 
 def find_adb():
@@ -105,7 +107,7 @@ def main():
     parser.add_argument("--root", action="store_true", help="run apps.clear-data via su on a rooted test device")
     parser.add_argument("method", choices=(
         "status", "framework.diagnostics", "framework.work", *PACKAGE_METHODS, *LIST_METHODS,
-        *SETTINGS_METHODS, *RELOAD_METHODS, *REPLAY_METHODS,
+        *SETTINGS_METHODS, *RELOAD_METHODS, *REPLAY_METHODS, *CAMERA_METHODS,
     ))
     parser.add_argument("package", nargs="?", help="target Android package name")
     parser.add_argument("--profile", type=Path, help="UTF-8 JSON file for profiles.put or settings.profile.put")
@@ -117,6 +119,7 @@ def main():
     parser.add_argument("--limit", type=int, help="list page size (default: 50, max: 100)")
     parser.add_argument("--pid", type=int, help="running Guise target process from reload.targets")
     parser.add_argument("--record", help="saved environment record ID for replay.start or replay.stop")
+    parser.add_argument("--media", help="filename in the Debug app cache/camera-debug directory")
     args = parser.parse_args()
     if args.root and args.method != "apps.clear-data":
         parser.error("--root applies to apps.clear-data")
@@ -132,6 +135,8 @@ def main():
         parser.error("Specify a positive --pid for reload.request")
     if (args.method in ("replay.start", "replay.stop")) != bool(args.record):
         parser.error("Specify --record for replay.start or replay.stop")
+    if (args.method in CAMERA_MEDIA_METHODS) != bool(args.media):
+        parser.error("Specify --media for camera.image or camera.video")
     if args.kind is not None and args.method not in ("apps.list", "profiles.options"):
         parser.error("--kind applies to apps.list and profiles.options")
     if args.method == "profiles.options" and args.kind is None:
@@ -142,7 +147,7 @@ def main():
         parser.error("--offset and --limit apply to list methods")
 
     request = {"method": args.method}
-    for key, value in (("packageName", args.package), ("pid", args.pid), ("recordId", args.record),
+    for key, value in (("packageName", args.package), ("pid", args.pid), ("recordId", args.record), ("mediaName", args.media),
                        ("kind", args.kind), ("query", args.query),
                        ("offset", args.offset), ("limit", args.limit)):
         if value is not None:

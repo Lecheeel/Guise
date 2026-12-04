@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.FilterList
@@ -65,6 +66,7 @@ import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileBackupDestination
 import io.github.lecheeel.guise.ui.SettingsDestination
+import io.github.lecheeel.guise.ui.VirtualCameraDestination
 import io.github.lecheeel.guise.ui.screen.environment.EnvironmentCaptureScreen
 import org.koin.compose.koinInject
 
@@ -143,6 +145,12 @@ private fun DashboardAppProfiles(config: ModuleConfiguration, modifier: Modifier
                 if (replaying) stringResource(R.string.environment_replay_paused)
                 else stringResource(R.string.overrides_summary, config.overrides.size),
             ) { nav.navigate(AppOverridesDestination) }
+            SettingDivider()
+            SettingLink(
+                Icons.Outlined.CameraAlt,
+                stringResource(R.string.virtual_camera_title),
+                stringResource(if (config.virtualCamera == null) R.string.virtual_camera_stopped else R.string.virtual_camera_running),
+            ) { nav.navigate(VirtualCameraDestination) }
             SettingDivider()
             SettingLink(
                 Icons.Outlined.FolderCopy,

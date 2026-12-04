@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="virtual_camera_title">仮想カメラ</string>
+    <string name="virtual_camera_running">起動中</string>
+    <string name="virtual_camera_stopped">停止中</string>
+    <string name="virtual_camera_target">対象アプリ</string>
+    <string name="virtual_camera_choose_target">対象アプリを選択</string>
+    <string name="virtual_camera_source">映像ソース</string>
+    <string name="virtual_camera_pattern">テストパターン</string>
+    <string name="virtual_camera_image">ローカル画像</string>
+    <string name="virtual_camera_choose_image">画像を選択</string>
+    <string name="virtual_camera_start">仮想カメラを起動</string>
+    <string name="virtual_camera_stop">仮想カメラを停止</string>
+    <string name="virtual_camera_approve_target">フレームワークに承認をリクエスト</string>
+    <string name="virtual_camera_search">アプリ名またはパッケージ名で検索</string>
+    <string name="virtual_camera_error">仮想カメラを更新できませんでした。</string>
+    <string name="virtual_camera_video">ローカル動画</string>
+    <string name="virtual_camera_choose_video">動画を選択</string>
+    <string name="virtual_camera_outputs">ローカル動画は音声なしで繰り返し再生されます。対象アプリには Android のカメラ権限が必要です。Camera2 の YUV と JPEG 画像、Camera1 の NV21 と JPEG コールバックに対応します。Surface に直接出力するプレビューと動画撮影ではデバイスのカメラを使用します。</string>
+</resources>

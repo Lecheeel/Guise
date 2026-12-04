@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="virtual_camera_title">虚拟相机</string>
+    <string name="virtual_camera_running">已启动</string>
+    <string name="virtual_camera_stopped">已停止</string>
+    <string name="virtual_camera_target">目标应用</string>
+    <string name="virtual_camera_choose_target">选择目标应用</string>
+    <string name="virtual_camera_source">画面来源</string>
+    <string name="virtual_camera_pattern">测试色条</string>
+    <string name="virtual_camera_image">本地图片</string>
+    <string name="virtual_camera_choose_image">选择图片</string>
+    <string name="virtual_camera_start">启动虚拟相机</string>
+    <string name="virtual_camera_stop">停止虚拟相机</string>
+    <string name="virtual_camera_approve_target">申请框架作用域</string>
+    <string name="virtual_camera_search">搜索应用名称或包名</string>
+    <string name="virtual_camera_error">无法更新虚拟相机。</string>
+    <string name="virtual_camera_video">本地视频</string>
+    <string name="virtual_camera_choose_video">选择视频</string>
+    <string name="virtual_camera_outputs">本地视频会静音循环播放。目标应用仍需 Android 相机权限。支持 Camera2 的 YUV 和 JPEG 图像，以及 Camera1 的 NV21 和 JPEG 回调。直接输出到 Surface 的预览和录像仍使用设备相机。</string>
+</resources>
