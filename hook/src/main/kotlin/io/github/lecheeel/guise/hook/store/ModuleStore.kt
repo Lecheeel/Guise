@@ -23,5 +23,6 @@ abstract class ModuleStore {
         abstract fun setDefaultProfile(profile: HookProfiles)
         abstract fun setAppScope(scope: AppScope)
         abstract fun setDeviceProfile(device: DeviceProfile)
+        abstract fun updateConfiguration(transform: (ModuleConfiguration) -> ModuleConfiguration)
     }
 }

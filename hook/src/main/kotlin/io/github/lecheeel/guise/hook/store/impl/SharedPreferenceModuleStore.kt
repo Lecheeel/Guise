@@ -27,7 +27,7 @@ object SharedPreferenceModuleStore {
         override val configuredPackages: Set<String>
             get() = state.value.overrides.keys
 
-        override fun set(profiles: HookProfiles) = update { configuration ->
+        override fun set(profiles: HookProfiles) = updateConfiguration { configuration ->
             val packageName = requireNotNull(profiles.packageName)
             val overrides = if (profiles.isAvailable) {
                 configuration.overrides + (packageName to profiles.copy(packageName = null))
@@ -37,17 +37,17 @@ object SharedPreferenceModuleStore {
             configuration.copy(overrides = overrides)
         }
 
-        override fun setDefaultProfile(profile: HookProfiles) = update {
+        override fun setDefaultProfile(profile: HookProfiles) = updateConfiguration {
             it.copy(profile = profile.copy(packageName = null))
         }
 
-        override fun setAppScope(scope: AppScope) = update { it.copy(scope = scope) }
+        override fun setAppScope(scope: AppScope) = updateConfiguration { it.copy(scope = scope) }
 
-        override fun setDeviceProfile(device: DeviceProfile) = update {
+        override fun setDeviceProfile(device: DeviceProfile) = updateConfiguration {
             it.copy(device = device.copy(profile = device.profile.copy(packageName = null)))
         }
 
-        private fun update(transform: (ModuleConfiguration) -> ModuleConfiguration) = synchronized(lock) {
+        override fun updateConfiguration(transform: (ModuleConfiguration) -> ModuleConfiguration) = synchronized(lock) {
             val updated = transform(read(prefs))
             val json = Json.encodeToString(updated)
             check(prefs.edit().clear().putString(CONFIGURATION_KEY, json).commit()) { "Could not save configuration" }

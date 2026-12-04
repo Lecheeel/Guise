@@ -1,7 +1,5 @@
 package io.github.lecheeel.guise.ui.screen.profile
 
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,9 +25,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.deviceScopePackages
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
-import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
@@ -59,15 +57,7 @@ fun DeviceProfileRoute() {
     val packageManager = LocalContext.current.packageManager
     val draft = DeviceProfile(enabled, profile)
     val systemSupported = Build.VERSION.SDK_INT >= 31
-    val devicePackages = remember(packageManager) {
-        buildSet {
-            if (packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) add(DeviceServiceScope.PHONE)
-            if (systemSupported) {
-                add(DeviceServiceScope.SYSTEM)
-                addAll(findSeparateFusedPackages(packageManager))
-            }
-        }
-    }
+    val devicePackages = remember(packageManager) { packageManager.deviceScopePackages() }
     val missing = devicePackages - approved.orEmpty()
     val changed = draft != configuration.device
     val editor = rememberDraftEditor(changed, state.editor != ProfileReviseEditor.None) {
@@ -131,12 +121,3 @@ fun DeviceProfileRoute() {
         )
     }
 }
-
-@Suppress("DEPRECATION")
-private fun findSeparateFusedPackages(packageManager: PackageManager): Set<String> =
-    packageManager.queryIntentServices(
-        Intent("com.android.location.service.FusedLocationProvider"),
-        PackageManager.MATCH_SYSTEM_ONLY,
-    ).asSequence().map { it.serviceInfo }.filter {
-        it.packageName in DeviceServiceScope.fusedPackages && it.processName !in setOf("system", "system_server")
-    }.map { it.packageName }.toSet()

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
@@ -58,6 +59,7 @@ import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.EnvironmentDestination
 import io.github.lecheeel.guise.ui.EnvironmentDetailDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.ProfileBackupDestination
 import io.github.lecheeel.guise.ui.screen.environment.EnvironmentCaptureScreen
 import org.koin.compose.koinInject
 
@@ -101,6 +103,12 @@ fun MainScreen() {
                             Icons.Outlined.Apps, stringResource(R.string.settings_overrides),
                             stringResource(R.string.overrides_summary, config.overrides.size),
                         ) { nav.navigate(AppOverridesDestination) }
+                        HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
+                        SettingLink(
+                            Icons.Outlined.FolderCopy,
+                            stringResource(R.string.backup_title),
+                            stringResource(R.string.backup_dashboard_detail),
+                        ) { nav.navigate(ProfileBackupDestination) }
                     }
                 }
             }
