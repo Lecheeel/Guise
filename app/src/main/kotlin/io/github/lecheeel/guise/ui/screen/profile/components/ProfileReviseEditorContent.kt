@@ -241,9 +241,17 @@ fun <T> ProfileReviseEditor.Enum<T>.EditorContent(
     val profiles by state.profilesState
     val options = options.invoke(koinInject())
     val value = value.invoke(profiles)
-    val onClick: (ProfileSuggest<T>) -> Unit = {
+    ProfileOptionList(options = options, selected = value) {
         state.updateAndDone(profiles.onSelectedChange(it))
     }
+}
+
+@Composable
+internal fun <T> ProfileOptionList(
+    options: List<ProfileSuggest<T>>,
+    selected: T?,
+    onClick: (ProfileSuggest<T>) -> Unit,
+) {
     var query by remember { mutableStateOf("") }
 
     if (options.size > 10) {
@@ -268,9 +276,9 @@ fun <T> ProfileReviseEditor.Enum<T>.EditorContent(
             contentType = { it.value },
             key = { it.value.toString() }
         ) {
-            val selected = value == it.value
+            val isSelected = selected == it.value
             val containerColor =
-                if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
 
             ListItem(
                 content = { Text(text = it.label) },
@@ -279,7 +287,7 @@ fun <T> ProfileReviseEditor.Enum<T>.EditorContent(
                     .clickable { onClick(it) }
                     .animateItem(),
                 trailingContent = {
-                    if (selected) Icon(
+                    if (isSelected) Icon(
                         Icons.Default.Check,
                         contentDescription = null
                     )

@@ -88,6 +88,13 @@
     <string name="profile_portal_unavailable">No browser is available to open Portal.</string>
     <string name="profile_sim_operator">SIM operator (MCC and MNC)</string>
     <string name="profile_carrier_title">SIM and carrier</string>
+    <string name="profile_carrier_preset">Fill from carrier preset</string>
+    <string name="profile_sim_phone_number">SIM phone number</string>
+    <string name="profile_phone_choose_city">Choose number allocation city</string>
+    <string name="profile_phone_generate">Generate number</string>
+    <string name="profile_phone_simulation_detail">Use 6–15 digits and an optional + country code. Generated numbers are for simulation and may already be assigned. Apps still need permission to read the number.</string>
+    <string name="profile_phone_region_required">Set a SIM country or region to generate a number.</string>
+    <string name="profile_phone_rules_unavailable">Number generation is unavailable for this SIM and carrier. You can enter a number manually.</string>
     <string name="profile_sim_present">SIM card present and ready</string>
     <string name="profile_sim_country">SIM country or region</string>
     <string name="profile_sim_name">SIM carrier name</string>

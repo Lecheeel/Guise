@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -30,7 +31,9 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -85,6 +88,16 @@ fun ProfileRevise(
                 )
             }
             if (expanded == index) {
+                if (ProfileReviseEditor.CarrierPreset in group) {
+                    item(key = "carrier-preset") {
+                        ListItem(
+                            content = { Text(stringResource(R.string.profile_carrier_preset)) },
+                            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                            modifier = Modifier.padding(start = 12.dp)
+                                .clickable { state.edit(ProfileReviseEditor.CarrierPreset) },
+                        )
+                    }
+                }
                 items(editors) { editor -> EditorRow(editor, state, profile) }
                 heading.portalDetail?.let { detail ->
                     item(key = "portal-$index") { PortalLink(detail) }
@@ -93,6 +106,18 @@ fun ProfileRevise(
         }
     }
     when (val editor = state.editor) {
+        ProfileReviseEditor.CarrierPreset, ProfileReviseEditor.SimPhoneNumber -> ModalBottomSheet(
+            onDismissRequest = state::editNone,
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+        ) {
+            Column(Modifier.imePadding().padding(horizontal = 16.dp)) {
+                if (editor == ProfileReviseEditor.CarrierPreset) CarrierPresetEditor(state)
+                else CarrierPhoneNumberEditor(state)
+            }
+        }
         is ProfileReviseEditor.Enum<*> -> ModalBottomSheet(onDismissRequest = state::editNone) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(editor.label(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(8.dp))

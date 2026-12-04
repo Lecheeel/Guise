@@ -87,6 +87,13 @@
     <string name="profile_portal_unavailable">找不到可打开 Portal 的浏览器。</string>
     <string name="profile_sim_operator">SIM 运营商（MCC 和 MNC）</string>
     <string name="profile_carrier_title">SIM 与运营商</string>
+    <string name="profile_carrier_preset">从运营商预设填充</string>
+    <string name="profile_sim_phone_number">本机号码</string>
+    <string name="profile_phone_choose_city">选择号段归属城市</string>
+    <string name="profile_phone_generate">随机填充号码</string>
+    <string name="profile_phone_simulation_detail">可填 6–15 位数字，支持 + 国际区号。生成号码用于模拟，可能已被分配。目标应用仍需号码读取权限。</string>
+    <string name="profile_phone_region_required">设置 SIM 国家或地区后即可生成号码。</string>
+    <string name="profile_phone_rules_unavailable">当前 SIM 或运营商暂无可用号段，可手动填写号码。</string>
     <string name="profile_sim_present">SIM 卡存在且就绪</string>
     <string name="profile_sim_country">SIM 国家或地区</string>
     <string name="profile_sim_name">SIM 运营商名称</string>

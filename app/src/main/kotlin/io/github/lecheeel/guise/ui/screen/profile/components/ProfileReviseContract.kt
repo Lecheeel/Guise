@@ -13,6 +13,7 @@ import io.github.lecheeel.guise.data.repository.profile.ProfilesPlaceholderRepo
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
 import io.github.lecheeel.guise.data.repository.profile.WiFiNameRandomRepo
+import io.github.lecheeel.guise.data.repository.profile.isPhoneNumber
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import kotlinx.serialization.json.Json
@@ -30,6 +31,7 @@ class ProfileReviseHeader(
 sealed class ProfileReviseEditor : ProfileReviseContract() {
 
     data object None : ProfileReviseEditor()
+    data object CarrierPreset : ProfileReviseEditor()
 
     sealed class Editor<T> : ProfileReviseEditor() {
         abstract val label: @Composable () -> String
@@ -42,6 +44,13 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
         val placeholder get() = ProfilesPlaceholderRepo.get(value)?.let(display).orEmpty()
 
         fun isEdited(profiles: Profiles) = value.invoke(profiles) != null
+    }
+
+    data object SimPhoneNumber : Editor<String>() {
+        override val label: @Composable () -> String = { stringResource(R.string.profile_sim_phone_number) }
+        override val value: Profiles.() -> String? = { simPhoneNumber }
+        override val onValueClear: Profiles.() -> Profiles = { copy(simPhoneNumber = null) }
+        override val validator: (String?) -> Boolean = { it == null || isPhoneNumber(it) }
     }
 
     class Text(
@@ -296,6 +305,7 @@ private fun isOperatorCode(value: String?) =
 
 private val CarrierReviseItems = listOf(
     ProfileReviseHeader(R.string.profile_carrier_title),
+    ProfileReviseEditor.CarrierPreset,
     ProfileReviseEditor.BooleanEnum(
         label = { stringResource(R.string.profile_sim_present) },
         value = { simPresent },
@@ -320,6 +330,7 @@ private val CarrierReviseItems = listOf(
         value = { simOperatorName },
         onValueChange = { copy(simOperatorName = it) },
     ),
+    ProfileReviseEditor.SimPhoneNumber,
     ProfileReviseEditor.Enum(
         label = { stringResource(R.string.profile_network_country) },
         value = { networkCountryIso },

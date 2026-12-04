@@ -46,6 +46,9 @@ internal class CarrierHooker(private val runtime: HookRuntime, private val profi
         if (!absent && (simCountry != null || simName != null)) {
             installCarrierConfig(simCountry, simName)
         }
+        if (!absent) {
+            profile.simPhoneNumber?.takeIf { it.isNotBlank() }?.let { CarrierNumberHooker(runtime, it).install() }
+        }
     }
 
     private fun installCarrierConfig(country: String?, name: String?) {
