@@ -84,6 +84,7 @@
     <string name="profile_hide_cell">Hide cell location info</string>
     <string name="profile_portal_title">Open Portal</string>
     <string name="profile_portal_detail">Use Portal for route playback, advanced location simulation, and GNSS controls.</string>
+    <string name="profile_portal_cell_detail">Use Portal to keep simulated location, GPS fixes, GNSS data, and cell tower data consistent.</string>
     <string name="profile_portal_unavailable">No browser is available to open Portal.</string>
     <string name="profile_sim_operator">SIM operator (MCC and MNC)</string>
     <string name="profile_carrier_title">SIM and carrier</string>

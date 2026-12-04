@@ -24,6 +24,7 @@ sealed class ProfileReviseContract
 
 class ProfileReviseHeader(
     @StringRes val title: Int,
+    @StringRes val portalDetail: Int? = null,
 ) : ProfileReviseContract()
 
 sealed class ProfileReviseEditor : ProfileReviseContract() {
@@ -201,7 +202,7 @@ private val ResourceConfigReviseItems = listOf(
 )
 
 private val LocationReviseItems = listOf(
-    ProfileReviseHeader(R.string.location),
+    ProfileReviseHeader(R.string.location, portalDetail = R.string.profile_portal_detail),
     ProfileReviseEditor.TextNumber(
         label = { stringResource(id = R.string.longitude) },
         value = { longitude },
@@ -233,7 +234,7 @@ private val LocationReviseItems = listOf(
 )
 
 private val BaseStationReviseItems = listOf(
-    ProfileReviseHeader(R.string.base_station),
+    ProfileReviseHeader(R.string.base_station, portalDetail = R.string.profile_portal_cell_detail),
     ProfileReviseEditor.TextNumber(
         label = { "Cid" },
         value = { cid },

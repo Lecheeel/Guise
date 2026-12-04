@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.ui.screen.profile.components
 
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -85,7 +86,9 @@ fun ProfileRevise(
             }
             if (expanded == index) {
                 items(editors) { editor -> EditorRow(editor, state, profile) }
-                if (heading.title == R.string.location) item(key = "portal-location") { PortalLocationLink() }
+                heading.portalDetail?.let { detail ->
+                    item(key = "portal-$index") { PortalLink(detail) }
+                }
             }
         }
     }
@@ -112,14 +115,14 @@ fun ProfileRevise(
 }
 
 @Composable
-private fun PortalLocationLink() {
+private fun PortalLink(@StringRes detail: Int) {
     val uriHandler = LocalUriHandler.current
     val snackbar = LocalSnackBarHostState.current
     val scope = rememberCoroutineScope()
     val unavailable = stringResource(R.string.profile_portal_unavailable)
     ListItem(
         content = { Text(stringResource(R.string.profile_portal_title)) },
-        supportingContent = { Text(stringResource(R.string.profile_portal_detail)) },
+        supportingContent = { Text(stringResource(detail)) },
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier.fillMaxWidth().clickable {
