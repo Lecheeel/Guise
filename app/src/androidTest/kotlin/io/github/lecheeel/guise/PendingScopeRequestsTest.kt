@@ -11,6 +11,7 @@ import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.profile.ScopeMode
+import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.PendingAppReloads
 import io.github.libxposed.service.XposedService
@@ -241,6 +242,7 @@ class PendingScopeRequestsTest {
         override fun setDefaultProfile(profile: HookProfiles) = updateConfiguration { it.copy(profile = profile) }
         override fun setAppScope(scope: AppScope) = updateConfiguration { it.copy(scope = scope) }
         override fun setDeviceProfile(device: DeviceProfile) = updateConfiguration { it.copy(device = device) }
+        override fun setVirtualCamera(session: VirtualCameraSession?) = updateConfiguration { it.copy(virtualCamera = session) }
         override fun updateConfiguration(transform: (ModuleConfiguration) -> ModuleConfiguration) {
             configuration.value = transform(configuration.value)
         }
