@@ -362,7 +362,7 @@ private fun TemplatePreview(
 @Composable
 internal fun <T> ProfileFieldChange(editor: ProfileReviseEditor.Editor<T>, from: Profiles, to: Profiles) {
     ListItem(
-        content = { Text(editor.label()) },
+        content = { Text(stringResource(editor.title)) },
         supportingContent = {
             Text(
                 stringResource(

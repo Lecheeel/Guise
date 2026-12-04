@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +66,7 @@ private fun BasicTextReviseEditor(
     multiline: Boolean = false,
 ) {
     val focusRequester = remember { FocusRequester() }
-    var staging by remember { mutableStateOf(value.orEmpty()) }
+    var staging by rememberSaveable { mutableStateOf(value.orEmpty()) }
     val valid = staging.isBlank() || validator(staging)
     val onStagingValueChange: (String) -> Unit = { staging = it }
     val trailingIcon = @Composable {
@@ -107,7 +108,6 @@ private fun BasicTextReviseEditor(
         colors = TextFieldDefaults.colors(
             unfocusedIndicatorColor = Color.Transparent,
             focusedIndicatorColor = Color.Transparent,
-            focusedSupportingTextColor = Color.Transparent
         )
     )
 
@@ -204,14 +204,15 @@ private fun BasicTextReviseEditor(
 
 @Composable
 fun ProfileReviseEditor.Text.EditorContent(
-    state: ProfileReviseState
+    state: ProfileReviseState,
+    placeholders: Profiles,
 ) {
     val profiles by state.profilesState
     BasicTextReviseEditor(
         value = value.invoke(profiles),
         onDone = { state.updateAndDone(onValueChange.invoke(profiles, it)) },
-        label = label.invoke(),
-        placeholder = placeholder,
+        label = stringResource(title),
+        placeholder = value(placeholders)?.let(display).orEmpty(),
         suggestRepo = suggestRepo,
         validator = validator,
         multiline = multiline
@@ -220,13 +221,13 @@ fun ProfileReviseEditor.Text.EditorContent(
 
 
 @Composable
-fun <T : Number> ProfileReviseEditor.TextNumber<T>.EditorContent(state: ProfileReviseState) {
+fun <T : Number> ProfileReviseEditor.TextNumber<T>.EditorContent(state: ProfileReviseState, placeholders: Profiles) {
     val profiles by state.profilesState
     BasicTextReviseEditor(
         value = value.invoke(profiles)?.toString(),
         onDone = { state.updateAndDone(onValueChange.invoke(profiles, stringToNumber(it ?: ""))) },
-        label = label.invoke(),
-        placeholder = placeholder,
+        label = stringResource(title),
+        placeholder = value(placeholders)?.let(display).orEmpty(),
         suggestRepo = suggestRepo,
         validator = { validator.invoke(stringToNumber(it)) },
         keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number
@@ -253,7 +254,7 @@ internal fun <T> ProfileOptionList(
     showSearch: Boolean = true,
     onClick: (ProfileSuggest<T>) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
 
     if (showSearch && options.size > 10) {
         OutlinedTextField(

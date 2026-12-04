@@ -138,8 +138,8 @@ internal fun CarrierPhoneNumberEditor(state: ProfileReviseState) {
     }
     val resolved = loaded?.getOrNull()
     val options = resolved?.second
-    var staging by remember { mutableStateOf(profile.simPhoneNumber.orEmpty()) }
-    var choosingCity by remember { mutableStateOf(false) }
+    var staging by rememberSaveable { mutableStateOf(profile.simPhoneNumber.orEmpty()) }
+    var choosingCity by rememberSaveable { mutableStateOf(false) }
     val city = remember(options, staging) { options?.cityFor(staging) }
     if (choosingCity && options != null) {
         Text(

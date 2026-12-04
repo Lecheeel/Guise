@@ -200,6 +200,10 @@
     <string name="settings_follow_system">跟随系统</string>
     <string name="settings_app_actions">应用操作</string>
     <string name="settings_fields_configured">已配置 %1$d 项</string>
+    <string name="profile_search_fields">搜索配置项</string>
+    <string name="profile_clear_field_search">清除配置项搜索</string>
+    <string name="profile_configured_only">仅已配置</string>
+    <string name="profile_no_matching_fields">没有匹配的配置项</string>
     <string name="scope_allow">白名单</string>
     <string name="scope_allow_detail">仅对勾选的应用生效。</string>
     <string name="scope_allow_summary">白名单 · 已选 %1$d 个</string>

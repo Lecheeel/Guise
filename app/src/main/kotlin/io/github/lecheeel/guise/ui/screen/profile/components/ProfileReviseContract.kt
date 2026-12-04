@@ -1,15 +1,12 @@
 package io.github.lecheeel.guise.ui.screen.profile.components
 
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.MacAddressRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.MobileNetworkTypeRepo
 import io.github.lecheeel.guise.data.repository.profile.NetworkType
-import io.github.lecheeel.guise.data.repository.profile.ProfilesPlaceholderRepo
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
 import io.github.lecheeel.guise.data.repository.profile.WiFiNameRandomRepo
@@ -28,15 +25,14 @@ class ProfileReviseHeader(
     @StringRes val portalDetail: Int? = null,
 ) : ProfileReviseContract()
 
-sealed class ProfileReviseEditor : ProfileReviseContract() {
+sealed class ProfileReviseEditor(@get:StringRes val title: Int) : ProfileReviseContract() {
 
-    data object None : ProfileReviseEditor()
-    data object CarrierPreset : ProfileReviseEditor()
-    data object DevicePreset : ProfileReviseEditor()
-    data object Templates : ProfileReviseEditor()
+    data object None : ProfileReviseEditor(0)
+    data object CarrierPreset : ProfileReviseEditor(R.string.profile_carrier_preset)
+    data object DevicePreset : ProfileReviseEditor(R.string.device_catalog_title)
+    data object Templates : ProfileReviseEditor(R.string.templates_title)
 
-    sealed class Editor<T> : ProfileReviseEditor() {
-        abstract val label: @Composable () -> String
+    sealed class Editor<T>(@StringRes title: Int) : ProfileReviseEditor(title) {
         abstract val value: Profiles.() -> T?
         abstract val onValueClear: Profiles.() -> Profiles
 
@@ -48,13 +44,11 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
         internal fun applyTemplate(profile: Profiles, template: Profiles): Profiles =
             value(template)?.takeIf(validator)?.let { withValue(profile, it) } ?: profile
 
-        val placeholder get() = ProfilesPlaceholderRepo.get(value)?.let(display).orEmpty()
 
         fun isEdited(profiles: Profiles) = value.invoke(profiles) != null
     }
 
-    data object SimPhoneNumber : Editor<String>() {
-        override val label: @Composable () -> String = { stringResource(R.string.profile_sim_phone_number) }
+    data object SimPhoneNumber : Editor<String>(R.string.profile_sim_phone_number) {
         override val value: Profiles.() -> String? = { simPhoneNumber }
         override val onValueClear: Profiles.() -> Profiles = { copy(simPhoneNumber = null) }
         override val validator: (String?) -> Boolean = { it == null || isPhoneNumber(it) }
@@ -62,19 +56,19 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
     }
 
     class Text(
-        override val label: @Composable () -> String,
+        @StringRes title: Int,
         override val value: Profiles.() -> String?,
         val onValueChange: Profiles.(String?) -> Profiles,
         val suggestRepo: ProfilesSuggestRepo? = null,
         override val validator: (String?) -> Boolean = { true },
         val multiline: Boolean = false,
         override val onValueClear: Profiles.() -> Profiles = { onValueChange(null) }
-    ) : Editor<String>() {
+    ) : Editor<String>(title) {
         override fun withValue(profile: Profiles, value: String): Profiles = onValueChange(profile, value)
     }
 
     class TextNumber<T : Number>(
-        override val label: @Composable () -> String,
+        @StringRes title: Int,
         override val value: Profiles.() -> T?,
         val onValueChange: Profiles.(T?) -> Profiles,
         val stringToNumber: (String) -> T?,
@@ -82,27 +76,27 @@ sealed class ProfileReviseEditor : ProfileReviseContract() {
         val decimal: Boolean = false,
         override val validator: (T?) -> Boolean = { it != null },
         override val onValueClear: Profiles.() -> Profiles = { onValueChange(null) },
-    ) : Editor<T>() {
+    ) : Editor<T>(title) {
         override fun withValue(profile: Profiles, value: T): Profiles = onValueChange(profile, value)
     }
 
     open class Enum<T>(
-        override val label: @Composable () -> String,
+        @StringRes title: Int,
         override val value: Profiles.() -> T?,
         override val onValueClear: Profiles.() -> Profiles,
         val options: ProfilesSuggestRepo_Enum.() -> List<ProfileSuggest<T>>,
         open val onSelectedChange: Profiles.(ProfileSuggest<T>) -> Profiles,
-    ) : Editor<T>() {
+    ) : Editor<T>(title) {
         override fun withValue(profile: Profiles, value: T): Profiles = onSelectedChange(profile, ProfileSuggest(display(value), value))
     }
 
     class BooleanEnum(
-        override val label: @Composable () -> String,
+        @StringRes title: Int,
         override val value: Profiles.() -> Boolean?,
         override val onValueClear: Profiles.() -> Profiles,
         override val onSelectedChange: Profiles.(ProfileSuggest<Boolean>) -> Profiles
     ) : Enum<Boolean>(
-        label = label,
+        title = title,
         value = value,
         onValueClear = onValueClear,
         onSelectedChange = onSelectedChange,
@@ -116,52 +110,52 @@ internal val PropertiesReviseItems = listOf(
     ProfileReviseEditor.DevicePreset,
     // Brand
     ProfileReviseEditor.Text(
-        label = { stringResource(id = R.string.brand) },
+        title = R.string.brand,
         value = { properties.brand },
         onValueChange = { properties { copy(brand = it) } }
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(id = R.string.manufacturer) },
+        title = R.string.manufacturer,
         value = { properties.manufacturer },
         onValueChange = { properties { copy(manufacturer = it) } },
     ),
     // Model
     ProfileReviseEditor.Text(
-        label = { stringResource(id = R.string.model) },
+        title = R.string.model,
         value = { properties.model },
         onValueChange = { properties { copy(model = it) } },
     ),
     // Device Code
     ProfileReviseEditor.Text(
-        label = { stringResource(id = R.string.device) },
+        title = R.string.device,
         value = { properties.device },
         onValueChange = { properties { copy(device = it) } },
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(id = R.string.product) },
+        title = R.string.product,
         value = { properties.product },
         onValueChange = { properties { copy(product = it) } }
     ),
     // Characteristic
     ProfileReviseEditor.Enum(
-        label = { stringResource(id = R.string.characteristic) },
+        title = R.string.characteristic,
         value = { properties.characteristics },
         options = { characteristics },
         onValueClear = { properties { copy(characteristics = null) } },
         onSelectedChange = { properties { copy(characteristics = it.value) } },
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(id = R.string.build_display_id) },
+        title = R.string.build_display_id,
         value = { properties.displayId },
         onValueChange = { properties { copy(displayId = it) } }
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(id = R.string.fingerprint) },
+        title = R.string.fingerprint,
         value = { properties.fingerprint },
         onValueChange = { properties { copy(fingerprint = it) } }
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(R.string.profile_custom_properties) },
+        title = R.string.profile_custom_properties,
         value = { properties.customProperties.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) } },
         onValueChange = { input -> properties { copy(customProperties = input?.let { Json.decodeFromString(it) } ?: emptyMap()) } },
         validator = { input -> input == null || runCatching { Json.decodeFromString<Map<String, String>>(input) }.isSuccess },
@@ -174,13 +168,13 @@ private val PackageInfoReviseItems = listOf(
     ProfileReviseHeader(R.string.app_info),
     // App Version Name
     ProfileReviseEditor.Text(
-        label = { stringResource(id = R.string.version_name) },
+        title = R.string.version_name,
         value = { versionName },
         onValueChange = { copy(versionName = it) },
     ),
     // App Version Code
     ProfileReviseEditor.TextNumber(
-        label = { stringResource(id = R.string.version_code) },
+        title = R.string.version_code,
         value = { versionCode },
         onValueChange = { copy(versionCode = it) },
         stringToNumber = { it.toIntOrNull() }
@@ -190,27 +184,27 @@ private val PackageInfoReviseItems = listOf(
 private val ResourceConfigReviseItems = listOf(
     ProfileReviseHeader(R.string.resource_configuration),
     ProfileReviseEditor.Enum(
-        label = { stringResource(id = R.string.language) },
+        title = R.string.language,
         value = { language },
         options = { language },
         onValueClear = { copy(language = null) },
         onSelectedChange = { copy(language = it.value) }
     ),
     ProfileReviseEditor.BooleanEnum(
-        label = { stringResource(id = R.string.night_mode) },
+        title = R.string.night_mode,
         value = { nightMode },
         onValueClear = { copy(nightMode = null) },
         onSelectedChange = { copy(nightMode = it.value) }
     ),
     ProfileReviseEditor.TextNumber(
-        label = { stringResource(id = R.string.density_dpi) },
+        title = R.string.density_dpi,
         value = { densityDpi },
         onValueChange = { copy(densityDpi = it) },
         stringToNumber = { it.toIntOrNull() },
         validator = { it != null && it > 0 },
     ),
     ProfileReviseEditor.TextNumber(
-        label = { stringResource(id = R.string.font_scale) },
+        title = R.string.font_scale,
         value = { fontScale },
         onValueChange = { copy(fontScale = it) },
         stringToNumber = { it.toFloatOrNull() },
@@ -218,7 +212,7 @@ private val ResourceConfigReviseItems = listOf(
         validator = { it != null && it.isFinite() && it > 0 },
     ),
     ProfileReviseEditor.Enum(
-        label = { stringResource(R.string.profile_timezone) },
+        title = R.string.profile_timezone,
         value = { timezone },
         options = { timezones },
         onValueClear = { copy(timezone = null) },
@@ -229,7 +223,7 @@ private val ResourceConfigReviseItems = listOf(
 private val locationCoordinateItems = listOf(
     ProfileReviseHeader(R.string.location, portalDetail = R.string.profile_portal_detail),
     ProfileReviseEditor.TextNumber(
-        label = { stringResource(id = R.string.longitude) },
+        title = R.string.longitude,
         value = { longitude },
         onValueChange = { copy(longitude = it) },
         stringToNumber = { it.toDoubleOrNull() },
@@ -237,7 +231,7 @@ private val locationCoordinateItems = listOf(
         validator = { it != null && it in -180.0..180.0 }
     ),
     ProfileReviseEditor.TextNumber(
-        label = { stringResource(id = R.string.latitude) },
+        title = R.string.latitude,
         value = { latitude },
         onValueChange = { copy(latitude = it) },
         stringToNumber = { it.toDoubleOrNull() },
@@ -247,14 +241,14 @@ private val locationCoordinateItems = listOf(
 )
 
 private val hideWifiLocationEditor = ProfileReviseEditor.BooleanEnum(
-    label = { stringResource(R.string.profile_hide_wifi) },
+    title = R.string.profile_hide_wifi,
     value = { disableWifiLocation.takeIf { it } },
     onValueClear = { copy(disableWifiLocation = false) },
     onSelectedChange = { copy(disableWifiLocation = it.value) }
 )
 
 private val hideCellLocationEditor = ProfileReviseEditor.BooleanEnum(
-    label = { stringResource(R.string.profile_hide_cell) },
+    title = R.string.profile_hide_cell,
     value = { disableCellLocation.takeIf { it } },
     onValueClear = { copy(disableCellLocation = false) },
     onSelectedChange = { copy(disableCellLocation = it.value) }
@@ -265,19 +259,19 @@ private val LocationReviseItems = locationCoordinateItems + listOf(hideWifiLocat
 private val BaseStationReviseItems = listOf(
     ProfileReviseHeader(R.string.base_station, portalDetail = R.string.profile_portal_cell_detail),
     ProfileReviseEditor.TextNumber(
-        label = { "Cid" },
+        title = R.string.profile_cell_cid,
         value = { cid },
         onValueChange = { copy(cid = it) },
         stringToNumber = { it.toLongOrNull() }
     ),
     ProfileReviseEditor.TextNumber(
-        label = { "Lac/Tac" },
+        title = R.string.profile_cell_lac_tac,
         value = { lac },
         onValueChange = { copy(lac = it) },
         stringToNumber = { it.toIntOrNull() }
     ),
     ProfileReviseEditor.TextNumber(
-        label = { "Pci" },
+        title = R.string.profile_cell_pci,
         value = { pci },
         onValueChange = { copy(pci = it) },
         stringToNumber = { it.toIntOrNull() }
@@ -285,7 +279,7 @@ private val BaseStationReviseItems = listOf(
 )
 
 private val mobileNetworkTypeEditor = ProfileReviseEditor.TextNumber(
-    label = { stringResource(id = R.string.mobile_network_type) },
+    title = R.string.mobile_network_type,
     value = { mobileNetType },
     onValueChange = { copy(mobileNetType = it) },
     stringToNumber = { it.toIntOrNull() },
@@ -294,19 +288,19 @@ private val mobileNetworkTypeEditor = ProfileReviseEditor.TextNumber(
 
 private val wifiEditors = listOf(
     ProfileReviseEditor.Text(
-        label = { stringResource(R.string.profile_wifi_ssid) },
+        title = R.string.profile_wifi_ssid,
         value = { wifiSsid },
         onValueChange = { copy(wifiSsid = it) },
         suggestRepo = WiFiNameRandomRepo
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(R.string.profile_wifi_bssid) },
+        title = R.string.profile_wifi_bssid,
         value = { wifiBssid },
         onValueChange = { copy(wifiBssid = it) },
         suggestRepo = MacAddressRandomRepo
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(R.string.profile_wifi_mac) },
+        title = R.string.profile_wifi_mac,
         value = { wifiMac },
         onValueChange = { copy(wifiMac = it) },
         suggestRepo = MacAddressRandomRepo
@@ -316,7 +310,7 @@ private val wifiEditors = listOf(
 private val NetworkReviseItems = listOf(
     ProfileReviseHeader(R.string.network_info),
     ProfileReviseEditor.TextNumber(
-        label = { stringResource(id = R.string.network_type) },
+        title = R.string.network_type,
         value = { networkType },
         onValueChange = { copy(networkType = it) },
         stringToNumber = { it.toIntOrNull() },
@@ -329,7 +323,7 @@ private fun isOperatorCode(value: String?) =
     value == null || (value.length in 5..6 && value.all { it in '0'..'9' })
 
 private val simPresenceEditor = ProfileReviseEditor.BooleanEnum(
-    label = { stringResource(R.string.profile_sim_present) },
+    title = R.string.profile_sim_present,
     value = { simPresent },
     onValueClear = { copy(simPresent = null) },
     onSelectedChange = { copy(simPresent = it.value) },
@@ -340,39 +334,39 @@ private val CarrierReviseItems = listOf(
     ProfileReviseEditor.CarrierPreset,
     simPresenceEditor,
     ProfileReviseEditor.Enum(
-        label = { stringResource(R.string.profile_sim_country) },
+        title = R.string.profile_sim_country,
         value = { simCountryIso },
         onValueClear = { copy(simCountryIso = null) },
         onSelectedChange = { copy(simCountryIso = it.value) },
         options = { carrierCountries },
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(R.string.profile_sim_operator) },
+        title = R.string.profile_sim_operator,
         value = { simOperator },
         onValueChange = { copy(simOperator = it) },
         validator = ::isOperatorCode,
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(R.string.profile_sim_name) },
+        title = R.string.profile_sim_name,
         value = { simOperatorName },
         onValueChange = { copy(simOperatorName = it) },
     ),
     ProfileReviseEditor.SimPhoneNumber,
     ProfileReviseEditor.Enum(
-        label = { stringResource(R.string.profile_network_country) },
+        title = R.string.profile_network_country,
         value = { networkCountryIso },
         onValueClear = { copy(networkCountryIso = null) },
         onSelectedChange = { copy(networkCountryIso = it.value) },
         options = { carrierCountries },
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(R.string.profile_network_operator) },
+        title = R.string.profile_network_operator,
         value = { networkOperator },
         onValueChange = { copy(networkOperator = it) },
         validator = ::isOperatorCode,
     ),
     ProfileReviseEditor.Text(
-        label = { stringResource(R.string.profile_network_name) },
+        title = R.string.profile_network_name,
         value = { networkOperatorName },
         onValueChange = { copy(networkOperatorName = it) },
     ),
@@ -381,7 +375,7 @@ private val CarrierReviseItems = listOf(
 private val IdentityReviseItems = listOf(
     ProfileReviseHeader(R.string.identity),
     ProfileReviseEditor.Text(
-        label = { stringResource(id = R.string.ssaid) },
+        title = R.string.ssaid,
         value = { ssaid },
         onValueChange = { copy(ssaid = it) },
         suggestRepo = AndroidIdRandomRepo

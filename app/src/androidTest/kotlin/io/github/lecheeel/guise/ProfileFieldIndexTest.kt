@@ -1,0 +1,51 @@
+package io.github.lecheeel.guise
+
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.ui.screen.profile.components.DeviceCellProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.components.DeviceProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.components.DeviceSystemProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileEditorSection
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseEditor
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfileReviseHeader
+import io.github.lecheeel.guise.ui.screen.profile.components.ProfilesReviseItemsDef
+import io.github.lecheeel.guise.ui.screen.profile.components.profileFieldSearchKey
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ProfileFieldIndexTest {
+    @Test
+    fun supportedSectionsHaveUniqueRestorableEditorsAndSearchWorksOffline() {
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val appGroups = ProfilesReviseItemsDef
+        val deviceGroups = DeviceProfileItems + DeviceCellProfileItems + DeviceSystemProfileItems
+        val appEditors = appGroups.flatten().filterIsInstance<ProfileReviseEditor>()
+        val deviceEditors = deviceGroups.flatten().filterIsInstance<ProfileReviseEditor>()
+        assertEquals(appEditors.size, appEditors.distinctBy { it.title }.size)
+        assertEquals(deviceEditors.size, deviceEditors.distinctBy { it.title }.size)
+        assertTrue(appEditors.containsAll(deviceEditors))
+
+        val configured = HookProfiles(wifiSsid = "A network", simPresent = false, disableCellLocation = true)
+        val indexed = appGroups.map { group ->
+            val header = group.filterIsInstance<ProfileReviseHeader>().single()
+            val editors = group.filterIsInstance<ProfileReviseEditor>()
+            ProfileEditorSection(header, editors, editors.map {
+                profileFieldSearchKey("${resources.getString(header.title)} ${resources.getString(it.title)}")
+            })
+        }
+        fun matching(text: String, configuredOnly: Boolean = false) = indexed.flatMap { section ->
+            val terms = profileFieldSearchKey(text).split(' ').filter { it.isNotEmpty() }
+            section.matching(configured, terms, configuredOnly).map { it.title }
+        }
+        assertEquals(listOf(R.string.density_dpi), matching("ＤＰＩ"))
+        assertEquals(listOf(R.string.profile_cell_lac_tac), matching("lac/tac"))
+        assertTrue(R.string.profile_carrier_preset in matching(resources.getString(R.string.profile_carrier_preset)))
+        assertFalse(R.string.profile_carrier_preset in matching("", configuredOnly = true))
+        assertEquals(
+            setOf(R.string.profile_wifi_ssid, R.string.profile_sim_present, R.string.profile_hide_cell),
+            matching("", configuredOnly = true).toSet(),
+        )
+    }
+}

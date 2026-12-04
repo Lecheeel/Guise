@@ -4,27 +4,34 @@ import android.os.Bundle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,22 +39,31 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -71,63 +87,126 @@ internal fun ProfileRevise(
     enabled: Boolean = true,
     headerContent: @Composable (() -> Unit)? = null,
 ) {
-    var expanded by rememberSaveable { mutableStateOf<Int?>(0) }
-    val profile by state.profilesState
-    LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 20.dp)) {
-        headerContent?.let { item(key = "header") { it() } }
-        description?.let {
-            item { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium) }
-        }
-        item(key = "templates") {
-            ListItem(
-                content = { Text(stringResource(R.string.templates_title)) },
-                leadingContent = { Icon(Icons.Outlined.Bookmarks, null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                modifier = Modifier.clickable(enabled = enabled) { state.edit(ProfileReviseEditor.Templates) },
+    val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
+    val sections = remember(groups, resources, configuration) {
+        groups.map { group ->
+            val header = group.filterIsInstance<ProfileReviseHeader>().single()
+            val entries = group.filterIsInstance<ProfileReviseEditor>()
+            val sectionName = resources.getString(header.title)
+            ProfileEditorSection(
+                header,
+                entries,
+                entries.map { profileFieldSearchKey("$sectionName ${resources.getString(it.title)}") },
             )
         }
-        groups.forEachIndexed { index, group ->
-            val heading = group.first() as ProfileReviseHeader
-            val editors = group.filterIsInstance<ProfileReviseEditor.Editor<*>>()
-            val count = editors.count { it.isEdited(profile) }
-            item(key = "group-$index") {
-                HorizontalDivider()
+    }
+    var expanded by rememberSaveable { mutableStateOf(sections.firstOrNull()?.header?.title) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var configuredOnly by rememberSaveable { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val terms = remember(query) { profileFieldSearchKey(query).split(' ').filter { it.isNotEmpty() } }
+    val filtering = terms.isNotEmpty() || configuredOnly
+    val profile by state.profilesState
+    val visible = remember(sections, profile, terms, configuredOnly) {
+        sections.mapNotNull { section ->
+            val entries = section.matching(profile, terms, configuredOnly)
+            if (entries.isEmpty()) null else section to entries
+        }
+    }
+
+    fun edit(editor: ProfileReviseEditor) {
+        focus.clearFocus()
+        state.edit(editor)
+    }
+
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(Modifier.widthIn(max = 680.dp).fillMaxWidth(), contentPadding = PaddingValues(bottom = 20.dp)) {
+            headerContent?.let { item(key = "header") { it() } }
+            description?.let {
+                item(key = "description") {
+                    Text(it, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            item(key = "templates") {
                 ListItem(
-                    content = { Text(stringResource(heading.title), style = MaterialTheme.typography.titleMedium) },
-                    supportingContent = {
-                        if (count > 0) Text(stringResource(R.string.settings_fields_configured, count))
-                    },
-                    trailingContent = {
-                        Icon(if (expanded == index) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
-                    },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth().clickable { expanded = if (expanded == index) null else index }
+                    content = { Text(stringResource(R.string.templates_title)) },
+                    leadingContent = { Icon(Icons.Outlined.Bookmarks, null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                    modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { edit(ProfileReviseEditor.Templates) },
                 )
             }
-            if (expanded == index) {
-                if (ProfileReviseEditor.DevicePreset in group) {
-                    item(key = "device-preset") {
-                        ListItem(
-                            content = { Text(stringResource(R.string.device_catalog_title)) },
-                            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                            modifier = Modifier.padding(start = 12.dp)
-                                .clickable(enabled = enabled) { state.edit(ProfileReviseEditor.DevicePreset) },
-                        )
-                    }
+            item(key = "search") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text(stringResource(R.string.profile_search_fields)) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = if (query.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { query = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.profile_clear_field_search))
+                                }
+                            }
+                        } else null,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FilterChip(
+                        selected = configuredOnly,
+                        onClick = { configuredOnly = !configuredOnly },
+                        label = { Text(stringResource(R.string.profile_configured_only)) },
+                    )
                 }
-                if (ProfileReviseEditor.CarrierPreset in group) {
-                    item(key = "carrier-preset") {
-                        ListItem(
-                            content = { Text(stringResource(R.string.profile_carrier_preset)) },
-                            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                            modifier = Modifier.padding(start = 12.dp)
-                                .clickable(enabled = enabled) { state.edit(ProfileReviseEditor.CarrierPreset) },
-                        )
-                    }
+            }
+            if (visible.isEmpty()) {
+                item(key = "empty") {
+                    Text(stringResource(R.string.profile_no_matching_fields), Modifier.padding(16.dp))
                 }
-                items(editors) { editor -> EditorRow(editor, state, profile, enabled) }
-                heading.portalDetail?.let { detail ->
-                    item(key = "portal-$index") { PortalLink(detail) }
+            }
+            visible.forEach { (section, entries) ->
+                val heading = section.header
+                val count = section.entries.count { it is ProfileReviseEditor.Editor<*> && it.isEdited(profile) }
+                val showFields = filtering || expanded == heading.title
+                item(key = "group-${heading.title}") {
+                    HorizontalDivider()
+                    ListItem(
+                        content = { Text(stringResource(heading.title), style = MaterialTheme.typography.titleMedium) },
+                        supportingContent = {
+                            if (count > 0) Text(stringResource(R.string.settings_fields_configured, count))
+                        },
+                        trailingContent = {
+                            if (!filtering) {
+                                Icon(if (showFields) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                            }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        modifier = Modifier.fillMaxWidth().semantics { heading() }.then(
+                            if (filtering) Modifier else Modifier.clickable(role = Role.Button) {
+                                expanded = if (showFields) null else heading.title
+                            },
+                        ),
+                    )
+                }
+                if (showFields) {
+                    items(entries, key = { "field-${heading.title}-${it.title}" }) { editor ->
+                        if (editor is ProfileReviseEditor.Editor<*>) {
+                            EditorRow(editor, state, profile, enabled, onEdit = { edit(editor) })
+                        } else {
+                            ListItem(
+                                content = { Text(stringResource(editor.title)) },
+                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                                modifier = Modifier.padding(start = 12.dp)
+                                    .clickable(enabled = enabled, role = Role.Button) { edit(editor) },
+                            )
+                        }
+                    }
+                    if (!filtering) heading.portalDetail?.let { detail ->
+                        item(key = "portal-${heading.title}") { PortalLink(detail) }
+                    }
                 }
             }
         }
@@ -162,23 +241,25 @@ internal fun ProfileRevise(
         }
         is ProfileReviseEditor.Enum<*> -> ModalBottomSheet(onDismissRequest = state::editNone) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                Text(editor.label(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(8.dp))
+                Text(stringResource(editor.title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(8.dp))
                 editor.EditorContent(state)
             }
         }
-        is ProfileReviseEditor.Text, is ProfileReviseEditor.TextNumber<*> -> Dialog(onDismissRequest = state::editNone) {
-            Card(Modifier.windowInsetsPadding(WindowInsets.safeContent).fillMaxHeight(0.8f).wrapContentHeight()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.Top) {
-                    when (editor) {
-                        is ProfileReviseEditor.Text -> editor.EditorContent(state)
-                        is ProfileReviseEditor.TextNumber<*> -> editor.EditorContent(state)
+        is ProfileReviseEditor.Text, is ProfileReviseEditor.TextNumber<*> -> key(editor.title) {
+            Dialog(onDismissRequest = state::editNone) {
+                val placeholders = remember(app, configuration) { ProfilesPlaceholderRepo.forApp(app) }
+                Card(Modifier.windowInsetsPadding(WindowInsets.safeContent).fillMaxHeight(0.8f).wrapContentHeight()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.Top) {
+                        when (editor) {
+                            is ProfileReviseEditor.Text -> editor.EditorContent(state, placeholders)
+                            is ProfileReviseEditor.TextNumber<*> -> editor.EditorContent(state, placeholders)
+                        }
                     }
                 }
             }
         }
         ProfileReviseEditor.None -> Unit
     }
-    SideEffect { ProfilesPlaceholderRepo.update(app) }
 }
 
 @Composable
@@ -203,21 +284,28 @@ private fun PortalLink(@StringRes detail: Int) {
 }
 
 @Composable
-private fun <T> EditorRow(editor: ProfileReviseEditor.Editor<T>, state: ProfileReviseState, profile: Profiles, enabled: Boolean) {
+private fun <T> EditorRow(
+    editor: ProfileReviseEditor.Editor<T>,
+    state: ProfileReviseState,
+    profile: Profiles,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+) {
     val value = editor.value(profile)
+    val label = stringResource(editor.title)
     ListItem(
-        content = { Text(editor.label()) },
+        content = { Text(label) },
         supportingContent = { Text(profileFieldValue(editor, value), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
             if (value == null) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
             } else {
                 IconButton(onClick = { state.update(editor.onValueClear(profile)) }, enabled = enabled) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_reset_value, editor.label()))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_reset_value, label))
                 }
             }
         },
-        modifier = Modifier.padding(start = 12.dp).clickable(enabled = enabled) { state.edit(editor) }
+        modifier = Modifier.padding(start = 12.dp).clickable(enabled = enabled, role = Role.Button, onClick = onEdit)
     )
 }
 
@@ -259,15 +347,20 @@ private val profileStateSaver = Saver<ProfileReviseState, Bundle>(
         Bundle().apply {
             putString("profile", state.profilesState.value.toJsonStr())
             putString("package", state.profilesState.value.packageName)
-            putBoolean("templates", state.editor == ProfileReviseEditor.Templates)
-            putBoolean("devicePreset", state.editor == ProfileReviseEditor.DevicePreset)
+            putInt("editor", state.editor.title)
         }
     },
     restore = {
         val profile = Profiles.fromJsonStr(it.getString("profile").orEmpty()).copy(packageName = it.getString("package"))
+        val title = it.getInt("editor")
         ProfileReviseState(profile).apply {
-            if (it.getBoolean("templates")) edit(ProfileReviseEditor.Templates)
-            if (it.getBoolean("devicePreset")) edit(ProfileReviseEditor.DevicePreset)
+            val restored = when {
+                title == ProfileReviseEditor.Templates.title || it.getBoolean("templates") -> ProfileReviseEditor.Templates
+                it.getBoolean("devicePreset") -> ProfileReviseEditor.DevicePreset
+                else -> ProfilesReviseItemsDef.asSequence().flatten().filterIsInstance<ProfileReviseEditor>()
+                    .firstOrNull { candidate -> candidate.title == title }
+            }
+            if (restored != null) edit(restored)
         }
     }
 )
