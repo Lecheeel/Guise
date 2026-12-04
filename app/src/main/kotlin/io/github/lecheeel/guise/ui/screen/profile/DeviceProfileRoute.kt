@@ -70,10 +70,11 @@ fun DeviceProfileRoute() {
     }
     val missing = devicePackages - approved.orEmpty()
     val changed = draft != configuration.device
-    val editor = rememberDraftEditor(changed, R.string.device_profile_saved, state.editor != ProfileReviseEditor.None) {
+    val editor = rememberDraftEditor(changed, state.editor != ProfileReviseEditor.None) {
         val enabling = draft.enabled && !configuration.device.enabled
         store.setDeviceProfile(draft)
         if (enabling) FrameworkClient.requestDeviceScopes(devicePackages)
+        R.string.device_profile_saved
     }
     LaunchedEffect(framework) { withContext(Dispatchers.IO) { FrameworkClient.refreshScope() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {

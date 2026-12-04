@@ -9,9 +9,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
@@ -29,8 +31,9 @@ fun DefaultProfileRoute() {
     val state = rememberProfileReviseState(configuration.profile)
     val profile by state.profilesState
     val changed = profile != configuration.profile
-    val editor = rememberDraftEditor(changed, R.string.settings_saved, state.editor != ProfileReviseEditor.None) {
-        store.setDefaultProfile(profile)
+    val pm = LocalContext.current.packageManager
+    val editor = rememberDraftEditor(changed, state.editor != ProfileReviseEditor.None) {
+        FrameworkClient.saveAppSettings(store, pm) { store.setDefaultProfile(profile) }.message
     }
 
     Scaffold(topBar = {

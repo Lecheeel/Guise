@@ -1,17 +1,28 @@
 package io.github.lecheeel.guise.client
 
+import android.content.pm.PackageManager
 import android.util.Log
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.libxposed.service.HookedTarget
+import io.github.libxposed.service.HotReloadResult
 import io.github.libxposed.service.XposedService
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Public framework API; scope approval belongs to the framework's own UI. */
 object FrameworkClient {
@@ -19,20 +30,81 @@ object FrameworkClient {
     val events = messages.receiveAsFlow()
     private val scope = MutableStateFlow<Set<String>?>(null)
     val approvedPackages = scope.asStateFlow()
+    private val profileMutation = Mutex()
 
-    @Synchronized
-    fun saveProfile(store: ModuleStore.Hooker, profiles: HookProfiles) {
+    internal suspend fun saveProfile(
+        store: ModuleStore.Hooker,
+        profiles: HookProfiles,
+        packageManager: PackageManager,
+    ): ProfileApplyStatus = profileMutation.withLock {
         val packageName = requireNotNull(profiles.packageName)
-        val previouslyEnabled = store.isEnabled(packageName)
+        val before = store.configuration.value
         store.set(profiles)
-        if (store.isEnabled(packageName)) {
+        val after = store.configuration.value
+        val service = ModuleStatus.service ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+        val result = applyRunningProfiles(service, packageManager, before, after)
+        if (after.effectiveProfile(packageName).isAvailable) {
             requestScope(setOf(packageName))
-        } else if (previouslyEnabled) {
-            val service = ModuleStatus.service ?: return
+        } else if (before.effectiveProfile(packageName).isAvailable) {
+            // A process already in memory needs to retire its hooks before scope is removed.
             runCatching { service.removeScope(listOf(packageName)) }
                 .onFailure(::onScopeError)
             refreshScope()
         }
+        result
+    }
+
+    internal suspend fun saveAppSettings(
+        store: ModuleStore.Hooker,
+        packageManager: PackageManager,
+        write: () -> Unit,
+    ): ProfileApplyStatus = profileMutation.withLock {
+        val before = store.configuration.value
+        write()
+        val service = ModuleStatus.service ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+        applyRunningProfiles(service, packageManager, before, store.configuration.value)
+    }
+
+    private suspend fun applyRunningProfiles(
+        service: XposedService,
+        packageManager: PackageManager,
+        before: ModuleConfiguration,
+        after: ModuleConfiguration,
+    ): ProfileApplyStatus {
+        if (before == after) return ProfileApplyStatus.SAVED
+        val targets = runCatching {
+            val approved = service.scope.toSet()
+            val uids = mutableMapOf<String, Int>()
+            service.runningTargets.filter { target ->
+                shouldReloadApp(target.processName, target.uid, approved, before, after) { name ->
+                    uids.getOrPut(name) { runCatching { packageManager.getPackageUid(name, 0) }.getOrDefault(-1) }
+                }
+            }
+        }.getOrElse {
+            Log.w("GuiseService", "Could not list running Guise profiles", it)
+            return ProfileApplyStatus.REOPEN_APPS
+        }
+        if (targets.isEmpty()) return ProfileApplyStatus.SAVED
+        val results = coroutineScope {
+            targets.map { target -> async { reloadTarget(service, target) } }.awaitAll()
+        }
+        return when {
+            results.any { it != HotReloadResult.Status.SUCCEEDED && it != HotReloadResult.Status.PROCESS_DIED } ->
+                ProfileApplyStatus.REOPEN_APPS
+            results.any { it == HotReloadResult.Status.SUCCEEDED } -> ProfileApplyStatus.HOT_RELOADED
+            else -> ProfileApplyStatus.SAVED
+        }
+    }
+
+    private suspend fun reloadTarget(service: XposedService, target: HookedTarget): HotReloadResult.Status? {
+        val reply = CompletableDeferred<HotReloadResult.Status>()
+        runCatching {
+            service.hotReloadModule(target, null) { _, result -> reply.complete(result.status()) }
+        }.onFailure {
+            Log.w("GuiseService", "Could not request profile reload for ${target.processName}", it)
+            return null
+        }
+        return withTimeoutOrNull(7_000) { reply.await() }
     }
 
     fun refreshScope() {
@@ -80,4 +152,11 @@ object FrameworkClient {
         Log.e("GuiseService", "Could not update module scope", error)
         messages.trySend(R.string.scope_failed)
     }
+}
+
+internal enum class ProfileApplyStatus(val message: Int) {
+    SAVED(R.string.settings_saved),
+    WAITING_FOR_FRAMEWORK(R.string.profile_waiting_for_framework),
+    HOT_RELOADED(R.string.profile_hot_reloaded),
+    REOPEN_APPS(R.string.profile_saved_reopen_apps),
 }

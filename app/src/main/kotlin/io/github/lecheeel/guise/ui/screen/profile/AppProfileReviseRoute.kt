@@ -14,6 +14,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,8 +51,9 @@ fun AppProfileReviseRoute(
     val reviseState = rememberProfileReviseState(saved)
     val profile by reviseState.profilesState
     val changed = profile != saved
-    val draft = rememberDraftEditor(changed, R.string.profile_saved, reviseState.editor != ProfileReviseEditor.None) {
-        FrameworkClient.saveProfile(moduleStore, profile)
+    val pm = LocalContext.current.packageManager
+    val draft = rememberDraftEditor(changed, reviseState.editor != ProfileReviseEditor.None) {
+        FrameworkClient.saveProfile(moduleStore, profile, pm).message
     }
     val coordinator = rememberAppProfileReviseCoordinator(reviseState = reviseState, app = app)
     val actions = rememberAppProfileReviseActions(coordinator)

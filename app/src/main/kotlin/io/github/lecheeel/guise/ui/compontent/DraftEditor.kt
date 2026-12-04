@@ -2,7 +2,6 @@ package io.github.lecheeel.guise.ui.compontent
 
 import android.util.Log
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -31,10 +30,9 @@ internal class DraftEditorActions(val saving: Boolean, val save: () -> Unit, val
 @Composable
 internal fun rememberDraftEditor(
     changed: Boolean,
-    @StringRes savedMessage: Int,
     fieldEditorOpen: Boolean = false,
     onSaved: () -> Unit = {},
-    write: suspend () -> Unit,
+    write: suspend () -> Int,
 ): DraftEditorActions {
     val nav = LocalNavHostController.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -49,7 +47,7 @@ internal fun rememberDraftEditor(
         saving = true
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { write() }
+                val savedMessage = withContext(Dispatchers.IO) { write() }
                 onSaved()
                 confirm = false
                 showMessage(savedMessage)
@@ -78,7 +76,7 @@ internal fun rememberDraftEditor(
         back()
     }
 
-    if (confirm) AlertDialog(
+    if (confirm && (changed || saving)) AlertDialog(
         onDismissRequest = { if (!saving) confirm = false },
         title = { Text(stringResource(R.string.draft_unsaved_title)) },
         text = { Text(stringResource(R.string.draft_unsaved_detail)) },

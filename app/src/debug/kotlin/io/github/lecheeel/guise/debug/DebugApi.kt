@@ -1,7 +1,9 @@
 package io.github.lecheeel.guise.debug
 
+import android.content.Context
 import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.MobileNetworkTypeRepo
@@ -54,6 +56,7 @@ internal data class DebugRequest(
 internal object DebugApi {
     private val store: ModuleStore.Hooker get() = GlobalContext.get().get()
     private val apps: AppScanner get() = GlobalContext.get().get()
+    private val packageManager get() = GlobalContext.get().get<Context>().packageManager
 
     fun execute(request: DebugRequest): JsonElement = when (request.method) {
         "status" -> status()
@@ -76,16 +79,21 @@ internal object DebugApi {
             Json.encodeToJsonElement(store.configuration.value.device)
         }
         "settings.profile.put" -> {
-            store.setDefaultProfile(requireNotNull(request.profile) { "A profile object is required" })
-            settings()
+            val profile = requireNotNull(request.profile) { "A profile object is required" }
+            val apply = runBlocking {
+                FrameworkClient.saveAppSettings(store, packageManager) { store.setDefaultProfile(profile) }
+            }
+            settings(apply)
         }
         "settings.scope.put" -> {
             val scope = requireNotNull(request.scope) { "A scope object is required" }
             require((scope.allowlist.orEmpty() + scope.blocklist).all { packageNamePattern.matches(it) && AppScope.supports(it) }) {
                 "Scope lists must contain eligible Android packages"
             }
-            store.setAppScope(scope)
-            settings()
+            val apply = runBlocking {
+                FrameworkClient.saveAppSettings(store, packageManager) { store.setAppScope(scope) }
+            }
+            settings(apply)
         }
         "settings.effective" -> effective(request.targetPackage())
         "scope.request" -> {
@@ -154,11 +162,12 @@ internal object DebugApi {
         return request.page(matches) { it.toJson() }
     }
 
-    private fun readProfile(packageName: String) = buildJsonObject {
+    private fun readProfile(packageName: String, apply: ProfileApplyStatus? = null) = buildJsonObject {
         val profile = store.get(packageName)
         put("packageName", packageName)
         put("configured", profile.isAvailable)
         put("profile", Json.encodeToJsonElement(profile))
+        apply?.let { put("applyStatus", it.name) }
     }
 
     private fun saveProfile(packageName: String, profile: HookProfiles): JsonElement {
@@ -166,15 +175,16 @@ internal object DebugApi {
         if (profile.isAvailable) {
             require(apps.getAppAsUser(packageName) != null) { "Package is not in the app list" }
         }
-        FrameworkClient.saveProfile(store, profile.copy(packageName = packageName))
-        return readProfile(packageName)
+        val apply = runBlocking { FrameworkClient.saveProfile(store, profile.copy(packageName = packageName), packageManager) }
+        return readProfile(packageName, apply)
     }
 
-    private fun settings() = buildJsonObject {
+    private fun settings(apply: ProfileApplyStatus? = null) = buildJsonObject {
         val configuration = store.configuration.value
         put("profile", Json.encodeToJsonElement(configuration.profile))
         put("scope", Json.encodeToJsonElement(configuration.scope.copy(allowlist = configuration.allowedPackages)))
         put("overrideCount", configuration.overrides.size)
+        apply?.let { put("applyStatus", it.name) }
     }
 
     private fun effective(packageName: String) = buildJsonObject {

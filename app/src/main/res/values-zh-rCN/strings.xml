@@ -27,7 +27,9 @@
     <string name="framework_unavailable">配置已保存在本地。启用模块后重新打开 Guise，以同步到框架。</string>
     <string name="scope_approved">作用域已批准，重启目标应用后生效。</string>
     <string name="scope_failed">作用域更新失败或未获批准，请在框架管理器中检查已选择的应用。</string>
-    <string name="profile_saved">配置已保存。请批准可能出现的作用域请求，并重启目标应用。</string>
+    <string name="profile_waiting_for_framework">配置已在本机保存，连接 Xposed 框架后将同步。</string>
+    <string name="profile_hot_reloaded">已保存并应用到正在运行的应用。</string>
+    <string name="profile_saved_reopen_apps">已保存。重启受影响的应用后生效。</string>
     <string name="profile_save_failed">配置保存或同步失败，请重新打开 Guise 后重试。</string>
     <string name="module_description">为选定的应用配置设备和应用信息。</string>
     <string name="settings_profile">伪装设置</string>
@@ -63,7 +65,7 @@
     <string name="settings_no_results">没有匹配的应用</string>
     <string name="settings_no_apps_access">未读取到应用。请确认系统允许 Guise 获取应用列表。</string>
     <string name="settings_save">保存</string>
-    <string name="settings_saved">已保存。重启目标应用后生效。</string>
+    <string name="settings_saved">已保存。</string>
     <string name="settings_reset_all">重置全部</string>
     <string name="settings_reset_value">重置%1$s</string>
     <string name="settings_follow_system">跟随系统</string>

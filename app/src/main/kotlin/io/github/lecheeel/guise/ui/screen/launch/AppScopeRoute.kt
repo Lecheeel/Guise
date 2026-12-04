@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -79,8 +80,9 @@ fun AppScopeRoute() {
     var showSystem by rememberSaveable { mutableStateOf(false) }
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
     val changed = draft != currentScope
-    val editor = rememberDraftEditor(changed, R.string.settings_saved, onSaved = { draftJson = null }) {
-        store.setAppScope(draft)
+    val pm = LocalContext.current.packageManager
+    val editor = rememberDraftEditor(changed, onSaved = { draftJson = null }) {
+        FrameworkClient.saveAppSettings(store, pm) { store.setAppScope(draft) }.message
     }
     val selected = if (draft.mode == ScopeMode.ALLOWLIST) draft.allowlist.orEmpty() else draft.blocklist
     val installed = remember(userApps.apps, systemApps.apps) {
