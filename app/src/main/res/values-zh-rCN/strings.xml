@@ -249,11 +249,15 @@
     <string name="scope_framework_automatic_detail">白名单内新增生效的应用会在保存后申请授权。框架离线时会在重连后补发。请在 Xposed 框架中批准，再重启这些应用。</string>
     <string name="scope_request">申请框架授权</string>
     <string name="scope_selected_only">仅显示已选</string>
+    <string name="scope_excluded_only">仅显示已排除</string>
+    <string name="scope_rules_expanded">已展开</string>
+    <string name="scope_rules_collapsed">已折叠</string>
+    <string name="scope_rules_show">展开范围规则和框架授权</string>
+    <string name="scope_rules_hide">折叠范围规则和框架授权</string>
     <string name="scope_excluded">范围外</string>
     <string name="scope_authorized">框架已授权</string>
     <string name="scope_needs_approval">待框架授权</string>
     <string name="scope_approval_unknown">等待框架连接</string>
-    <string name="scope_app_detail">%1$s · %2$s</string>
     <string name="scope_app_uninstalled">应用未安装或不可见</string>
     <string name="profile_custom_properties">自定义系统属性（JSON 对象）</string>
     <string name="profile_timezone">时区</string>

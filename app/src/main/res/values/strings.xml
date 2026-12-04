@@ -255,11 +255,15 @@
     <string name="scope_framework_automatic_detail">Guise requests approval for newly configured allowlisted apps after saving or when the framework reconnects. Approve in your Xposed framework, then restart those apps.</string>
     <string name="scope_request">Request framework approval</string>
     <string name="scope_selected_only">Selected only</string>
+    <string name="scope_excluded_only">Excluded only</string>
+    <string name="scope_rules_expanded">Expanded</string>
+    <string name="scope_rules_collapsed">Collapsed</string>
+    <string name="scope_rules_show">Show scope rules and framework approval</string>
+    <string name="scope_rules_hide">Hide scope rules and framework approval</string>
     <string name="scope_excluded">Out of scope</string>
     <string name="scope_authorized">Framework approved</string>
     <string name="scope_needs_approval">Approval needed</string>
     <string name="scope_approval_unknown">Awaiting framework connection</string>
-    <string name="scope_app_detail">%1$s · %2$s</string>
     <string name="scope_app_uninstalled">App unavailable</string>
     <string name="profile_custom_properties">Custom system properties (JSON object)</string>
     <string name="profile_timezone">Time zone</string>

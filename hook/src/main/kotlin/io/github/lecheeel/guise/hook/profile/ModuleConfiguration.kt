@@ -42,9 +42,12 @@ data class ModuleConfiguration(
     fun overrideFor(packageName: String): HookProfiles =
         (overrides[packageName] ?: HookProfiles.Empty).copy(packageName = packageName)
 
-    fun effectiveProfile(packageName: String): HookProfiles =
-        (if (matches(packageName)) overrides[packageName] ?: profile else HookProfiles.Empty)
-            .copy(packageName = packageName)
+    private fun profileInScope(packageName: String): HookProfiles =
+        if (matches(packageName)) overrides[packageName] ?: profile else HookProfiles.Empty
+
+    fun effectiveProfile(packageName: String): HookProfiles = profileInScope(packageName).copy(packageName = packageName)
+
+    fun hasEffectiveProfile(packageName: String): Boolean = profileInScope(packageName).isAvailable
 }
 
 @Serializable

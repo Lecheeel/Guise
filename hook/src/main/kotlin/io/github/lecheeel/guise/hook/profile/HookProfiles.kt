@@ -66,7 +66,7 @@ data class HookProfiles(
     val isLocationAvailable get() = latitude != null || longitude != null
 
     override val isAvailable: Boolean
-        get() = this != Empty.copy(packageName = this.packageName)
+        get() = this != if (packageName == null) Empty else Empty.copy(packageName = packageName)
 
     fun toJsonStr(): String {
         return Json.encodeToString(serializer(), this)

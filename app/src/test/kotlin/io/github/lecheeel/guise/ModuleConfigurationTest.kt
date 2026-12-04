@@ -55,4 +55,19 @@ class ModuleConfigurationTest {
         assertEquals(shared.copy(packageName = first), restored.copy(overrides = emptyMap()).effectiveProfile(first))
         assertEquals(setOf(second), restored.allowedPackages)
     }
+
+    @Test
+    fun availabilityMatchesEffectiveProfilesAcrossScopeModesAndOverrides() {
+        val overrides = mapOf(first to legacy, second to HookProfiles.Empty.copy(packageName = second))
+        val configurations = listOf(
+            ModuleConfiguration(overrides = overrides),
+            ModuleConfiguration(profile = shared, scope = AppScope(allowlist = setOf(second, "test.other")), overrides = overrides),
+            ModuleConfiguration(profile = shared, scope = AppScope(mode = ScopeMode.BLOCKLIST, blocklist = setOf(first)), overrides = overrides),
+        )
+        for (configuration in configurations) {
+            for (pkg in listOf(first, second, "test.other", "com.android.phone")) {
+                assertEquals(pkg, configuration.effectiveProfile(pkg).isAvailable, configuration.hasEffectiveProfile(pkg))
+            }
+        }
+    }
 }

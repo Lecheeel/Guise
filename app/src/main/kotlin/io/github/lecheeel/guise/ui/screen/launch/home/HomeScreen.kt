@@ -3,14 +3,16 @@ package io.github.lecheeel.guise.ui.screen.launch.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -21,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -33,6 +36,7 @@ import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.compontent.AppListItem
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
+import io.github.lecheeel.guise.ui.screen.launch.AppListLayout
 import io.github.lecheeel.guise.ui.screen.launch.AppListRefreshButton
 import io.github.lecheeel.guise.ui.screen.launch.AppSearch
 import io.github.lecheeel.guise.ui.screen.launch.AppSortMenu
@@ -55,6 +59,7 @@ fun HomeScreen(
     var overridesOnly by rememberSaveable { mutableStateOf(false) }
     val installed = appState.catalog?.ordered(order).orEmpty()
     val listState = rememberLazyListState()
+    val focus = LocalFocusManager.current
     val overrides = config.overrides.keys
     val query = state.appQuery.trim()
     val candidates = remember(installed, order, overrides, showSystem, overridesOnly) {
@@ -79,42 +84,68 @@ fun HomeScreen(
             actions = { AppListRefreshButton(appState.isLoading) { appsStore.refresh(force = true) } },
         )
     }) { padding ->
-        Column(Modifier.padding(padding)) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.overrides_detail))
-                AppSearch(state.appQuery, actions.onAppQueryChange)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(showSystem, { showSystem = !showSystem }, { Text(stringResource(R.string.settings_system_apps)) })
-                    FilterChip(overridesOnly, { overridesOnly = !overridesOnly }, { Text(stringResource(R.string.overrides_only)) })
-                    AppSortMenu(order) {
-                        listState.requestScrollToItem(0)
-                        appsStore.setSortOrder(AppListScreen.OVERRIDES, it)
-                    }
+        AppListLayout(
+            state = listState,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
+            search = {
+                AppSearch(state.appQuery) {
+                    listState.requestScrollToItem(0)
+                    actions.onAppQueryChange(it)
                 }
-            }
-            if (appState.isLoading) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            if (visible.isEmpty() && !appState.isLoading) {
-                Text(
-                    stringResource(if (installed.isEmpty()) R.string.settings_no_apps_access else R.string.settings_no_results),
-                    Modifier.padding(16.dp)
-                )
-            }
-            LazyColumn(state = listState) {
-                items(visible, key = { it.packageName }) { app ->
-                    val status = when {
-                        app.packageName in config.overrides && !config.matches(app.packageName) -> R.string.override_out_of_scope
-                        app.packageName in config.overrides -> R.string.override_is_set
-                        config.matches(app.packageName) && config.profile.isAvailable -> R.string.override_uses_shared
-                        else -> R.string.override_no_profile
+            },
+            controls = {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(showSystem, {
+                            listState.requestScrollToItem(0)
+                            showSystem = !showSystem
+                        }, { Text(stringResource(R.string.settings_system_apps)) })
+                        FilterChip(overridesOnly, {
+                            listState.requestScrollToItem(0)
+                            overridesOnly = !overridesOnly
+                        }, { Text(stringResource(R.string.overrides_only)) })
+                        AppSortMenu(order) {
+                            listState.requestScrollToItem(0)
+                            appsStore.setSortOrder(AppListScreen.OVERRIDES, it)
+                        }
                     }
-                    AppListItem(
-                        app = app,
-                        onClick = actions.onAppClick,
-                        detail = stringResource(R.string.scope_app_detail, app.packageName, stringResource(status))
+                    Text(
+                        stringResource(R.string.overrides_detail),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            },
+        ) {
+            if (appState.isLoading) {
+                item(key = "list:loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            }
+            if (visible.isEmpty() && !appState.isLoading) {
+                item(key = "list:empty") {
+                    Text(
+                        stringResource(if (installed.isEmpty()) R.string.settings_no_apps_access else R.string.settings_no_results),
+                        Modifier.padding(16.dp)
+                    )
+                }
+            }
+            items(visible, key = { it.packageName }) { app ->
+                val inScope = config.matches(app.packageName)
+                val isOverride = app.packageName in overrides
+                val status = when {
+                    isOverride && !inScope -> R.string.override_out_of_scope
+                    isOverride -> R.string.override_is_set
+                    inScope && config.profile.isAvailable -> R.string.override_uses_shared
+                    else -> R.string.override_no_profile
+                }
+                AppListItem(
+                    app = app,
+                    onClick = {
+                        focus.clearFocus()
+                        actions.onAppClick(it)
+                    },
+                    status = stringResource(status),
+                    emphasizeStatus = status == R.string.override_is_set,
+                )
             }
         }
     }

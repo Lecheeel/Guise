@@ -15,7 +15,7 @@ private fun AppOverrides(
     coordinator: HomeCoordinator
 ) {
     // State observing and declarations
-    val uiState by coordinator.screenStateFlow.collectAsStateWithLifecycle(HomeState())
+    val uiState by coordinator.screenStateFlow.collectAsStateWithLifecycle()
 
     // UI Actions
     val actions = rememberHomeActions(coordinator)

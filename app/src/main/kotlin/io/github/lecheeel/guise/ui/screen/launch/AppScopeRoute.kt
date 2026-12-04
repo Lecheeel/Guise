@@ -2,28 +2,29 @@ package io.github.lecheeel.guise.ui.screen.launch
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -39,9 +40,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -85,6 +89,8 @@ fun AppScopeRoute() {
     var query by rememberSaveable { mutableStateOf("") }
     var showSystem by rememberSaveable { mutableStateOf(false) }
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
+    var rulesExpanded by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
     val changed = draft != currentScope
     val pm = LocalContext.current.packageManager
     val scopeRequests = koinInject<PendingScopeRequests>()
@@ -98,8 +104,9 @@ fun AppScopeRoute() {
     }
     val installedNames = remember(installed) { installed.mapTo(mutableSetOf()) { it.packageName } }
     val missing = remember(installedNames, configuration, approved) {
+        val granted = approved ?: return@remember emptySet()
         installedNames.filterTo(mutableSetOf()) {
-            it !in approved.orEmpty() && configuration.effectiveProfile(it).isAvailable
+            it !in granted && configuration.hasEffectiveProfile(it)
         }
     }
     val queryText = query.trim()
@@ -144,60 +151,59 @@ fun AppScopeRoute() {
             )
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(bottom = 20.dp)
-        ) {
-            item {
-                Column(Modifier.selectableGroup()) {
-                    ScopeModeOption(draft.mode == ScopeMode.ALLOWLIST, R.string.scope_allow, R.string.scope_allow_detail) {
-                        edit(draft.copy(mode = ScopeMode.ALLOWLIST))
-                    }
-                    ScopeModeOption(draft.mode == ScopeMode.BLOCKLIST, R.string.scope_block, R.string.scope_block_detail) {
-                        edit(draft.copy(mode = ScopeMode.BLOCKLIST))
-                    }
+        AppListLayout(
+            state = listState,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
+            search = {
+                AppSearch(query) {
+                    listState.requestScrollToItem(0)
+                    query = it
                 }
-            }
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            when {
-                                service == null -> stringResource(R.string.scope_framework_offline)
-                                approved == null -> stringResource(R.string.scope_framework_loading)
-                                else -> stringResource(R.string.scope_framework_summary, missing.size)
-                            },
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        val approvalDetail = if (draft.mode == ScopeMode.ALLOWLIST) {
-                            R.string.scope_framework_automatic_detail
-                        } else R.string.scope_framework_detail
-                        Text(stringResource(approvalDetail), style = MaterialTheme.typography.bodyMedium)
-                        Button(
-                            onClick = { coroutineScope.launch(Dispatchers.IO) { FrameworkClient.requestScope(missing) } },
-                            enabled = approved != null && missing.isNotEmpty() && !changed && !editor.saving
-                        ) { Text(stringResource(R.string.scope_request)) }
-                    }
-                }
-            }
-            item {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    AppSearch(query, { query = it })
+            },
+            controls = {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(showSystem, { showSystem = !showSystem }, { Text(stringResource(R.string.settings_system_apps)) })
-                        FilterChip(selectedOnly, { selectedOnly = !selectedOnly }, { Text(stringResource(R.string.scope_selected_only)) })
-                        AppSortMenu(order) { appsStore.setSortOrder(AppListScreen.SCOPE, it) }
+                        FilterChip(showSystem, {
+                            listState.requestScrollToItem(0)
+                            showSystem = !showSystem
+                        }, { Text(stringResource(R.string.settings_system_apps)) })
+                        FilterChip(selectedOnly, {
+                            listState.requestScrollToItem(0)
+                            selectedOnly = !selectedOnly
+                        }, {
+                            Text(stringResource(if (draft.mode == ScopeMode.ALLOWLIST) {
+                                R.string.scope_selected_only
+                            } else {
+                                R.string.scope_excluded_only
+                            }))
+                        })
+                        AppSortMenu(order) {
+                            listState.requestScrollToItem(0)
+                            appsStore.setSortOrder(AppListScreen.SCOPE, it)
+                        }
                     }
+                    ScopeRules(
+                        mode = draft.mode,
+                        expanded = rulesExpanded,
+                        selectedCount = selected.size,
+                        framework = when {
+                            service == null -> stringResource(R.string.scope_framework_offline)
+                            approved == null -> stringResource(R.string.scope_framework_loading)
+                            else -> stringResource(R.string.scope_framework_summary, missing.size)
+                        },
+                        canRequest = approved != null && missing.isNotEmpty() && !changed && !editor.saving,
+                        canEdit = !editor.saving,
+                        onToggle = { rulesExpanded = !rulesExpanded },
+                        onSelectMode = { edit(draft.copy(mode = it)) },
+                        onRequest = { coroutineScope.launch(Dispatchers.IO) { FrameworkClient.requestScope(missing) } },
+                    )
                 }
-            }
+            },
+        ) {
             if (appState.isLoading) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                item(key = "list:loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             } else if (installed.isEmpty() || (visible.isEmpty() && uninstalled.isEmpty())) {
-                item {
+                item(key = "list:empty") {
                     Text(
                         stringResource(if (installed.isEmpty()) R.string.settings_no_apps_access else R.string.settings_no_results),
                         modifier = Modifier.padding(16.dp)
@@ -216,7 +222,8 @@ fun AppScopeRoute() {
                 AppListItem(
                     app = app,
                     modifier = Modifier.toggleable(checked, enabled = !editor.saving, role = Role.Checkbox) { toggle(app.packageName) },
-                    detail = stringResource(R.string.scope_app_detail, app.packageName, stringResource(status)),
+                    status = stringResource(status),
+                    emphasizeStatus = status == R.string.scope_authorized,
                     trailing = { Checkbox(checked, onCheckedChange = null, enabled = !editor.saving) },
                 )
             }
@@ -233,30 +240,59 @@ fun AppScopeRoute() {
 }
 
 @Composable
-internal fun AppSearch(query: String, setQuery: (String) -> Unit) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = setQuery,
-        label = { Text(stringResource(R.string.settings_search_apps)) },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-        trailingIcon = if (query.isNotEmpty()) {
-            {
-                IconButton(onClick = { setQuery("") }) {
-                    Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.apps_clear_search))
+private fun ScopeRules(
+    mode: ScopeMode,
+    expanded: Boolean,
+    selectedCount: Int,
+    framework: String,
+    canEdit: Boolean,
+    canRequest: Boolean,
+    onToggle: () -> Unit,
+    onSelectMode: (ScopeMode) -> Unit,
+    onRequest: () -> Unit,
+) {
+    val allowlist = mode == ScopeMode.ALLOWLIST
+    val summary = stringResource(if (allowlist) R.string.scope_allow_summary else R.string.scope_block_summary, selectedCount)
+    val expansionState = stringResource(if (expanded) R.string.scope_rules_expanded else R.string.scope_rules_collapsed)
+    val action = stringResource(if (expanded) R.string.scope_rules_hide else R.string.scope_rules_show)
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column {
+            ListItem(
+                content = { Text(summary, style = MaterialTheme.typography.titleSmall) },
+                supportingContent = { Text(framework) },
+                trailingContent = { Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.semantics { stateDescription = expansionState }
+                    .clickable(onClickLabel = action, role = Role.Button, onClick = onToggle),
+            )
+            if (expanded) {
+                Column(Modifier.selectableGroup()) {
+                    ScopeModeOption(allowlist, canEdit, R.string.scope_allow, R.string.scope_allow_detail) {
+                        onSelectMode(ScopeMode.ALLOWLIST)
+                    }
+                    ScopeModeOption(!allowlist, canEdit, R.string.scope_block, R.string.scope_block_detail) {
+                        onSelectMode(ScopeMode.BLOCKLIST)
+                    }
+                }
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
+                    val detail = if (allowlist) R.string.scope_framework_automatic_detail else R.string.scope_framework_detail
+                    Text(stringResource(detail), style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onRequest, enabled = canRequest, modifier = Modifier.padding(top = 6.dp)) {
+                        Text(stringResource(R.string.scope_request))
+                    }
                 }
             }
-        } else null,
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
+        }
+    }
 }
 
 @Composable
-private fun ScopeModeOption(selected: Boolean, title: Int, description: Int, select: () -> Unit) {
+private fun ScopeModeOption(selected: Boolean, enabled: Boolean, title: Int, description: Int, select: () -> Unit) {
     ListItem(
         content = { Text(stringResource(title)) },
         supportingContent = { Text(stringResource(description)) },
-        leadingContent = { RadioButton(selected, onClick = null) },
-        modifier = Modifier.selectable(selected, role = Role.RadioButton, onClick = select)
+        leadingContent = { RadioButton(selected, onClick = null, enabled = enabled) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = select)
     )
 }
