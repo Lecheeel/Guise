@@ -16,7 +16,9 @@ internal class DeviceLocationHooker(
         val manager = "com.android.server.location.provider.LocationProviderManager"
         val resultType = runtime.findClass("android.location.LocationResult")
         val map = resultType?.getMethod("map", Function::class.java)
-        runtime.methods(manager, "getPermittedLocation", "getPermittedLocationResult").forEach { method ->
+        val delivery = runtime.methods(manager, "getPermittedLocation", "getPermittedLocationResult") +
+            runtime.methods("$manager\$LocationRegistration", "acceptLocationChange")
+        delivery.forEach { method ->
             val parameter = method.parameterTypes.firstOrNull()
             if (parameter != Location::class.java && parameter != resultType) return@forEach
             runtime.before(method) { chain ->
@@ -64,6 +66,9 @@ internal class DeviceLocationHooker(
         val lon = profile.longitude?.takeIf { it in -180.0..180.0 }
         if (lat == null && lon == null) return null
         return Function { location ->
+            if (location.isMock && location.extras == null &&
+                (lat == null || location.latitude == lat) && (lon == null || location.longitude == lon)
+            ) return@Function location
             Location(location).apply {
                 lat?.let { latitude = it }
                 lon?.let { longitude = it }

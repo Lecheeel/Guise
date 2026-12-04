@@ -21,6 +21,7 @@ internal class DeviceCellHooker(
         runtime.after(phone, "getAllCellInfo", "getCellLocation") { value, _ ->
             if (Binder.getCallingUid() != Process.myUid()) overlay(value, source.profile) else value
         }
+        installCallback("android.telephony.ICellInfoCallback\$Stub\$Proxy", "onCellInfo")
         installCallback("com.android.internal.telephony.ICellInfoCallback\$Stub\$Proxy", "onCellInfo")
     }
 
