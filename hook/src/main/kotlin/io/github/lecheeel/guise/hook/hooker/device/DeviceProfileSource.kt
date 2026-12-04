@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.hook.hooker.device
 
 import android.content.SharedPreferences
+import android.location.GnssMeasurementsEvent
 import android.location.GnssStatus
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -30,6 +31,7 @@ internal class DeviceProfileSource(
         val profile: HookProfiles,
         val replay: EnvironmentReplay?,
         val satelliteStatus: GnssStatus? = null,
+        val gnssMeasurements: GnssMeasurementsEvent? = null,
     )
 
     private val refreshLock = ReentrantLock()
@@ -168,7 +170,14 @@ internal class DeviceProfileSource(
                     .getOrNull()
             }
         } else null
-        DeviceConfiguration(configuration.activeDeviceProfile, replay, satellites)
+        val measurements = if (runtime.packageName == DeviceServiceScope.SYSTEM && Build.VERSION.SDK_INT >= 33) {
+            replay?.gnssMeasurements?.let { epoch ->
+                runCatching { GnssReplayEvent.create(epoch) }
+                    .onFailure { error -> runtime.warn("Could not prepare recorded GNSS measurements", error) }
+                    .getOrNull()
+            }
+        } else null
+        DeviceConfiguration(configuration.activeDeviceProfile, replay, satellites, measurements)
     } ?: EMPTY
 
     @RequiresApi(30)

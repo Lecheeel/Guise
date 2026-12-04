@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.data.environment
 
+import io.github.lecheeel.guise.hook.profile.GnssEpoch
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -62,28 +63,6 @@ internal data class SatelliteObservation(
     val hasEphemeris: Boolean? = null,
     val hasAlmanac: Boolean? = null,
     val basebandCn0DbHz: Float? = null,
-)
-
-@Serializable
-internal data class GnssEpoch(
-    val receiverTimeNanos: Long,
-    val fullBiasNanos: Long?,
-    val biasNanos: Double?,
-    val hardwareClockDiscontinuityCount: Int,
-    val signals: List<GnssSignalObservation>,
-)
-
-@Serializable
-internal data class GnssSignalObservation(
-    val constellation: Int,
-    val svid: Int,
-    val state: Int,
-    val timeOffsetNanos: Double?,
-    val receivedSvTimeNanos: Long,
-    val receivedSvTimeUncertaintyNanos: Long,
-    val cn0DbHz: Double?,
-    val pseudorangeRateMetersPerSecond: Double?,
-    val carrierFrequencyHz: Float?,
 )
 
 @Serializable

@@ -363,5 +363,5 @@
     <string name="environment_replay_unavailable">この端末で再現できるデータが記録にありません。</string>
     <string name="environment_replay_coverage">再現できる項目 · %1$s</string>
     <string name="environment_replay_failed">環境の再現状態を変更できませんでした。</string>
-    <string name="environment_replay_confirm">測位結果、衛星ステータス、Wi-Fi のスキャン結果、同じ無線方式の登録済みセル、第1スロットの通信事業者情報を再現します。Android の権限は引き続き適用されます。再現を停止すると共通パラメータとアプリ別設定が復帰します。生 GNSS と Bluetooth のデータは記録から確認できます。</string>
+    <string name="environment_replay_confirm">測位結果、衛星ステータス、1エポック分の生 GNSS 観測、Wi-Fi のスキャン結果、同じ無線方式の登録済みセル、第1スロットの通信事業者情報を再現します。Android の権限は引き続き適用されます。再現を停止すると共通パラメータとアプリ別設定が復帰します。Bluetooth のデータは記録から確認できます。</string>
 </resources>

@@ -15,7 +15,9 @@ internal val EnvironmentReplay.replaysCarrier: Boolean
 internal val EnvironmentReplay.requiredDeviceScopes: Set<String>
     get() = buildSet {
         val cells = cell != null || profile.disableCellLocation
-        if (profile.isLocationAvailable || wifi != null || satellites != null || cells) add(DeviceServiceScope.SYSTEM)
+        if (profile.isLocationAvailable || wifi != null || satellites != null || gnssMeasurements != null || cells) {
+            add(DeviceServiceScope.SYSTEM)
+        }
         if (profile.isLocationAvailable) addAll(DeviceServiceScope.fusedPackages)
         if (cells || replaysCarrier) add(DeviceServiceScope.PHONE)
     }

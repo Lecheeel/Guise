@@ -40,6 +40,7 @@ internal class EnvironmentPlayback(
         cellsSupported = Build.VERSION.SDK_INT >= 30 && telephony,
         carrierSupported = telephony,
         satellitesSupported = Build.VERSION.SDK_INT >= 31 && gnss,
+        rawGnssSupported = Build.VERSION.SDK_INT >= 33 && gnss,
     )
 
     suspend fun start(id: String): ProfileApplyStatus = mutation.withLock {
@@ -81,6 +82,7 @@ internal fun EnvironmentSnapshot.replay(
     cellsSupported: Boolean,
     carrierSupported: Boolean,
     satellitesSupported: Boolean = locationSupported,
+    rawGnssSupported: Boolean = satellitesSupported,
 ): EnvironmentReplay? {
     if (schemaVersion != 1) return null
     val fix = gps.usable()?.takeIf { locationSupported && it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
@@ -94,6 +96,7 @@ internal fun EnvironmentSnapshot.replay(
         else -> satellites.usable()?.asSequence()?.mapNotNull(SatelliteObservation::replay)
             ?.take(192)?.toList()?.takeIf { it.isNotEmpty() }
     } else null
+    val rawMeasurements = if (rawGnssSupported) gnssMeasurements.usable()?.forReplay() else null
     // The existing telephony overlay supports the first slot and registered NR, LTE, and 3G/2G identities.
     val carrier = carriers.usable()?.firstOrNull { carrierSupported && (it.slot == 0 || it.slot == null) }
     val cell = cells.usable()?.firstOrNull {
@@ -115,7 +118,7 @@ internal fun EnvironmentSnapshot.replay(
         networkCountryIso = carrier?.networkCountryIso.validCountry(),
         mobileNetType = carrier?.dataNetworkType?.takeIf { it in TelephonyManager.NETWORK_TYPE_GPRS..TelephonyManager.NETWORK_TYPE_NR },
     )
-    if (!profile.isAvailable && scans == null && cell == null && satelliteFrame == null) return null
+    if (!profile.isAvailable && scans == null && cell == null && satelliteFrame == null && rawMeasurements == null) return null
     return EnvironmentReplay(
         recordId = id,
         recordedAt = startedAtMillis,
@@ -131,6 +134,7 @@ internal fun EnvironmentSnapshot.replay(
         wifi = scans,
         cell = cell?.let { ReplayCell(it.radio, (it.mcc.orEmpty() + it.mnc.orEmpty()).validOperator()) },
         satellites = satelliteFrame,
+        gnssMeasurements = rawMeasurements,
     )
 }
 

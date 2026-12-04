@@ -15,6 +15,8 @@ import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
+import io.github.lecheeel.guise.hook.profile.GnssEpoch
+import io.github.lecheeel.guise.hook.profile.GnssSignalObservation
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.profile.ReplayCell
@@ -109,6 +111,39 @@ class EnvironmentReplayTest {
         val emptyFrame = empty.copy(satellites = EnvironmentReading(ReadingStatus.EMPTY))
         assertNull(noFrame.replay("record", true, false, false, false))
         assertEquals(emptyList<Any>(), emptyFrame.replay("record", true, false, false, false)?.satellites)
+    }
+
+    @Test
+    fun legacyGnssEpochReplaysTheRecordedValuesWithUnreportedQualityStillAbsent() {
+        val epoch = Json.decodeFromString<GnssEpoch>(
+            """{"receiverTimeNanos":2030000001,"fullBiasNanos":-2010000000000000,"biasNanos":2.5,"hardwareClockDiscontinuityCount":4,"signals":[{"constellation":1,"svid":21,"state":9,"timeOffsetNanos":1.1,"receivedSvTimeNanos":1920000001,"receivedSvTimeUncertaintyNanos":12,"cn0DbHz":36.0,"pseudorangeRateMetersPerSecond":-9.8,"carrierFrequencyHz":1575420000}]}""",
+        )
+        val snapshot = empty.copy(gnssMeasurements = captured(epoch))
+        val replay = requireNotNull(snapshot.replay("record", true, false, false, false))
+        assertEquals(setOf(DeviceServiceScope.SYSTEM), replay.requiredDeviceScopes)
+        assertEquals(epoch, replay.gnssMeasurements)
+        assertNull(replay.gnssMeasurements?.signals?.single()?.pseudorangeRateUncertaintyMetersPerSecond)
+        assertNull(replay.gnssMeasurements?.fullTracking)
+        assertNull(snapshot.replay("record", true, false, false, false, rawGnssSupported = false))
+    }
+
+    @Test
+    fun gnssReplayRetainsAvailableQualityFieldsAndDropsInvalidSignals() {
+        val signal = GnssSignalObservation(
+            constellation = 6, svid = 12, state = 9, timeOffsetNanos = 0.1, receivedSvTimeNanos = 1234,
+            receivedSvTimeUncertaintyNanos = 9, cn0DbHz = 37.0, pseudorangeRateMetersPerSecond = -122.5,
+            carrierFrequencyHz = 1_575_420_000f, pseudorangeRateUncertaintyMetersPerSecond = 0.5,
+            accumulatedDeltaRangeState = 1, accumulatedDeltaRangeMeters = 6.0,
+            accumulatedDeltaRangeUncertaintyMeters = 0.1, multipathIndicator = 2, basebandCn0DbHz = 34.0,
+            codeType = "X", snrDb = 15.0, automaticGainControlDb = -12.0,
+        )
+        val epoch = GnssEpoch(3450, -39405, 0.2, 3, listOf(signal.copy(cn0DbHz = null), signal),
+            biasUncertaintyNanos = 0.3, elapsedRealtimeNanos = 90000, fullTracking = false)
+        val snapshot = empty.copy(gnssMeasurements = captured(epoch))
+        val replay = requireNotNull(snapshot.replay("record", true, false, false, false))
+        assertEquals(epoch.copy(signals = listOf(signal)), replay.gnssMeasurements)
+        assertNull(empty.copy(gnssMeasurements = captured(epoch.copy(signals = listOf(signal.copy(state = -1)))))
+            .replay("record", true, false, false, false))
     }
 
     @Test

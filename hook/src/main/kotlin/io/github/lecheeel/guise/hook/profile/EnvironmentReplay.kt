@@ -12,6 +12,7 @@ data class EnvironmentReplay(
     val cell: ReplayCell? = null,
     val satellites: List<ReplaySatellite>? = null,
     val sessionId: String? = null,
+    val gnssMeasurements: GnssEpoch? = null,
 )
 
 @Serializable

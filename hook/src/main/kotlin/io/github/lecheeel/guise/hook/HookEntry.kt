@@ -6,6 +6,7 @@ import android.os.Process
 import android.util.Log
 import io.github.lecheeel.guise.hook.hooker.*
 import io.github.lecheeel.guise.hook.hooker.device.DeviceCellHooker
+import io.github.lecheeel.guise.hook.hooker.device.DeviceGnssMeasurementsHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceProfileSource
 import io.github.lecheeel.guise.hook.hooker.device.DeviceLocationHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceTelephonyHooker
@@ -59,6 +60,10 @@ class HookEntry : XposedModule() {
         val source = deviceProfile(runtime)
         runCatching { DeviceLocationHooker(runtime, source).installSystem() }
             .onFailure { runtime.warn("Device location hook installation failed", it) }
+        if (Build.VERSION.SDK_INT >= 33) {
+            runCatching { DeviceGnssMeasurementsHooker(runtime, source).install() }
+                .onFailure { runtime.warn("Device GNSS measurements hook installation failed", it) }
+        }
         runCatching { DeviceWifiHooker(runtime, source, wifiServiceLoaders).install() }
             .onFailure { runtime.warn("Device Wi-Fi hook installation failed", it) }
         runCatching { DeviceCellHooker(runtime, source).installSystem() }

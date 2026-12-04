@@ -17,6 +17,8 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationCompat
 import androidx.core.location.LocationManagerCompat
+import io.github.lecheeel.guise.hook.profile.GnssEpoch
+import io.github.lecheeel.guise.hook.profile.GnssSignalObservation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
@@ -124,8 +126,33 @@ internal class PositionCapture(private val context: Context) {
                             measurement.cn0DbHz.takeIf { it.isFinite() },
                             measurement.pseudorangeRateMetersPerSecond.takeIf { it.isFinite() },
                             if (measurement.hasCarrierFrequencyHz()) measurement.carrierFrequencyHz.takeIf { it.isFinite() } else null,
+                            pseudorangeRateUncertaintyMetersPerSecond = measurement.pseudorangeRateUncertaintyMetersPerSecond.takeIf { it.isFinite() },
+                            accumulatedDeltaRangeState = measurement.accumulatedDeltaRangeState,
+                            accumulatedDeltaRangeMeters = measurement.accumulatedDeltaRangeMeters.takeIf { it.isFinite() },
+                            accumulatedDeltaRangeUncertaintyMeters = measurement.accumulatedDeltaRangeUncertaintyMeters.takeIf { it.isFinite() },
+                            multipathIndicator = measurement.multipathIndicator,
+                            basebandCn0DbHz = if (Build.VERSION.SDK_INT >= 30 && measurement.hasBasebandCn0DbHz()) {
+                                measurement.basebandCn0DbHz.takeIf { it.isFinite() }
+                            } else null,
+                            codeType = if (Build.VERSION.SDK_INT >= 29 && measurement.hasCodeType()) measurement.codeType else null,
+                            snrDb = if (measurement.hasSnrInDb()) measurement.snrInDb.takeIf { it.isFinite() } else null,
+                            automaticGainControlDb = if (Build.VERSION.SDK_INT >= 26 && measurement.hasAutomaticGainControlLevelDb()) {
+                                measurement.automaticGainControlLevelDb.takeIf { it.isFinite() }
+                            } else null,
                         )
                     },
+                    timeUncertaintyNanos = if (clock.hasTimeUncertaintyNanos()) clock.timeUncertaintyNanos.takeIf { it.isFinite() } else null,
+                    biasUncertaintyNanos = if (clock.hasBiasUncertaintyNanos()) clock.biasUncertaintyNanos.takeIf { it.isFinite() } else null,
+                    driftNanosPerSecond = if (clock.hasDriftNanosPerSecond()) clock.driftNanosPerSecond.takeIf { it.isFinite() } else null,
+                    driftUncertaintyNanosPerSecond = if (clock.hasDriftUncertaintyNanosPerSecond()) {
+                        clock.driftUncertaintyNanosPerSecond.takeIf { it.isFinite() }
+                    } else null,
+                    elapsedRealtimeNanos = if (Build.VERSION.SDK_INT >= 29 && clock.hasElapsedRealtimeNanos()) clock.elapsedRealtimeNanos else null,
+                    elapsedRealtimeUncertaintyNanos = if (Build.VERSION.SDK_INT >= 29 && clock.hasElapsedRealtimeUncertaintyNanos()) {
+                        clock.elapsedRealtimeUncertaintyNanos.takeIf { it.isFinite() }
+                    } else null,
+                    leapSecond = if (clock.hasLeapSecond()) clock.leapSecond else null,
+                    fullTracking = if (Build.VERSION.SDK_INT >= 34 && event.hasIsFullTracking()) event.isFullTracking else null,
                 ))
             }
 
