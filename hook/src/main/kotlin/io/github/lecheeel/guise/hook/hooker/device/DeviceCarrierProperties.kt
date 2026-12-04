@@ -25,12 +25,14 @@ internal class DeviceCarrierProperties(private val runtime: HookRuntime, private
     private var journal: Journal? = null
     private var lastFailure: String? = null
 
-    fun reconcile(context: Context, profile: HookProfiles) {
-        val type = properties ?: return
-        try {
+    fun reconcile(context: Context, profile: HookProfiles): Boolean {
+        val type = properties ?: return false
+        return try {
             val store = journal ?: Journal(context).also { journal = it }
+            var active = false
             for ((name, select) in fields) {
                 val desired = select(profile)
+                if (desired != null) active = true
                 val entry = store.entries[name]
                 if (desired == null && entry == null) continue
                 val getter = type.getMethod(name)
@@ -55,10 +57,12 @@ internal class DeviceCarrierProperties(private val runtime: HookRuntime, private
                 }
             }
             lastFailure = null
+            active
         } catch (error: Exception) {
             val failure = error.cause?.javaClass?.name ?: error.javaClass.name
             if (failure != lastFailure) runtime.warn("Device carrier properties unavailable", error)
             lastFailure = failure
+            true
         }
     }
 

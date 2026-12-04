@@ -33,6 +33,7 @@ internal class DeviceTelephonyHooker(
         runtime.after("android.app.Application", "attach") { result, chain ->
             (chain.thisObject as? Context)?.takeIf { it.packageName == runtime.packageName }?.let {
                 context = it
+                source.refreshSoon()
                 runtime.debug("Phone application context attached")
             }
             result
@@ -77,7 +78,7 @@ internal class DeviceTelephonyHooker(
                 }
             }
         }
-        source.start { profile -> context?.let { properties.reconcile(it, profile) } }
+        source.start { profile -> context?.let { properties.reconcile(it, profile) } ?: true }
     }
 
     private fun installNumber(host: String, legacy: Boolean, vararg names: String) {

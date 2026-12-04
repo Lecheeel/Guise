@@ -102,10 +102,9 @@ class HookEntry : XposedModule() {
     }
 
     private fun installFusedLocation(runtime: HookRuntime) {
-        val sharedProfile = profileSource
         val source = deviceProfile(runtime)
         runCatching { DeviceLocationHooker(runtime, source).installFused() }
-            .onSuccess { installed -> if (installed && sharedProfile == null) source.start() }
+            .onSuccess { installed -> if (installed) source.start() }
             .onFailure { runtime.warn("Device fused location hook installation failed", it) }
     }
 
@@ -135,12 +134,13 @@ class HookEntry : XposedModule() {
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
+        if (profileSource?.stopForReload() == false) return false
         // Only platform classes and plain values may cross the module classloader boundary.
         param.setSavedInstanceState(arrayOf(
             systemLoader, HashMap(packageLoaders), wifiServiceLoaders.toTypedArray(),
             locationCallbacks.toTypedArray(), HashMap(staticFields), profileSource?.configurationJson,
         ))
-        return profileSource?.stopForReload() ?: true
+        return true
     }
 
     override fun onHotReloaded(param: HotReloadedParam) {
