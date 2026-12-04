@@ -63,7 +63,7 @@ data class HookProfiles(
     val mnc = simOperator?.takeIf { it.length >= 5 }?.drop(3)
     val tac = lac
 
-    val isLocationAvailable get() = listOf(latitude, longitude).any { it != null }
+    val isLocationAvailable get() = latitude != null || longitude != null
 
     override val isAvailable: Boolean
         get() = this != Empty.copy(packageName = this.packageName)

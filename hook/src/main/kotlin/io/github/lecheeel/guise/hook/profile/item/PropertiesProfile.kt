@@ -18,7 +18,7 @@ data class PropertiesProfile(
     val customProperties: Map<String, String> = emptyMap()
 ) : Profile {
 
-    override val isAvailable: Boolean = this != Empty
+    override val isAvailable: Boolean get() = this != Empty
 
     companion object {
 

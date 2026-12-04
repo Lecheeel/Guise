@@ -11,8 +11,10 @@ import io.github.lecheeel.guise.hook.hooker.device.DeviceLocationHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceTelephonyHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceWifiHooker
 import io.github.lecheeel.guise.hook.hooker.location.*
+import io.github.lecheeel.guise.hook.profile.AppHookFeature
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
+import io.github.lecheeel.guise.hook.profile.activeAppHooks
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import io.github.libxposed.api.XposedInterface.HookHandle
@@ -114,20 +116,21 @@ class HookEntry : XposedModule() {
             runtime.warn("Cannot load profiles for ${runtime.packageName}", it)
             return
         }
-        if (!profiles.isAvailable) return
-        listOf<() -> Unit>(
-            { PropertiesHooker(runtime, profiles.properties).install() },
-            { PackageHooker(runtime, profiles).install() },
-            { ResourceConfigurationHooker(runtime, profiles).install() },
-            { LocationHooker(runtime, profiles, locationCallbacks).install() },
-            { CellHooker(runtime, profiles).install() },
-            { SettingsSecureHooker(runtime, profiles).install() },
-            { TimezoneHooker(runtime, profiles).install() },
-            { NetworkHooker(runtime, profiles).install() },
-            { CarrierHooker(runtime, profiles).install() },
-            { WifiHooker(runtime, profiles).install() },
-        ).forEach { install ->
-            runCatching(install).onFailure { runtime.warn("Hook installation failed", it) }
+        profiles.activeAppHooks().forEach { feature ->
+            runCatching {
+                when (feature) {
+                    AppHookFeature.PROPERTIES -> PropertiesHooker(runtime, profiles.properties).install()
+                    AppHookFeature.PACKAGE_VERSION -> PackageHooker(runtime, profiles).install()
+                    AppHookFeature.RESOURCES -> ResourceConfigurationHooker(runtime, profiles).install()
+                    AppHookFeature.LOCATION -> LocationHooker(runtime, profiles, locationCallbacks).install()
+                    AppHookFeature.CELLS -> CellHooker(runtime, profiles).install()
+                    AppHookFeature.SECURE_SETTINGS -> SettingsSecureHooker(runtime, profiles).install()
+                    AppHookFeature.TIMEZONE -> TimezoneHooker(runtime, profiles).install()
+                    AppHookFeature.NETWORK -> NetworkHooker(runtime, profiles).install()
+                    AppHookFeature.CARRIER -> CarrierHooker(runtime, profiles).install()
+                    AppHookFeature.WIFI -> WifiHooker(runtime, profiles).install()
+                }
+            }.onFailure { runtime.warn("Cannot install $feature hooks", it) }
         }
     }
 

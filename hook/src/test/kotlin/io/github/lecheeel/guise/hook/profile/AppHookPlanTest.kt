@@ -1,0 +1,27 @@
+package io.github.lecheeel.guise.hook.profile
+
+import android.net.NetworkCapabilities
+import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AppHookPlanTest {
+    @Test
+    fun emptyAndSingleFeatureProfilesAvoidUnrelatedHooks() {
+        assertEquals(emptyList<AppHookFeature>(), HookProfiles(packageName = "example.app").activeAppHooks())
+        assertEquals(listOf(AppHookFeature.PROPERTIES), HookProfiles(properties = PropertiesProfile(model = "Example")).activeAppHooks())
+        assertEquals(listOf(AppHookFeature.PACKAGE_VERSION), HookProfiles(versionCode = 0).activeAppHooks())
+        assertEquals(listOf(AppHookFeature.RESOURCES), HookProfiles(nightMode = false).activeAppHooks())
+    }
+
+    @Test
+    fun preservesFeaturesImpliedByExistingProfileValues() {
+        assertEquals(listOf(AppHookFeature.CELLS, AppHookFeature.CARRIER), HookProfiles(simOperator = "310260").activeAppHooks())
+        assertEquals(listOf(AppHookFeature.CARRIER), HookProfiles(simPresent = false).activeAppHooks())
+        assertEquals(listOf(AppHookFeature.CELLS), HookProfiles(disableCellLocation = true).activeAppHooks())
+        assertEquals(listOf(AppHookFeature.NETWORK, AppHookFeature.WIFI),
+            HookProfiles(networkType = NetworkCapabilities.TRANSPORT_WIFI).activeAppHooks())
+        assertEquals(listOf(AppHookFeature.LOCATION, AppHookFeature.SECURE_SETTINGS),
+            HookProfiles(latitude = 0.0).activeAppHooks())
+    }
+}
