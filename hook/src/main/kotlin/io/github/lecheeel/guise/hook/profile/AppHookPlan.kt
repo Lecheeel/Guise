@@ -3,7 +3,7 @@ package io.github.lecheeel.guise.hook.profile
 import android.net.NetworkCapabilities
 
 internal enum class AppHookFeature {
-    PROPERTIES, PACKAGE_VERSION, RESOURCES, LOCATION, CELLS, SECURE_SETTINGS, TIMEZONE, NETWORK, CARRIER, WIFI,
+    PROPERTIES, PACKAGE_VERSION, RESOURCES, LOCATION, CELLS, SECURE_SETTINGS, TIMEZONE, NETWORK, CARRIER, WIFI, BATTERY,
 }
 
 internal fun HookProfiles.activeAppHooks(): List<AppHookFeature> = buildList {
@@ -14,6 +14,7 @@ internal fun HookProfiles.activeAppHooks(): List<AppHookFeature> = buildList {
     if (disableCellLocation || cid != null || lac != null || pci != null || mcc != null) add(AppHookFeature.CELLS)
     if (isLocationAvailable || !ssaid.isNullOrBlank()) add(AppHookFeature.SECURE_SETTINGS)
     if (timezone != null) add(AppHookFeature.TIMEZONE)
+    if (reportedBatteryLevel != null) add(AppHookFeature.BATTERY)
     if (networkType != null || mobileNetType != null) add(AppHookFeature.NETWORK)
     if (simPresent != null || simOperator != null || simOperatorName != null || simCountryIso != null ||
         networkOperator != null || networkOperatorName != null || networkCountryIso != null || !simPhoneNumber.isNullOrBlank()

@@ -11,7 +11,8 @@ val ProfilesReviseItemsDef = listOf(
     BaseStationReviseItems,
     PackageInfoReviseItems,
     ResourceConfigReviseItems,
-    IdentityReviseItems
+    IdentityReviseItems,
+    BatteryReviseItems,
 )
 
 internal val DeviceProfileItems = listOf(
@@ -23,6 +24,7 @@ internal val DeviceCellProfileItems = listOf(BaseStationReviseItems + hideCellLo
 internal val DeviceSystemProfileItems = listOf(
     listOf(ProfileReviseHeader(R.string.device_profile_wifi)) + wifiEditors + hideWifiLocationEditor,
     locationCoordinateItems,
+    BatteryReviseItems,
 )
 
 internal val SupportedDeviceProfileGroups by lazy {

@@ -6,6 +6,7 @@ import android.os.Process
 import android.util.Log
 import io.github.lecheeel.guise.hook.hooker.*
 import io.github.lecheeel.guise.hook.hooker.camera.VirtualCameraHooker
+import io.github.lecheeel.guise.hook.hooker.device.DeviceBatteryHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceBluetoothHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceCellHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceGnssMeasurementsHooker
@@ -62,6 +63,8 @@ class HookEntry : XposedModule() {
         if (Build.VERSION.SDK_INT < 31) return
         val runtime = runtime(loader, DeviceServiceScope.SYSTEM)
         val source = deviceProfile(runtime)
+        runCatching { DeviceBatteryHooker(runtime, source).install() }
+            .onFailure { runtime.warn("Device battery hook installation failed", it) }
         runCatching { DeviceLocationHooker(runtime, source).installSystem() }
             .onFailure { runtime.warn("Device location hook installation failed", it) }
         if (Build.VERSION.SDK_INT >= 33) {
@@ -150,6 +153,7 @@ class HookEntry : XposedModule() {
                     AppHookFeature.PROPERTIES -> PropertiesHooker(runtime, profiles.properties).install()
                     AppHookFeature.PACKAGE_VERSION -> PackageHooker(runtime, profiles).install()
                     AppHookFeature.RESOURCES -> ResourceConfigurationHooker(runtime, profiles).install()
+                    AppHookFeature.BATTERY -> BatteryHooker(runtime, checkNotNull(profiles.reportedBatteryLevel)).install()
                     AppHookFeature.LOCATION -> LocationHooker(runtime, profiles, locationCallbacks).install()
                     AppHookFeature.CELLS -> CellHooker(runtime, profiles).install()
                     AppHookFeature.SECURE_SETTINGS -> SettingsSecureHooker(runtime, profiles).install()

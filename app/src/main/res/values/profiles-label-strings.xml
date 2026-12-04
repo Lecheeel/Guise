@@ -30,6 +30,8 @@
     <string name="network_info">Net Info</string>
     <string name="network_type">Network Type</string>
     <string name="identity">Identity</string>
+    <string name="profile_battery">Battery</string>
+    <string name="profile_battery_level">Reported battery level (0–100%)</string>
     <string name="ssaid" translatable="false">SSAID</string>
     <string name="mobile_network_type">Mobile Net Type</string>
 </resources>

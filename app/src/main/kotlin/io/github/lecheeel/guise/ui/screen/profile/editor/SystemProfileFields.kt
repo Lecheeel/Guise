@@ -130,5 +130,16 @@ internal val IdentityReviseItems = listOf(
     )
 )
 
+internal val BatteryReviseItems = listOf(
+    ProfileReviseHeader(R.string.profile_battery),
+    ProfileReviseEditor.TextNumber(
+        title = R.string.profile_battery_level,
+        value = { batteryLevel },
+        onValueChange = { copy(batteryLevel = it) },
+        stringToNumber = { it.toIntOrNull() },
+        validator = { it != null && it in 0..100 },
+    ),
+)
+
 private fun Profiles.properties(function: PropertiesProfile.() -> PropertiesProfile) =
     copy(properties = properties.function())

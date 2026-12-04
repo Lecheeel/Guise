@@ -12,6 +12,10 @@ class AppHookPlanTest {
         assertEquals(listOf(AppHookFeature.PROPERTIES), HookProfiles(properties = PropertiesProfile(model = "Example")).activeAppHooks())
         assertEquals(listOf(AppHookFeature.PACKAGE_VERSION), HookProfiles(versionCode = 0).activeAppHooks())
         assertEquals(listOf(AppHookFeature.RESOURCES), HookProfiles(nightMode = false).activeAppHooks())
+        assertEquals(listOf(AppHookFeature.BATTERY), HookProfiles(batteryLevel = 0).activeAppHooks())
+        assertEquals(listOf(AppHookFeature.BATTERY), HookProfiles(batteryLevel = 100).activeAppHooks())
+        assertEquals(emptyList<AppHookFeature>(), HookProfiles(batteryLevel = -1).activeAppHooks())
+        assertEquals(emptyList<AppHookFeature>(), HookProfiles(batteryLevel = 101).activeAppHooks())
     }
 
     @Test

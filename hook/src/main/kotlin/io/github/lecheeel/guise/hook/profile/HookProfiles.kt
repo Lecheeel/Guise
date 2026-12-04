@@ -57,6 +57,7 @@ data class HookProfiles(
     val networkOperatorName: String? = null,
     val networkCountryIso: String? = null,
     val simPhoneNumber: String? = null,
+    val batteryLevel: Int? = null,
 ) : Profile {
 
     val mcc = simOperator?.takeIf { it.length >= 5 }?.take(3)
@@ -64,6 +65,7 @@ data class HookProfiles(
     val tac = lac
 
     val isLocationAvailable get() = latitude != null || longitude != null
+    internal val reportedBatteryLevel get() = batteryLevel?.takeIf { it in 0..100 }
 
     override val isAvailable: Boolean
         get() = this != if (packageName == null) Empty else Empty.copy(packageName = packageName)

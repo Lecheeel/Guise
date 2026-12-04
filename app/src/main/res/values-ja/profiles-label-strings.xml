@@ -26,5 +26,7 @@
     <string name="network_info">ネットワーク情報</string>
     <string name="network_type">ネットワークの種類</string>
     <string name="identity">識別情報</string>
+    <string name="profile_battery">バッテリー</string>
+    <string name="profile_battery_level">アプリに報告する残量（0〜100%）</string>
     <string name="mobile_network_type">モバイルネットワークの種類</string>
 </resources>
