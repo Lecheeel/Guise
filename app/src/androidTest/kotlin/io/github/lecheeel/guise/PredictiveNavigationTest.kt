@@ -3,6 +3,7 @@ package io.github.lecheeel.guise
 import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -33,6 +34,7 @@ import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.GuiseApp
 import io.github.lecheeel.guise.ui.SettingsDestination
 import io.github.lecheeel.guise.ui.UpdatesDestination
+import io.github.lecheeel.guise.ui.VirtualCameraDestination
 import io.github.lecheeel.guise.ui.screen.environment.observationDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -241,6 +243,33 @@ class PredictiveNavigationTest {
         check.assertIsDisplayed()
         compose.onNodeWithContentDescription(label(R.string.navigate_back)).performClick()
         compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<SettingsDestination>() == true) }
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
+    }
+
+    @Test
+    fun virtualCameraStatusIsAnnouncedAndItsRouteSupportsPredictiveBack() {
+        compose.runOnIdle { nav.navigate(VirtualCameraDestination) }
+        val status = compose.onNode(
+            hasText(label(R.string.virtual_camera_stopped)) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion),
+        ).assertIsDisplayed()
+        val semantics = status.fetchSemanticsNode().config
+        assertTrue(SemanticsProperties.Heading in semantics)
+        assertEquals(LiveRegionMode.Polite, semantics[SemanticsProperties.LiveRegion])
+
+        val originalX = status.fetchSemanticsNode().positionInRoot.x
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_LEFT, 0f)) }
+        compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_LEFT, 0.38f)) }
+        assertTrue(status.fetchSemanticsNode().positionInRoot.x > originalX)
+        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        status.assertIsDisplayed()
+        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<VirtualCameraDestination>() == true) }
+
+        compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_RIGHT, 0f)) }
+        compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_RIGHT, 0.62f)) }
+        assertTrue(status.fetchSemanticsNode().positionInRoot.x < originalX)
         compose.runOnIdle { dispatcher.onBackPressed() }
         compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
     }
