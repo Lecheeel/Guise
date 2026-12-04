@@ -27,6 +27,7 @@ import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 
 class HookEntry : XposedModule() {
@@ -35,6 +36,7 @@ class HookEntry : XposedModule() {
     private var systemLoader: ClassLoader? = null
     private var profileSource: DeviceProfileSource? = null
     private var initialConfiguration: String? = null
+    private var timezoneOverride: TimezoneHooker? = null
     private val packageLoaders = ConcurrentHashMap<String, ClassLoader>()
     private val wifiServiceLoaders = ConcurrentHashMap.newKeySet<ClassLoader>()
     private val locationCallbacks = ConcurrentHashMap.newKeySet<Method>()
@@ -81,13 +83,13 @@ class HookEntry : XposedModule() {
         }
     }
 
-    private fun installPackage(packageName: String, loader: ClassLoader) {
+    private fun installPackage(packageName: String, loader: ClassLoader, previousTimezone: TimezoneHooker? = null) {
         packageLoaders[packageName] = loader
         val runtime = runtime(loader, packageName)
         when (packageName) {
             DeviceServiceScope.PHONE -> installPhone(runtime)
             in DeviceServiceScope.fusedPackages -> installFusedLocation(runtime)
-            else -> installApp(runtime)
+            else -> installApp(runtime, previousTimezone)
         }
     }
 
@@ -108,7 +110,7 @@ class HookEntry : XposedModule() {
             .onFailure { runtime.warn("Device fused location hook installation failed", it) }
     }
 
-    private fun installApp(runtime: HookRuntime) {
+    private fun installApp(runtime: HookRuntime, previousTimezone: TimezoneHooker?) {
         val profiles = runCatching {
             SharedPreferenceModuleStore.Hooked(getRemotePreferences(SharedPreferenceModuleStore.NAME)).get(runtime.packageName)
         }.getOrElse {
@@ -124,7 +126,11 @@ class HookEntry : XposedModule() {
                     AppHookFeature.LOCATION -> LocationHooker(runtime, profiles, locationCallbacks).install()
                     AppHookFeature.CELLS -> CellHooker(runtime, profiles).install()
                     AppHookFeature.SECURE_SETTINGS -> SettingsSecureHooker(runtime, profiles).install()
-                    AppHookFeature.TIMEZONE -> TimezoneHooker(runtime, profiles).install()
+                    AppHookFeature.TIMEZONE -> {
+                        val timezone = previousTimezone ?: timezoneOverride ?: TimezoneHooker(this)
+                        timezone.install(runtime, checkNotNull(profiles.timezone))
+                        timezoneOverride = timezone
+                    }
                     AppHookFeature.NETWORK -> NetworkHooker(runtime, profiles).install()
                     AppHookFeature.CARRIER -> CarrierHooker(runtime, profiles).install()
                     AppHookFeature.WIFI -> WifiHooker(runtime, profiles).install()
@@ -139,6 +145,7 @@ class HookEntry : XposedModule() {
         param.setSavedInstanceState(arrayOf(
             systemLoader, HashMap(packageLoaders), wifiServiceLoaders.toTypedArray(),
             locationCallbacks.toTypedArray(), HashMap(staticFields), profileSource?.configurationJson,
+            timezoneOverride?.state,
         ))
         return true
     }
@@ -157,15 +164,29 @@ class HookEntry : XposedModule() {
             field to arrayOf(values[0], values[1])
         }
         inheritedFields.forEach { (field, previous) -> staticFields[field] = previous }
+        @Suppress("UNCHECKED_CAST")
+        val previousTimezone = (saved?.getOrNull(6) as? Array<TimeZone?>)?.let { TimezoneHooker(this, it) }
         for (handle in param.oldHookHandles) {
-            previousHooks.put(handle.executable, handle)?.unhook()
+            val executable = handle.executable
+            if (executable.declaringClass == TimeZone::class.java &&
+                (executable.name == "getDefault" || executable.name == "getDefaultRef")
+            ) {
+                // Read the actual process default when upgrading from the old getter hooks.
+                handle.unhook()
+            } else {
+                previousHooks.put(executable, handle)?.unhook()
+            }
         }
         try {
             if (systemProcess) installSystem(systemLoader ?: ClassLoader.getSystemClassLoader())
             packages?.forEach { (name, loader) ->
-                if (name is String && loader is ClassLoader) installPackage(name, loader)
+                if (name is String && loader is ClassLoader) installPackage(name, loader, previousTimezone)
             }
         } finally {
+            if (timezoneOverride == null && previousTimezone != null) {
+                runCatching { previousTimezone.restore() }
+                    .onFailure { log(Log.WARN, "GuiseHook", "Could not restore the process time zone", it) }
+            }
             // Installation replaces records for fields it still owns. Restore only retired fields.
             inheritedFields.forEach { (field, previous) ->
                 if (staticFields.remove(field, previous)) {

@@ -71,23 +71,25 @@ internal class HookRuntime(
 
     fun around(method: Method, interceptor: XposedInterface.Hooker) = install(method, interceptor)
 
-    private fun install(method: Method, interceptor: XposedInterface.Hooker) {
-        if (!installed.add(method)) return
-        try {
+    private fun install(method: Method, interceptor: XposedInterface.Hooker): Boolean {
+        if (!installed.add(method)) return false
+        return try {
             val previous = previousHooks.remove(method)
             if (previous != null) {
                 try {
                     previous.replaceHook(interceptor)
-                    return
+                    return true
                 } catch (error: Exception) {
                     warn("Cannot replace $method", error)
                     previous.unhook()
                 }
             }
             module.hook(method).intercept(interceptor)
+            true
         } catch (error: Throwable) {
             installed.remove(method)
             warn("Cannot hook $method", error)
+            false
         }
     }
 
