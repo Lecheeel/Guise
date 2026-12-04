@@ -140,6 +140,7 @@ dependencies {
     implementation(libs.kotlin.coroutines.android)
     implementation(libs.betterandroid.extension.system)
     implementation(libs.libsu.core)
+    implementation(libs.zxing.core)
 }
 kotlin {
     compilerOptions {

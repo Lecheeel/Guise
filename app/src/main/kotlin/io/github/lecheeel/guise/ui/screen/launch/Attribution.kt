@@ -77,6 +77,7 @@ internal val libraryAttributions = listOf(
     ),
     apacheLibrary("poko", "Poko", "https://github.com/drewhamilton/Poko"),
     apacheLibrary("stately", "Stately", "https://github.com/touchlab/Stately"),
+    apacheLibrary("zxing", "ZXing Core", "https://zxing.github.io/zxing/dependency-management.html"),
 )
 
 private fun apacheLibrary(id: String, name: String, sourceUrl: String) =

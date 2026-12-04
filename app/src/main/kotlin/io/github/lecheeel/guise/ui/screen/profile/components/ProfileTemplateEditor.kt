@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +58,7 @@ import io.github.lecheeel.guise.data.repository.profile.MAX_TEMPLATE_LINK_LENGTH
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateLink
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateQr
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateTransfer
 import io.github.lecheeel.guise.data.repository.profile.parseTemplateLink
@@ -68,7 +70,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 
-internal enum class TemplateImportType { FILE, LINK }
+internal enum class TemplateImportType { FILE, LINK, QR_IMAGE }
 
 @Parcelize
 internal data class TemplateImport(val type: TemplateImportType, val value: String) : Parcelable
@@ -99,6 +101,7 @@ internal fun ProfileTemplateEditor(
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
     var duplicate by rememberSaveable { mutableStateOf(false) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var qrId by rememberSaveable { mutableStateOf<String?>(null) }
     var source by rememberSaveable { mutableStateOf<TemplateImport?>(null) }
     var linkInput by rememberSaveable { mutableStateOf<String?>(null) }
     var linkFailed by rememberSaveable { mutableStateOf(false) }
@@ -107,6 +110,9 @@ internal fun ProfileTemplateEditor(
 
     val selectTemplateFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) source = TemplateImport(TemplateImportType.FILE, uri.toString())
+    }
+    val selectQrImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) source = TemplateImport(TemplateImportType.QR_IMAGE, uri.toString())
     }
     val exportTemplates = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -146,6 +152,10 @@ internal fun ProfileTemplateEditor(
                 TemplateImportType.FILE -> withContext(Dispatchers.IO) {
                     checkNotNull(resolver.openInputStream(Uri.parse(request.value))).use(ProfileTemplateTransfer::read)
                 }
+                TemplateImportType.QR_IMAGE -> withContext(Dispatchers.IO) {
+                    val image = Uri.parse(request.value)
+                    ProfileTemplateQr.read { checkNotNull(resolver.openInputStream(image)) }
+                }
             }
             val incoming = templates.filter { it.kind == kind }
             if (incoming.isEmpty()) {
@@ -159,10 +169,14 @@ internal fun ProfileTemplateEditor(
             throw error
         } catch (_: Exception) {
             clearImport()
-            if (request.type == TemplateImportType.LINK) {
-                linkInput = request.value
-                linkFailed = true
-            } else showMessage(R.string.template_import_failed)
+            when (request.type) {
+                TemplateImportType.LINK -> {
+                    linkInput = request.value
+                    linkFailed = true
+                }
+                TemplateImportType.FILE -> showMessage(R.string.template_import_failed)
+                TemplateImportType.QR_IMAGE -> showMessage(R.string.template_qr_read_failed)
+            }
         }
     }
 
@@ -211,6 +225,10 @@ internal fun ProfileTemplateEditor(
                         linkInput = ""
                         linkFailed = false
                     })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.template_import_qr_image)) }, onClick = {
+                        importMenu = false
+                        selectQrImage.launch(arrayOf("image/*"))
+                    })
                 }
             }
             TextButton(
@@ -242,6 +260,7 @@ internal fun ProfileTemplateEditor(
                                         duplicate = false
                                     },
                                     onDelete = { deleteId = template.id },
+                                    onShare = { qrId = template.id },
                                 )
                             },
                             modifier = Modifier.clickable(enabled = !busy, role = Role.Button) { onPreview(template.id, false) },
@@ -258,6 +277,10 @@ internal fun ProfileTemplateEditor(
                 )
             }
         }
+    }
+
+    visible?.firstOrNull { it.id == qrId }?.let { template ->
+        TemplateQrDialog(template, onDismiss = { qrId = null })
     }
 
     val incoming = pendingImport
@@ -370,13 +393,21 @@ internal fun ProfileTemplateEditor(
 }
 
 @Composable
-private fun TemplateActions(name: String, enabled: Boolean, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun TemplateActions(name: String, enabled: Boolean, onRename: () -> Unit, onDelete: () -> Unit, onShare: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(enabled = enabled, onClick = { expanded = true }) {
             Icon(Icons.Outlined.MoreVert, stringResource(R.string.template_actions, name))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.template_qr_show)) },
+                leadingIcon = { Icon(Icons.Outlined.QrCode, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onShare()
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.template_rename)) },
                 leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },

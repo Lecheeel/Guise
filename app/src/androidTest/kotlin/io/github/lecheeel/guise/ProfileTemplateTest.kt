@@ -26,6 +26,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.rememberNavController
 import androidx.test.espresso.Espresso
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
+import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateQr
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplate
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateTransfer
@@ -248,6 +249,54 @@ class ProfileTemplateTest {
                 templates.remove(template.id)
                 templates.remove(collision.id)
             }
+        }
+    }
+
+    @Test
+    fun savesAndImportsATemplateQrThroughTheFilePicker() {
+        val services = GlobalContext.get()
+        val templates = services.get<ProfileTemplateStore>()
+        val profiles = services.get<ModuleStore.Hooker>()
+        val original = profiles.configuration.value
+        val title = "显示 ${UUID.randomUUID().toString().take(8)}"
+        val template = runBlocking { templates.add(title, ProfileTemplateKind.APP, HookProfiles(fontScale = 1.4f)).first() }
+        val png = File.createTempFile("guise-template-qr", ".png", compose.activity.cacheDir)
+        val picker = TestFilePicker(Uri.fromFile(png), Uri.fromFile(png))
+        lateinit var nav: NavHostController
+        try {
+            compose.setContent {
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+                    nav = rememberNavController()
+                    GuiseApp(navController = nav)
+                }
+            }
+            compose.runOnIdle { nav.navigate(DefaultProfileDestination) }
+            openTemplates()
+            awaitText(title)
+            val actions = compose.onNodeWithContentDescription(compose.activity.getString(R.string.template_actions, title))
+            actions.performClick()
+            compose.onNodeWithText(label(R.string.template_qr_show)).performClick()
+            val qrImage = compose.onNodeWithContentDescription(label(R.string.template_qr_image))
+            compose.waitUntil(5_000) { runCatching { qrImage.assertIsDisplayed() }.isSuccess }
+            compose.onNodeWithText(label(R.string.template_qr_save)).performClick()
+            compose.waitUntil(5_000) { runCatching { qrImage.assertDoesNotExist() }.isSuccess }
+            assertEquals(listOf(template), ProfileTemplateQr.read { png.inputStream() })
+
+            actions.performClick()
+            compose.onNodeWithText(label(R.string.template_delete)).performClick()
+            compose.onNodeWithText(label(R.string.template_delete)).performClick()
+            compose.waitUntil(5_000) { runBlocking { templates.list().none { it.id == template.id } } }
+            compose.onNode(hasText(label(R.string.template_import)) and isEnabled()).performClick()
+            compose.onNodeWithText(label(R.string.template_import_qr_image)).performClick()
+            awaitText(label(R.string.template_import_preview))
+            assertEquals(null, runBlocking { templates.list().firstOrNull { it.id == template.id } })
+            compose.onNodeWithText(label(R.string.template_import_confirm)).performClick()
+            awaitText(title)
+            assertEquals(template, runBlocking { templates.list().single { it.id == template.id } })
+            assertEquals(original, profiles.configuration.value)
+        } finally {
+            png.delete()
+            runBlocking { templates.remove(template.id) }
         }
     }
 

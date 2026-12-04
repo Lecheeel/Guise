@@ -18,6 +18,9 @@ internal object ProfileTemplateTransfer {
         output.writeProfileDocument(json.encodeToString(Export(FORMAT, VERSION, templates)))
     }
 
+    fun compactTemplate(template: ProfileTemplate): String =
+        Json.encodeToString(Export(FORMAT, VERSION, listOf(template)))
+
     fun read(input: InputStream): List<ProfileTemplate> {
         val export = json.decodeFromString<Export>(input.readProfileDocument())
         require(export.format == FORMAT && export.version == VERSION) { "Unsupported template format" }
