@@ -70,7 +70,7 @@ class HookEntry : XposedModule() {
         if (Build.VERSION.SDK_INT < 31) return
         val runtime = runtime(loader, DeviceServiceScope.SYSTEM)
         val source = deviceProfile(runtime)
-        runCatching { DeviceBatteryHooker(runtime, source).install() }
+        runCatching { DeviceBatteryHooker(runtime, source, moduleApplicationInfo.packageName).install() }
             .onFailure { runtime.warn("Device battery hook installation failed", it) }
         runCatching { DeviceLocationHooker(runtime, source).installSystem() }
             .onFailure { runtime.warn("Device location hook installation failed", it) }

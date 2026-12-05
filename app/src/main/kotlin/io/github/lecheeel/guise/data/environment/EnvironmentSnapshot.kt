@@ -15,7 +15,10 @@ internal data class EnvironmentSnapshot(
     val cells: EnvironmentReading<List<CellObservation>>,
     val carriers: EnvironmentReading<List<CarrierObservation>>,
     val schemaVersion: Int = 1,
-)
+    val battery: EnvironmentReading<Int>? = null,
+) {
+    val batteryPercent: Int? get() = battery?.usable()?.takeIf { it in 0..100 }
+}
 
 @Serializable
 internal enum class ReadingStatus {
@@ -27,6 +30,9 @@ internal data class EnvironmentReading<T>(
     val status: ReadingStatus,
     val data: T? = null,
 )
+
+internal fun <T> EnvironmentReading<T>.usable(): T? =
+    data?.takeIf { status == ReadingStatus.CAPTURED || status == ReadingStatus.CACHED }
 
 @Serializable
 internal data class WifiObservation(

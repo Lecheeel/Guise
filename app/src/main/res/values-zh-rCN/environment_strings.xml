@@ -2,7 +2,7 @@
 <resources>
     <string name="environment_title">环境采集</string>
     <string name="environment_capture">采集周围信号</string>
-    <string name="environment_capture_help">采集 Wi-Fi、GPS、GNSS、蓝牙、信标、蜂窝基站和运营商信息。记录保存在本机，可导出为 JSON。</string>
+    <string name="environment_capture_help">采集 Wi-Fi、GPS、GNSS、蓝牙、信标、蜂窝基站、运营商信息和电池电量。记录保存在本机，可导出为 JSON。</string>
     <string name="environment_start">开始采集</string>
     <string name="environment_running">正在采集信号，最长约 15 秒。</string>
     <string name="environment_capture_failed">无法保存采集记录，请重试。</string>
@@ -25,6 +25,8 @@
     <string name="environment_beacons">蓝牙信标</string>
     <string name="environment_cells">蜂窝基站与信号</string>
     <string name="environment_carriers">SIM 与运营商</string>
+    <string name="environment_battery">电池电量</string>
+    <string name="environment_battery_percent" formatted="true">%1$d%%</string>
     <string name="environment_unnamed_wifi">隐藏的 Wi-Fi</string>
     <string name="environment_wifi_reading">%1$s · %2$d dBm · %3$d MHz</string>
     <string name="environment_accuracy">精度 %1$.1f 米</string>

@@ -44,6 +44,7 @@ internal class EnvironmentPlayback(
         satellitesSupported = Build.VERSION.SDK_INT >= 31 && gnss,
         rawGnssSupported = Build.VERSION.SDK_INT >= 33 && gnss,
         bluetoothSupported = bluetooth,
+        batterySupported = Build.VERSION.SDK_INT >= 31,
     )
 
     suspend fun start(id: String): ProfileApplyStatus = mutation.withLock {
@@ -87,6 +88,7 @@ internal fun EnvironmentSnapshot.replay(
     satellitesSupported: Boolean = locationSupported,
     rawGnssSupported: Boolean = satellitesSupported,
     bluetoothSupported: Boolean = false,
+    batterySupported: Boolean = false,
 ): EnvironmentReplay? {
     if (schemaVersion != 1) return null
     val fix = gps.usable()?.takeIf { locationSupported && it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
@@ -122,6 +124,7 @@ internal fun EnvironmentSnapshot.replay(
         networkOperatorName = carrier?.networkName.validCarrierName(),
         networkCountryIso = carrier?.networkCountryIso.validCountry(),
         mobileNetType = carrier?.dataNetworkType?.takeIf { it in TelephonyManager.NETWORK_TYPE_GPRS..TelephonyManager.NETWORK_TYPE_NR },
+        batteryLevel = batteryPercent?.takeIf { batterySupported },
     )
     if (!profile.isAvailable && scans == null && cell == null && satelliteFrame == null &&
         rawMeasurements == null && advertisements == null) return null
@@ -187,9 +190,6 @@ private fun WifiObservation.replay(): ReplayWifi? {
         address, frequencyMhz, rssiDbm, capabilities.orEmpty().take(512),
     )
 }
-
-private fun <T> EnvironmentReading<T>.usable(): T? =
-    data?.takeIf { status == ReadingStatus.CAPTURED || status == ReadingStatus.CACHED }
 
 private fun String?.validOperator() = this?.takeIf { it.length in 5..6 && it.all { digit -> digit in '0'..'9' } }
 private fun String?.validCarrierName() = this?.takeIf { it.isNotBlank() && '\u0000' !in it && it.toByteArray().size <= 64 }

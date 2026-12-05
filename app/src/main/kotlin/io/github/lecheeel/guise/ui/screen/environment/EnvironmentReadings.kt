@@ -45,6 +45,22 @@ internal fun EnvironmentReadings(snapshot: EnvironmentSnapshot, modifier: Modifi
             Text(observationDate(snapshot.startedAtMillis), Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium)
         }
         item(key = "replay", content = { replay() })
+        snapshot.battery?.let { battery ->
+            item(key = "battery") {
+                val level = snapshot.batteryPercent
+                val status = when (battery.status) {
+                    ReadingStatus.CAPTURED, ReadingStatus.CACHED -> ReadingStatus.UNAVAILABLE
+                    else -> battery.status
+                }
+                ListItem(
+                    content = { Text(stringResource(R.string.environment_battery), style = MaterialTheme.typography.titleMedium) },
+                    supportingContent = {
+                        Text(if (level != null) stringResource(R.string.environment_battery_percent, level) else stringResource(status.label))
+                    },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                )
+            }
+        }
         source("wifi", R.string.environment_wifi, snapshot.wifi.status, snapshot.wifi.data.orEmpty(), expanded, toggle) { wifi ->
             ReadingRow(
                 wifi.ssid ?: stringResource(R.string.environment_unnamed_wifi),

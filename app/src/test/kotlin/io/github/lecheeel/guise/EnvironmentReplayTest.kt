@@ -31,6 +31,23 @@ import java.io.ByteArrayOutputStream
 
 class EnvironmentReplayTest {
     @Test
+    fun replayUsesValidRecordedBatteryLevelsAndPreservesLegacyRecords() {
+        val olderRecord = Json.encodeToString(empty)
+        assertNull(Json.decodeFromString<EnvironmentSnapshot>(olderRecord).battery)
+        assertNull(empty.replay("record", false, false, false, false, batterySupported = true))
+        val observed = empty.copy(battery = captured(0))
+        val replay = requireNotNull(observed.replay("record", false, false, false, false, batterySupported = true))
+        assertEquals(0, replay.profile.batteryLevel)
+        assertEquals(setOf(DeviceServiceScope.SYSTEM), replay.requiredDeviceScopes)
+        assertNull(observed.replay("record", true, true, true, true))
+        for (invalid in listOf(captured(-1), captured(101), EnvironmentReading(ReadingStatus.UNAVAILABLE, 50))) {
+            val record = empty.copy(battery = invalid)
+            assertNull(record.replay("record", false, false, false, false, batterySupported = true))
+        }
+        assertEquals(observed, Json.decodeFromString<EnvironmentSnapshot>(Json.encodeToString(observed)))
+    }
+
+    @Test
     fun replayRequestsServicesForItsActualDeviceHooks() {
         val replay = EnvironmentReplay("record", 1, HookProfiles.Empty)
         val system = setOf(DeviceServiceScope.SYSTEM)

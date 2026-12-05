@@ -8,7 +8,11 @@ import io.github.lecheeel.guise.hook.hooker.withBatteryLevel
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import java.lang.reflect.Modifier
 
-internal class DeviceBatteryHooker(private val runtime: HookRuntime, private val source: DeviceProfileSource) {
+internal class DeviceBatteryHooker(
+    private val runtime: HookRuntime,
+    private val source: DeviceProfileSource,
+    private val modulePackage: String,
+) {
     fun install() {
         installPropertyQuery()
         installStickyQuery()
@@ -43,11 +47,17 @@ internal class DeviceBatteryHooker(private val runtime: HookRuntime, private val
         runtime.methods("com.android.server.am.ActivityManagerService", "registerReceiverWithFeature", "registerReceiver")
             .filter { it.returnType == Intent::class.java }
             .forEach { method ->
-                runtime.after(method) { original, _ ->
+                val packageIndex = method.parameterTypes.indexOf(String::class.java)
+                val receiverIndex = method.parameterTypes.indexOfFirst { it.name == "android.content.IIntentReceiver" }
+                runtime.after(method) { original, chain ->
                     val intent = original as? Intent ?: return@after original
                     if (intent.action != Intent.ACTION_BATTERY_CHANGED || !Process.isApplicationUid(Binder.getCallingUid())) {
                         return@after original
                     }
+                    // A one-shot capture in the management app needs the real sticky reading.
+                    if (packageIndex >= 0 && receiverIndex >= 0 && chain.args[receiverIndex] == null &&
+                        chain.args[packageIndex] == modulePackage
+                    ) return@after original
                     source.profile.reportedBatteryLevel?.let(intent::withBatteryLevel) ?: original
                 }
             }

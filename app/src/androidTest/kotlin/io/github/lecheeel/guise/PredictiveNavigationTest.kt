@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise
 
+import android.os.Build
 import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
@@ -92,13 +93,14 @@ class PredictiveNavigationTest {
             store.save(EnvironmentSnapshot(
                 startedAtMillis = timestamp,
                 finishedAtMillis = timestamp + 1,
-                wifi = EnvironmentReading(ReadingStatus.EMPTY),
+                wifi = EnvironmentReading(ReadingStatus.UNAVAILABLE),
                 gps = EnvironmentReading(ReadingStatus.UNAVAILABLE),
-                satellites = EnvironmentReading(ReadingStatus.EMPTY),
+                satellites = EnvironmentReading(ReadingStatus.UNAVAILABLE),
                 gnssMeasurements = EnvironmentReading(ReadingStatus.UNAVAILABLE),
-                bluetooth = EnvironmentReading(ReadingStatus.EMPTY),
-                cells = EnvironmentReading(ReadingStatus.EMPTY),
-                carriers = EnvironmentReading(ReadingStatus.EMPTY),
+                bluetooth = EnvironmentReading(ReadingStatus.UNAVAILABLE),
+                cells = EnvironmentReading(ReadingStatus.UNAVAILABLE),
+                carriers = EnvironmentReading(ReadingStatus.UNAVAILABLE),
+                battery = EnvironmentReading(ReadingStatus.CAPTURED, 37),
             ))
         }
         try {
@@ -125,6 +127,14 @@ class PredictiveNavigationTest {
             compose.waitUntil(5_000) { runCatching { row.assertIsDisplayed() }.isSuccess }
             row.performClick()
             val result = compose.onNodeWithText(label(R.string.environment_result)).assertIsDisplayed()
+            val battery = label(R.string.environment_battery)
+            val percentage = compose.activity.getString(R.string.environment_battery_percent, 37)
+            val level = compose.onNodeWithText(percentage)
+            compose.waitUntil(5_000) { runCatching { level.assertIsDisplayed() }.isSuccess }
+            compose.onNodeWithText(battery).assertIsDisplayed()
+            if (Build.VERSION.SDK_INT >= 31) {
+                compose.onNodeWithText(compose.activity.getString(R.string.environment_replay_coverage, battery)).assertIsDisplayed()
+            }
             val resultX = result.fetchSemanticsNode().positionInRoot.x
             val dispatcher = compose.activity.onBackPressedDispatcher
             compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_RIGHT, 0f)) }

@@ -2,7 +2,7 @@
 <resources>
     <string name="environment_title">周辺環境</string>
     <string name="environment_capture">周辺の信号を収集</string>
-    <string name="environment_capture_help">Wi-Fi、GPS、GNSS、Bluetooth、ビーコン、基地局、通信事業者の情報を収集します。記録はこの端末に保存され、JSON で書き出せます。</string>
+    <string name="environment_capture_help">Wi-Fi、GPS、GNSS、Bluetooth、ビーコン、基地局、通信事業者、バッテリー残量の情報を収集します。記録はこの端末に保存され、JSON で書き出せます。</string>
     <string name="environment_start">収集を開始</string>
     <string name="environment_running">信号を収集中です。最大 15 秒かかる場合があります。</string>
     <string name="environment_capture_failed">収集したデータを保存できませんでした。もう一度お試しください。</string>
@@ -25,6 +25,8 @@
     <string name="environment_beacons">Bluetooth ビーコン</string>
     <string name="environment_cells">基地局と受信信号</string>
     <string name="environment_carriers">SIM と通信事業者</string>
+    <string name="environment_battery">バッテリー残量</string>
+    <string name="environment_battery_percent" formatted="true">%1$d%%</string>
     <string name="environment_unnamed_wifi">非公開の Wi-Fi ネットワーク</string>
     <string name="environment_wifi_reading">%1$s · %2$d dBm · %3$d MHz</string>
     <string name="environment_accuracy">精度 %1$.1f m</string>

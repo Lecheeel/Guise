@@ -105,6 +105,7 @@ internal fun environmentReplayCoverage(replay: EnvironmentReplay): String {
         if (replay.wifi != null) add(R.string.environment_wifi)
         if (replay.cell != null || profile.disableCellLocation) add(R.string.environment_cells)
         if (replay.replaysCarrier) add(R.string.environment_carriers)
+        if (profile.batteryLevel != null) add(R.string.environment_battery)
     }
     return stringResource(R.string.environment_replay_coverage, sources.joinToString(" · ") { resources.getString(it) })
 }

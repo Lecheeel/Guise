@@ -2,7 +2,7 @@
 <resources>
     <string name="environment_title">Environment</string>
     <string name="environment_capture">Capture nearby signals</string>
-    <string name="environment_capture_help">Capture Wi-Fi, GPS, GNSS, Bluetooth, beacons, cell towers, and carrier information. Records are stored on this device and can be exported as JSON.</string>
+    <string name="environment_capture_help">Capture Wi-Fi, GPS, GNSS, Bluetooth, beacons, cell towers, carrier information, and battery level. Records are stored on this device and can be exported as JSON.</string>
     <string name="environment_start">Start capture</string>
     <string name="environment_running">Collecting signals. This can take up to 15 seconds.</string>
     <string name="environment_capture_failed">Could not save the environment capture. Try again.</string>
@@ -25,6 +25,8 @@
     <string name="environment_beacons">Bluetooth beacons</string>
     <string name="environment_cells">Cell towers and signal</string>
     <string name="environment_carriers">SIM and carriers</string>
+    <string name="environment_battery">Battery level</string>
+    <string name="environment_battery_percent" formatted="true">%1$d%%</string>
     <string name="environment_unnamed_wifi">Hidden Wi-Fi network</string>
     <string name="environment_wifi_reading">%1$s · %2$d dBm · %3$d MHz</string>
     <string name="environment_accuracy">Accuracy %1$.1f m</string>
