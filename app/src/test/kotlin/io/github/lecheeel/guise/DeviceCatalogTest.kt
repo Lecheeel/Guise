@@ -5,6 +5,8 @@ import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
 import io.github.lecheeel.guise.data.repository.profile.LocalBuildIdentity
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
+import io.github.lecheeel.guise.ui.screen.profile.editor.DevicePresetChanges
+import io.github.lecheeel.guise.ui.screen.profile.editor.applyDevicePresetSelection
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -33,6 +35,23 @@ class DeviceCatalogTest {
         val pixel = CatalogDevice(2, "Google", "Pixel 8", "Pixel 8", "shiba")
         assertEquals("Google", pixel.applyTo(profile, local).properties.manufacturer)
         assertEquals("Manual brand", pixel.applyTo(profile, local).properties.brand)
+    }
+
+    @Test
+    fun reviewDefaultsToEmptyFieldsAndAppliesOnlyCheckedChanges() {
+        val existing = profile.copy(packageName = "com.example.app", properties = profile.properties.copy(model = "Manual model"))
+        val catalogEntry = CatalogDevice(1, "Redmi", "Redmi K50", local.model, local.codename)
+        val review = DevicePresetChanges(existing, catalogEntry.applyTo(existing, local))
+        assertEquals(listOf(R.string.device), review.defaultSelection.toList())
+        assertEquals(existing.copy(properties = existing.properties.copy(device = local.codename)),
+            applyDevicePresetSelection(existing, review.selection(review.defaultSelection)))
+        val newer = existing.copy(properties = existing.properties.copy(product = "New product"), wifiSsid = "New network")
+        assertEquals(newer.copy(properties = newer.properties.copy(model = local.model)),
+            applyDevicePresetSelection(newer, review.selection(intArrayOf(R.string.model))))
+        val brandOnly = HookProfiles.fromJsonStr(review.selection(intArrayOf(R.string.brand)).toJsonStr())
+        assertEquals(newer.copy(properties = newer.properties.copy(brand = local.brand)),
+            applyDevicePresetSelection(newer, brandOnly))
+        assertEquals(existing, applyDevicePresetSelection(existing, review.selection(intArrayOf(R.string.product, R.string.fingerprint))))
     }
 
     @Test

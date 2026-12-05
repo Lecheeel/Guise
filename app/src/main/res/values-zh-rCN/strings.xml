@@ -202,6 +202,8 @@
     <string name="template_preset_utc">使用 UTC</string>
     <string name="template_preset_utc_detail">将应用默认时区设为 UTC。</string>
     <string name="device_catalog_title">机型预设</string>
+    <string name="device_catalog_preview">预览机型预设</string>
+    <string name="device_catalog_select_fields">选择要应用的字段。已有值的字段默认不勾选。</string>
     <string name="device_catalog_search">搜索机型代码、名称或设备代号</string>
     <string name="device_catalog_brand_title">选择零售品牌</string>
     <string name="device_catalog_brand_search">搜索零售品牌</string>

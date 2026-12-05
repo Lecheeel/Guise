@@ -208,6 +208,8 @@
     <string name="template_preset_utc">Use UTC</string>
     <string name="template_preset_utc_detail">Sets the app’s default time zone to UTC.</string>
     <string name="device_catalog_title">Device model presets</string>
+    <string name="device_catalog_preview">Review device preset</string>
+    <string name="device_catalog_select_fields">Choose the fields to apply. Existing values start unselected.</string>
     <string name="device_catalog_search">Search model, name, or codename</string>
     <string name="device_catalog_brand_title">Choose a retail brand</string>
     <string name="device_catalog_brand_search">Search retail brands</string>

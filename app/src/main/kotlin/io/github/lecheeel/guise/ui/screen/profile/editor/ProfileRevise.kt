@@ -77,6 +77,7 @@ import androidx.navigation.NavBackStackEntry
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfilesPlaceholderRepo
+import io.github.lecheeel.guise.ui.DeviceCatalogDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.LocalSnackBarHostState
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
@@ -99,13 +100,22 @@ internal fun ProfileRevise(
     headerContent: @Composable (() -> Unit)? = null,
 ) {
     val nav = LocalNavHostController.current
-    if (templateKind != null) {
-        val entry = LocalLifecycleOwner.current as NavBackStackEntry
+    val entry = LocalLifecycleOwner.current as? NavBackStackEntry
+    if (templateKind != null && entry != null) {
         val templateResult by entry.savedStateHandle.getStateFlow<String?>(TEMPLATE_RESULT, null).collectAsStateWithLifecycle()
         LaunchedEffect(templateResult) {
             templateResult?.let { result ->
                 state.update(Profiles.fromJsonStr(result).copy(packageName = state.profilesState.value.packageName))
                 entry.savedStateHandle.set<String?>(TEMPLATE_RESULT, null)
+            }
+        }
+    }
+    if (entry != null) {
+        val catalogResult by entry.savedStateHandle.getStateFlow<String?>(DEVICE_CATALOG_RESULT, null).collectAsStateWithLifecycle()
+        LaunchedEffect(catalogResult) {
+            catalogResult?.let { result ->
+                state.update(applyDevicePresetSelection(state.profilesState.value, Profiles.fromJsonStr(result)))
+                entry.savedStateHandle.set<String?>(DEVICE_CATALOG_RESULT, null)
             }
         }
     }
@@ -263,14 +273,12 @@ internal fun ProfileRevise(
         }
     }
     when (val editor = state.editor) {
-        ProfileReviseEditor.DevicePreset -> ModalBottomSheet(
-            onDismissRequest = state::editNone,
-            sheetState = rememberBottomSheetState(
-                initialValue = SheetValue.Hidden,
-                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-            ),
-        ) {
-            Column(Modifier.imePadding()) { DeviceCatalogEditor(state) }
+        ProfileReviseEditor.DevicePreset -> LaunchedEffect(entry, state) {
+            if (entry != null && nav.currentBackStackEntry == entry) {
+                nav.navigate(DeviceCatalogDestination) { launchSingleTop = true }
+                nav.currentBackStackEntry?.savedStateHandle?.set(DEVICE_CATALOG_DRAFT, state.profilesState.value.toJsonStr())
+                state.editNone()
+            }
         }
         ProfileReviseEditor.CarrierPreset, ProfileReviseEditor.SimPhoneNumber -> ModalBottomSheet(
             onDismissRequest = state::editNone,
