@@ -5,7 +5,7 @@ import io.github.lecheeel.guise.client.ProfileSyncPhase
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 
 internal enum class AppProfileApplyState {
-    OUT_OF_SCOPE, OFFLINE, SYNCING, SYNC_FAILED, APPROVAL_UNKNOWN, NEEDS_APPROVAL, APPROVAL_REQUESTED,
+    OUT_OF_SCOPE, OFFLINE, SYNCING, SYNC_FAILED, APPROVAL_UNKNOWN, NEEDS_APPROVAL, APPROVAL_REQUESTED, APPROVAL_INCOMPLETE,
     RELOAD_PENDING, SYNCED,
 }
 
@@ -29,7 +29,9 @@ internal fun appProfileApplyState(
             approved == null -> AppProfileApplyState.APPROVAL_UNKNOWN
             packageName in approved -> if (reloadPending) AppProfileApplyState.RELOAD_PENDING else AppProfileApplyState.SYNCED
             !hasProfile -> null
-            packageName in requested || packageName in work.submittedScopePackages -> AppProfileApplyState.APPROVAL_REQUESTED
+            packageName in requested -> AppProfileApplyState.APPROVAL_REQUESTED
+            packageName in work.unapprovedScopePackages -> AppProfileApplyState.APPROVAL_INCOMPLETE
+            packageName in work.submittedScopePackages -> AppProfileApplyState.APPROVAL_REQUESTED
             else -> AppProfileApplyState.NEEDS_APPROVAL
         }
     }

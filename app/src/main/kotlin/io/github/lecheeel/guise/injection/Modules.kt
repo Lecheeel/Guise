@@ -73,6 +73,7 @@ val storeModule = module {
             resolveDeviceScopes = { packageManager.deviceScopePackages(it) },
             approvedScopes = { FrameworkClient.approvedPackages.value.orEmpty() },
             submit = FrameworkClient::submitPendingScopes,
+            requestedScopes = { FrameworkClient.requestedPackages.value },
         )
     }
     single { GithubUpdates(BuildConfig.RELEASE_CERTIFICATE_SHA256) }

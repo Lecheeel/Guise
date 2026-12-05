@@ -100,6 +100,7 @@ internal fun FrameworkDiagnosticsRoute(reader: FrameworkDiagnosticsReader = koin
     val refreshes = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     var exporting by remember { mutableStateOf(false) }
     var retrying by remember { mutableStateOf(false) }
+    var retryingScopes by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<FrameworkRead?>(null) }
     LaunchedEffect(reader, lifecycle, connected) {
         val service = connected
@@ -136,6 +137,24 @@ internal fun FrameworkDiagnosticsRoute(reader: FrameworkDiagnosticsReader = koin
                 showMessage(R.string.framework_diagnostics_retry_failed)
             } finally {
                 retrying = false
+            }
+        }
+    }
+
+    fun retryScopes() {
+        val service = connected ?: return
+        if (retryingScopes) return
+        retryingScopes = true
+        scope.launch {
+            try {
+                if (reader.retryPendingScopes(service)) showMessage(R.string.scope_request_sent)
+                refreshes.tryEmit(Unit)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                showMessage(R.string.scope_failed)
+            } finally {
+                retryingScopes = false
             }
         }
     }
@@ -187,6 +206,8 @@ internal fun FrameworkDiagnosticsRoute(reader: FrameworkDiagnosticsReader = koin
                 activity = activity,
                 retrying = retrying,
                 onRetry = ::retryProfiles,
+                retryingScopes = retryingScopes,
+                onRetryScopes = ::retryScopes,
                 modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
             )
         }
@@ -201,6 +222,8 @@ private fun DiagnosticsList(
     activity: List<FrameworkEvent>,
     retrying: Boolean,
     onRetry: () -> Unit,
+    retryingScopes: Boolean,
+    onRetryScopes: () -> Unit,
     modifier: Modifier,
 ) {
     val diagnostics = inspection?.diagnostics
@@ -225,6 +248,10 @@ private fun DiagnosticsList(
     }
     val queuedScopes = remember(work.scopePackages, search, tab) {
         if (tab == DiagnosticsTab.PENDING) work.scopePackages.matching(search) else emptyList()
+    }
+    val deviceScopes = remember(work.deviceScopePackages, work.deferredDeviceScopePackages, search, tab) {
+        if (tab == DiagnosticsTab.PENDING) (work.deviceScopePackages + work.deferredDeviceScopePackages).matching(search)
+        else emptyList()
     }
     val entries = remember(activity, problemsOnly, search, tab) {
         if (tab == DiagnosticsTab.ACTIVITY) {
@@ -291,18 +318,14 @@ private fun DiagnosticsList(
                     Text(stringResource(R.string.framework_diagnostics_pending_scopes, queuedScopes.size), Modifier.padding(top = 8.dp))
                 }
                 items(queuedScopes, key = { "scope-$it" }) { packageName ->
-                    ListItem(
-                        content = { Text(packageName) },
-                        supportingContent = {
-                            Text(stringResource(if (packageName in work.submittedScopePackages) {
-                                R.string.scope_request_sent
-                            } else R.string.framework_scope_queued))
-                        },
-                    )
+                    PendingScopeRow(packageName, work)
                 }
-                val pendingDevice = work.deviceScope && search.isBlank()
-                if (pendingDevice) item { ListItem(content = { Text(stringResource(R.string.framework_diagnostics_pending_device)) }) }
-                if (reloads.isEmpty() && queuedScopes.isEmpty() && !pendingDevice) item { EmptyDiagnostics() }
+                if (deviceScopes.isNotEmpty()) item {
+                    Text(stringResource(R.string.framework_diagnostics_pending_device), Modifier.padding(top = 8.dp))
+                }
+                items(deviceScopes, key = { "device-scope-$it" }) { packageName -> PendingScopeRow(packageName, work) }
+                if (connected) item { ScopeRecoveryAction(work, retryingScopes, onRetryScopes) }
+                if (reloads.isEmpty() && queuedScopes.isEmpty() && deviceScopes.isEmpty()) item { EmptyDiagnostics() }
             }
             DiagnosticsTab.ACTIVITY -> {
                 items(entries) { event ->
@@ -322,6 +345,28 @@ private fun DiagnosticsList(
             }
         }
     }
+}
+
+@Composable
+private fun PendingScopeRow(packageName: String, work: FrameworkWork) {
+    val status = when {
+        packageName in work.deferredDeviceScopePackages -> R.string.framework_scope_deferred
+        packageName in work.unapprovedScopePackages -> R.string.framework_scope_unapproved
+        packageName in work.submittedScopePackages || packageName in work.submittedDeviceScopePackages -> R.string.scope_request_sent
+        else -> R.string.framework_scope_queued
+    }
+    ListItem(content = { Text(packageName) }, supportingContent = { Text(stringResource(status)) })
+}
+
+@Composable
+internal fun ScopeRecoveryAction(work: FrameworkWork, retrying: Boolean, onRetry: () -> Unit) {
+    if (retrying) {
+        Text(stringResource(R.string.framework_scope_retrying), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        return
+    }
+    val canRetry = work.sync == ProfileSyncPhase.READY &&
+        (work.scopePackages + work.deviceScopePackages).any { it !in work.scopeRequestsInFlight }
+    if (canRetry) TextButton(onClick = onRetry) { Text(stringResource(R.string.framework_scope_retry)) }
 }
 
 @Composable

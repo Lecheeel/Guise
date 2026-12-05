@@ -43,8 +43,8 @@ internal class FrameworkDiagnosticsReader(
     }.conflate()
 
     private fun observePending(): Flow<FrameworkWork> = combine(
-        pendingPreferenceChanges(), store.configuration, FrameworkClient.approvedPackages,
-    ) { _, _, _ -> pendingWork() }
+        pendingPreferenceChanges(), store.configuration, FrameworkClient.approvedPackages, FrameworkClient.requestedPackages,
+    ) { _, _, _, _ -> pendingWork() }
         .distinctUntilChanged().flowOn(Dispatchers.IO)
 
     val activity: Flow<List<FrameworkEvent>> = activityLog.events
@@ -84,6 +84,10 @@ internal class FrameworkDiagnosticsReader(
         outcome
     }
 
+    suspend fun retryPendingScopes(service: XposedService): Boolean = withContext(Dispatchers.IO) {
+        ModuleStatus.service === service && scopes.retryRequests()
+    }
+
     fun activitySnapshot(): List<FrameworkEvent> = activityLog.snapshot()
 
     private suspend fun pendingWork(): FrameworkWork {
@@ -93,6 +97,12 @@ internal class FrameworkDiagnosticsReader(
             submittedScopePackages = scope.submittedApplications,
             deviceScope = scope.device,
             reloadPackages = store.pendingAppReloads().packages.sorted(),
+            deviceScopePackages = scope.devicePackages,
+            submittedDeviceScopePackages = scope.submittedDevicePackages,
+            deferredDeviceScopePackages = scope.deferredDevicePackages,
+            unapprovedScopePackages = scope.unapproved,
+            scopeRequestsInFlight = FrameworkClient.requestedPackages.value
+                .intersect(scope.applications + scope.devicePackages).sorted(),
         )
     }
 

@@ -16,11 +16,15 @@ import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.PendingAppReloads
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.util.UUID
 
@@ -46,6 +50,7 @@ class PendingScopeRequestsTest {
     private var connected = false
     private val submitted = mutableListOf<Pair<Set<String>, Set<String>>>()
     private val approvedDevicePackages = mutableSetOf<String>()
+    private val requestedPackages = mutableSetOf<String>()
 
     private fun requests(current: () -> ModuleConfiguration = { configuration }) = PendingScopeRequests(
         preferences,
@@ -57,6 +62,7 @@ class PendingScopeRequestsTest {
             if (connected) submitted.add(applications to device)
             connected
         },
+        requestedScopes = { requestedPackages },
     )
 
     @After
@@ -282,6 +288,74 @@ class PendingScopeRequestsTest {
         approvedDevicePackages += second
         reopened.onScopeUpdated()
         assertTrue(reopened.snapshot().applications.isEmpty())
+    }
+
+    @Test
+    fun reportedRejectionSurvivesReopenAndRetrySkipsLiveOrApprovedPackages() = runBlocking {
+        configuration = configuration.copy(device = combinedProfile)
+        connected = true
+        val pending = requests()
+        pending.onAllowlistSaved(setOf(first, second))
+        approvedDevicePackages += first
+        requestedPackages += systemScope + fusedScope
+        pending.onRequestUnapproved(setOf(second) + deviceScopes)
+
+        val reopened = requests()
+        reopened.onFrameworkAvailable()
+        val status = reopened.snapshot()
+        assertEquals(listOf(second), status.applications)
+        assertTrue(status.submittedApplications.isEmpty())
+        assertEquals((setOf(second) + phoneScope).sorted(), status.unapproved)
+        assertEquals(deviceScopes.sorted(), status.devicePackages)
+        assertEquals((systemScope + fusedScope).sorted(), status.submittedDevicePackages)
+        assertEquals(1, submitted.size)
+
+        assertTrue(reopened.retryRequests())
+        assertEquals(setOf(second) to phoneScope, submitted.last())
+        assertEquals(emptyList<String>(), reopened.snapshot().unapproved)
+        assertEquals(listOf(second), reopened.snapshot().submittedApplications)
+        approvedDevicePackages += setOf(second) + deviceScopes
+        reopened.onScopeUpdated()
+        assertFalse(reopened.retryRequests())
+    }
+
+    @Test
+    fun retryDuringReplayDefersDeviceOnlyScopesAndClearsOldReplayResultsWhenItStops() = runBlocking {
+        configuration = configuration.copy(device = combinedProfile, environmentReplay = satelliteReplay())
+        connected = true
+        val pending = requests()
+        pending.onFrameworkAvailable()
+        pending.onRequestUnapproved(systemScope)
+        assertEquals(systemScope.sorted(), pending.snapshot().unapproved)
+        assertEquals((phoneScope + fusedScope).sorted(), pending.snapshot().deferredDevicePackages)
+        assertTrue(pending.retryRequests())
+        assertEquals(emptySet<String>() to systemScope, submitted.last())
+
+        configuration = configuration.copy(device = DeviceProfile(), environmentReplay = carrierReplay().copy(sessionId = "replay-only"))
+        pending.onFrameworkAvailable()
+        pending.onRequestUnapproved(phoneScope)
+        assertEquals(phoneScope.sorted(), pending.snapshot().unapproved)
+        configuration = configuration.copy(environmentReplay = null)
+        pending.onFrameworkAvailable()
+        assertTrue(pending.snapshot().unapproved.isEmpty())
+        val submissions = submitted.size
+        configuration = configuration.copy(environmentReplay = carrierReplay().copy(sessionId = "new-replay"))
+        pending.onFrameworkAvailable()
+        assertEquals(submissions + 1, submitted.size)
+        assertEquals(emptySet<String>() to phoneScope, submitted.last())
+    }
+
+    @Test
+    fun existingApprovalIsReusedInTheConnectedFramework() = runBlocking<Unit> {
+        val selected = InstrumentationRegistry.getArguments().getString("alreadyApprovedScope")
+        assumeTrue(!selected.isNullOrBlank())
+        val packageName = checkNotNull(selected)
+        val service = withTimeout(10_000) { FrameworkClient.synchronizedServiceState.filterNotNull().first() }
+        val original = service.scope.toSet()
+        assertTrue(packageName in original)
+        repeat(3) { FrameworkClient.requestScope(setOf(packageName)) }
+        assertFalse(packageName in FrameworkClient.requestedPackages.value)
+        assertEquals(original, service.scope.toSet())
     }
 
     @Test

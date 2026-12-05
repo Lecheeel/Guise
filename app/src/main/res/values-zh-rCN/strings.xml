@@ -282,6 +282,10 @@
     <string name="framework_diagnostics_pending_reloads">待重载应用（%1$d）</string>
     <string name="framework_diagnostics_pending_scopes">待授权的应用（%1$d）</string>
     <string name="framework_scope_queued">等待提交作用域申请</string>
+    <string name="framework_scope_unapproved">作用域申请未获批准</string>
+    <string name="framework_scope_deferred">等待环境回放停止后提交</string>
+    <string name="framework_scope_retry">重试待处理的作用域申请</string>
+    <string name="framework_scope_retrying">正在提交作用域申请…</string>
     <string name="scope_request_sent">已提交作用域申请</string>
     <string name="framework_diagnostics_pending_device">系统服务作用域待提交</string>
     <string name="framework_diagnostics_export">导出诊断</string>

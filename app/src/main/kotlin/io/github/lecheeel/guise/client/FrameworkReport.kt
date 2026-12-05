@@ -12,6 +12,11 @@ internal data class FrameworkWork(
     val submittedScopePackages: List<String> = emptyList(),
     val deviceScope: Boolean = false,
     val reloadPackages: List<String> = emptyList(),
+    val deviceScopePackages: List<String> = emptyList(),
+    val submittedDeviceScopePackages: List<String> = emptyList(),
+    val deferredDeviceScopePackages: List<String> = emptyList(),
+    val unapprovedScopePackages: List<String> = emptyList(),
+    val scopeRequestsInFlight: List<String> = emptyList(),
 )
 
 @Serializable

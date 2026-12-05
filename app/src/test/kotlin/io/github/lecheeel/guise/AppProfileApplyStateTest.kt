@@ -46,4 +46,13 @@ class AppProfileApplyStateTest {
         assertEquals(AppProfileApplyState.RELOAD_PENDING, appProfileApplyState(empty, target, pending, setOf(target)))
         assertNull(appProfileApplyState(empty, target, pending, emptySet()))
     }
+
+    @Test
+    fun anUnapprovedRequestChangesStateWhenRetriedOrApproved() {
+        val work = ready.copy(submittedScopePackages = listOf(target), unapprovedScopePackages = listOf(target))
+        assertEquals(AppProfileApplyState.APPROVAL_INCOMPLETE, appProfileApplyState(configuration, target, work, emptySet()))
+        assertEquals(AppProfileApplyState.APPROVAL_REQUESTED,
+            appProfileApplyState(configuration, target, work, emptySet(), requested = setOf(target)))
+        assertEquals(AppProfileApplyState.SYNCED, appProfileApplyState(configuration, target, work, setOf(target)))
+    }
 }

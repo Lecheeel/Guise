@@ -64,7 +64,7 @@ internal fun AppProfileApplyStatus(
     val action = when (state) {
         AppProfileApplyState.OUT_OF_SCOPE -> R.string.settings_scope
         AppProfileApplyState.NEEDS_APPROVAL -> R.string.scope_request
-        AppProfileApplyState.APPROVAL_REQUESTED -> R.string.app_profile_request_again
+        AppProfileApplyState.APPROVAL_REQUESTED, AppProfileApplyState.APPROVAL_INCOMPLETE -> R.string.app_profile_request_again
         AppProfileApplyState.RELOAD_PENDING -> R.string.app_profile_retry_reload
         else -> null
     }
@@ -74,7 +74,7 @@ internal fun AppProfileApplyStatus(
         onClick = {
             when (state) {
                 AppProfileApplyState.OUT_OF_SCOPE -> nav.navigate(AppScopeDestination) { launchSingleTop = true }
-                AppProfileApplyState.NEEDS_APPROVAL, AppProfileApplyState.APPROVAL_REQUESTED -> {
+                AppProfileApplyState.NEEDS_APPROVAL, AppProfileApplyState.APPROVAL_REQUESTED, AppProfileApplyState.APPROVAL_INCOMPLETE -> {
                     scope.launch(Dispatchers.IO) { FrameworkClient.requestScope(setOf(packageName)) }
                 }
                 AppProfileApplyState.RELOAD_PENDING -> {
@@ -109,6 +109,7 @@ private val AppProfileApplyState.label: Int
         AppProfileApplyState.APPROVAL_UNKNOWN -> R.string.scope_framework_loading
         AppProfileApplyState.NEEDS_APPROVAL -> R.string.scope_needs_approval
         AppProfileApplyState.APPROVAL_REQUESTED -> R.string.app_profile_awaiting_approval
+        AppProfileApplyState.APPROVAL_INCOMPLETE -> R.string.framework_scope_unapproved
         AppProfileApplyState.RELOAD_PENDING -> R.string.app_profile_reload_pending
         AppProfileApplyState.SYNCED -> R.string.app_profile_synced
     }

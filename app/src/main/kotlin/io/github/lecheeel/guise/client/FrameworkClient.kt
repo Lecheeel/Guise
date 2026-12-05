@@ -34,6 +34,8 @@ import java.io.File
 object FrameworkClient {
     private val messages = Channel<Int>(Channel.BUFFERED)
     val events = messages.receiveAsFlow()
+    private val unapprovedScopeRequests = Channel<UnapprovedScopeRequest>(Channel.UNLIMITED)
+    internal val unapprovedScopes = unapprovedScopeRequests.receiveAsFlow()
     private val scopes = FrameworkScopes { ModuleStatus.service }
     val approvedPackages = scopes.approvedPackages
     internal val requestedPackages = scopes.requestedPackages
@@ -339,13 +341,15 @@ object FrameworkClient {
                 override fun onScopeRequestApproved(approved: List<String>) {
                     val accepted = scopes.finish(batch, approved.toSet()) ?: return
                     activityLog.record(FrameworkEventKind.SCOPE_RESULT, count = accepted.size, remaining = packages.size - accepted.size)
+                    reportUnapproved(batch, accepted)
                     messages.trySend(if (accepted.size == packages.size) successMessage else R.string.scope_failed)
                 }
 
                 override fun onScopeRequestFailed(message: String) {
-                    if (scopes.finish(batch) == null) return
+                    val accepted = scopes.finish(batch) ?: return
                     Log.w("GuiseService", "Scope request failed: $message")
-                    activityLog.record(FrameworkEventKind.SCOPE_FAILED)
+                    activityLog.record(FrameworkEventKind.SCOPE_FAILED, remaining = packages.size - accepted.size)
+                    reportUnapproved(batch, accepted)
                     messages.trySend(R.string.scope_failed)
                 }
             })
@@ -355,12 +359,19 @@ object FrameworkClient {
         }
     }
 
+    private fun reportUnapproved(batch: ScopeBatch<XposedService>, accepted: Set<String>) {
+        val unapproved = batch.packages - accepted
+        if (unapproved.isNotEmpty()) unapprovedScopeRequests.trySend(UnapprovedScopeRequest(batch.service, unapproved))
+    }
+
     private fun onScopeError(error: Throwable) {
         Log.e("GuiseService", "Could not update module scope", error)
         activityLog.record(FrameworkEventKind.SCOPE_FAILED)
         messages.trySend(R.string.scope_failed)
     }
 }
+
+internal data class UnapprovedScopeRequest(val service: XposedService, val packages: Set<String>)
 
 @Serializable
 internal enum class ProfileSyncPhase { DISCONNECTED, SYNCING, READY, FAILED }

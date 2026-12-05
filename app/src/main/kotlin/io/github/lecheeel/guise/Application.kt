@@ -54,6 +54,19 @@ class Application : AndroidApplication() {
 
         FrameworkClient.setActivityLog(koin.get())
         frameworkScope.launch {
+            FrameworkClient.unapprovedScopes.collect { result ->
+                try {
+                    if (ModuleStatus.service === result.service) {
+                        koin.get<PendingScopeRequests>().onRequestUnapproved(result.packages)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not update scope request results", error)
+                }
+            }
+        }
+        frameworkScope.launch {
             FrameworkClient.approvedPackages.filterNotNull().collect {
                 try {
                     koin.get<PendingScopeRequests>().onScopeUpdated()
