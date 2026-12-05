@@ -92,7 +92,7 @@ internal fun AppTemplateReviewRoute(entry: NavBackStackEntry) {
     val selectionEntry = remember(entry) { nav.getBackStackEntry<AppTemplateTargetsDestination>() }
     val previewEntry = remember(entry) { nav.getBackStackEntry<ProfileTemplatePreviewDestination>() }
     val selection = remember(selectionEntry) {
-        selectionEntry.savedStateHandle.get<ArrayList<String>>(APP_TEMPLATE_BATCH_TARGETS).orEmpty().toSet()
+        templateTargetSelection(previewEntry.savedStateHandle, selectionEntry.savedStateHandle).value.toSet()
     }
     val template = remember(previewEntry) {
         previewEntry.savedStateHandle.get<String>(APP_TEMPLATE_BATCH_PROFILE)?.let(HookProfiles::fromJsonStr)
@@ -106,7 +106,7 @@ internal fun AppTemplateReviewRoute(entry: NavBackStackEntry) {
     val model = viewModel(viewModelStoreOwner = entry) { AppTemplateReviewModel() }
     val showMessage = LocalShowMessage.current
     val result = model.result
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { apps.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { apps.refreshIfStale() }
     LaunchedEffect(result) {
         when (val outcome = result ?: return@LaunchedEffect) {
             is AppTemplateApplyResult.Saved -> {

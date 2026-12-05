@@ -1,6 +1,8 @@
 package io.github.lecheeel.guise.ui.screen.profile.template
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -30,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -40,6 +44,7 @@ import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.AppTemplateReviewDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
 import io.github.lecheeel.guise.ui.compontent.AppListItem
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.screen.launch.AppListLayout
@@ -47,10 +52,17 @@ import io.github.lecheeel.guise.ui.screen.launch.AppListRefreshButton
 import io.github.lecheeel.guise.ui.screen.launch.AppSearch
 import io.github.lecheeel.guise.ui.screen.profile.ReplayLockedProfileRoute
 import io.github.lecheeel.guise.util.app.AppSortOrder
+import kotlinx.coroutines.flow.update
 import org.koin.compose.koinInject
 
 internal const val APP_TEMPLATE_BATCH_PROFILE = "appTemplateBatchProfile"
-internal const val APP_TEMPLATE_BATCH_TARGETS = "appTemplateBatchTargets"
+private const val APP_TEMPLATE_BATCH_TARGETS = "appTemplateBatchTargets"
+
+internal fun templateTargetSelection(preview: SavedStateHandle, targets: SavedStateHandle) =
+    preview.getMutableStateFlow(
+        APP_TEMPLATE_BATCH_TARGETS,
+        targets.get<ArrayList<String>>(APP_TEMPLATE_BATCH_TARGETS) ?: arrayListOf(),
+    )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,13 +74,17 @@ internal fun AppTemplateTargetsRoute(entry: NavBackStackEntry) {
     val configuration by store.configuration.collectAsStateWithLifecycle()
     val state by apps.appState.collectAsStateWithLifecycle()
     val approved by FrameworkClient.approvedPackages.collectAsStateWithLifecycle()
-    val selection by entry.savedStateHandle.getStateFlow(APP_TEMPLATE_BATCH_TARGETS, arrayListOf<String>())
-        .collectAsStateWithLifecycle()
+    val selectionState = remember(entry) {
+        val preview = nav.getBackStackEntry<ProfileTemplatePreviewDestination>()
+        templateTargetSelection(preview.savedStateHandle, entry.savedStateHandle)
+    }
+    val selection by selectionState.collectAsStateWithLifecycle()
     val selected = remember(selection) { selection.toSet() }
     val listState = rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     var showSystem by rememberSaveable { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { apps.refresh() }
+    var selectedOnly by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { apps.refreshIfStale() }
 
     if (configuration.environmentReplay != null) {
         ReplayLockedProfileRoute(R.string.template_choose_apps)
@@ -77,14 +93,32 @@ internal fun AppTemplateTargetsRoute(entry: NavBackStackEntry) {
 
     val catalog = state.catalog
     val installed = remember(catalog) { catalog?.ordered(AppSortOrder.NAME).orEmpty().filter { AppScope.supports(it.packageName) } }
-    val visible = remember(installed, query, showSystem, selected) {
-        val text = query.trim()
-        installed.filter { app ->
-            (!app.isSystemApp || showSystem || app.packageName in selected) &&
-                (app.name.contains(text, ignoreCase = true) || app.packageName.contains(text, ignoreCase = true))
+    val queryText = query.trim()
+    val matching = remember(installed, queryText) {
+        if (queryText.isEmpty()) installed else installed.filter { app ->
+            app.name.contains(queryText, ignoreCase = true) || app.packageName.contains(queryText, ignoreCase = true)
         }
     }
-    val canReview = installed.any { it.packageName in selected && configuration.acceptsAppTemplate(it.packageName) }
+    val visible = remember(matching, showSystem, selectedOnly, selected) {
+        matching.filter { app ->
+            val checked = app.packageName in selected
+            (!app.isSystemApp || showSystem || checked) && (!selectedOnly || checked)
+        }
+    }
+    val installedNames = remember(installed) { installed.mapTo(mutableSetOf()) { it.packageName } }
+    val unavailable = remember(catalog, installedNames, selected, queryText) {
+        if (catalog == null) emptyList() else (selected - installedNames)
+            .filter { it.contains(queryText, ignoreCase = true) }.sorted()
+    }
+    val canReview = selected.any { it in installedNames && configuration.acceptsAppTemplate(it) }
+
+    fun select(packageName: String, checked: Boolean) {
+        selectionState.update { current ->
+            if (checked && packageName !in current) ArrayList(current + packageName)
+            else if (!checked) ArrayList(current - packageName)
+            else current
+        }
+    }
 
     Scaffold(topBar = {
         TopAppBar(
@@ -100,14 +134,26 @@ internal fun AppTemplateTargetsRoute(entry: NavBackStackEntry) {
                     query = it
                 }
             }, controls = {
-                FilterChip(showSystem, {
-                    listState.requestScrollToItem(0)
-                    showSystem = !showSystem
-                }, { Text(stringResource(R.string.settings_system_apps)) }, Modifier.padding(horizontal = 16.dp))
+                FlowRow(
+                    Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(showSystem, {
+                        listState.requestScrollToItem(0)
+                        showSystem = !showSystem
+                    }, { Text(stringResource(R.string.settings_system_apps)) })
+                    FilterChip(selectedOnly, {
+                        listState.requestScrollToItem(0)
+                        selectedOnly = !selectedOnly
+                    }, { Text(stringResource(R.string.scope_selected_only)) })
+                }
             }) {
-                if (state.isLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                else if (visible.isEmpty()) item {
-                    Text(stringResource(R.string.settings_no_results), Modifier.padding(16.dp))
+                if (state.isLoading) item(key = "list:loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                else if (visible.isEmpty() && unavailable.isEmpty()) item(key = "list:empty") {
+                    Text(
+                        stringResource(if (installed.isEmpty()) R.string.settings_no_apps_access else R.string.settings_no_results),
+                        Modifier.padding(16.dp),
+                    )
                 }
                 items(visible, key = { it.packageName }) { app ->
                     val name = app.packageName
@@ -122,12 +168,19 @@ internal fun AppTemplateTargetsRoute(entry: NavBackStackEntry) {
                     }
                     AppListItem(
                         app = app,
-                        modifier = Modifier.toggleable(checked, enabled = eligible || checked, role = Role.Checkbox) { select ->
-                            val next = if (select) selected + name else selected - name
-                            entry.savedStateHandle[APP_TEMPLATE_BATCH_TARGETS] = ArrayList(next)
+                        modifier = Modifier.toggleable(checked, enabled = eligible || checked, role = Role.Checkbox) {
+                            select(name, it)
                         },
                         status = stringResource(status),
                         trailing = { Checkbox(checked, onCheckedChange = null, enabled = eligible || checked) },
+                    )
+                }
+                items(unavailable, key = { it }) { packageName ->
+                    ListItem(
+                        content = { Text(packageName) },
+                        supportingContent = { Text(stringResource(R.string.scope_app_uninstalled)) },
+                        trailingContent = { Checkbox(true, onCheckedChange = null) },
+                        modifier = Modifier.toggleable(true, role = Role.Checkbox) { select(packageName, it) },
                     )
                 }
             }
