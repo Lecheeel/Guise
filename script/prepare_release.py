@@ -1,4 +1,4 @@
-"""Verify signed ABI APKs and prepare the GitHub Release assets. Does not run the app."""
+"""Verify the signed arm64 APK and prepare the GitHub Release assets."""
 
 import argparse
 import hashlib
@@ -14,7 +14,7 @@ from pathlib import Path
 from verify_module_apk import verify
 
 
-ABIS = {"x86": (1, 3), "arm64-v8a": (2, 183), "armeabi-v7a": (1, 40)}
+ABI = "arm64-v8a"
 PACKAGE_NAME = "io.github.lecheeel.guise"
 
 
@@ -36,7 +36,7 @@ def tool(directory, name):
     raise FileNotFoundError(name)
 
 
-def inspect_apk(path, abi, version, code, fingerprint, tools):
+def inspect_apk(path, version, code, fingerprint, tools):
     verify(path, variant="release")
     signature = subprocess.check_output([
         tool(tools, "apksigner"), "verify", "--verbose", "--print-certs", str(path)
@@ -54,13 +54,13 @@ def inspect_apk(path, abi, version, code, fingerprint, tools):
     require("application-debuggable" not in badging, "Debuggable APK cannot be published")
     with zipfile.ZipFile(path) as apk:
         natives = [name for name in apk.namelist() if name.startswith("lib/") and name.endswith(".so")]
-        require(natives and {name.split('/')[1] for name in natives} == {abi}, "APK contains the wrong ABI")
+        require(natives and {name.split('/')[1] for name in natives} == {ABI}, "APK contains the wrong ABI")
         for name in natives:
             elf = apk.read(name)
             require(elf[:4] == b"\x7fELF" and elf[5] == 1, "Invalid native library")
-            require((elf[4], struct.unpack_from("<H", elf, 18)[0]) == ABIS[abi], "ELF architecture mismatch")
+            require(elf[4] == 2 and struct.unpack_from("<H", elf, 18)[0] == 183, "Expected an AArch64 ELF library")
         dex_bytes = sum(info.file_size for info in apk.infolist() if info.filename.endswith(".dex"))
-    return {"abi": abi, "bytes": path.stat().st_size, "dex_bytes": dex_bytes,
+    return {"abi": ABI, "bytes": path.stat().st_size, "dex_bytes": dex_bytes,
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "certificate_sha256": fingerprint}
 
 
@@ -79,67 +79,53 @@ def main():
     require(mapping.is_file() and " -> " in mapping.read_text(), "R8 mapping missing; refuse unoptimized release")
     source = Path("app/build/outputs/apk/release")
     metadata = json.loads((source / "output-metadata.json").read_text())
-    require(len(metadata["elements"]) == 3, "Expected exactly three APKs")
-    require(len(list(source.glob("*.apk"))) == 3, "Unexpected extra APKs in release output")
+    require(len(metadata["elements"]) == 1, "Expected one arm64-v8a APK")
+    element = metadata["elements"][0]
+    filters = element["filters"]
+    require(len(filters) == 1 and filters[0]["filterType"] == "ABI" and filters[0]["value"] == ABI,
+            "Expected a standalone arm64-v8a APK")
+    path = source / element["outputFile"]
+    require(list(source.glob("*.apk")) == [path], "Unexpected APKs in release output")
+    report = inspect_apk(path, version, code, fingerprint, args.build_tools)
+    report["file"] = f"Guise-{version}-{ABI}.apk"
     args.output.mkdir(parents=True, exist_ok=True)
-    reports = []
-    seen = set()
-    for element in metadata["elements"]:
-        filters = element["filters"]
-        require(len(filters) == 1 and filters[0]["filterType"] == "ABI", "Expected standalone ABI split")
-        abi = filters[0]["value"]
-        require(abi in ABIS and abi not in seen, "Unexpected or duplicate ABI")
-        seen.add(abi)
-        path = source / element["outputFile"]
-        report = inspect_apk(path, abi, version, code, fingerprint, args.build_tools)
-        name = f"Guise-{version}-{abi}.apk"
-        shutil.copyfile(path, args.output / name)
-        report["file"] = name
-        reports.append(report)
-    require(seen == set(ABIS), "Missing ABI")
+    shutil.copyfile(path, args.output / report["file"])
     certificate = args.certificate.read_text()
     require("-----BEGIN CERTIFICATE-----" in certificate and "PRIVATE KEY" not in certificate, "Invalid public certificate")
     require(hashlib.sha256(ssl.PEM_cert_to_DER_cert(certificate)).hexdigest() == fingerprint,
             "Public certificate does not match APK signer")
     shutil.copyfile(args.certificate, args.output / "signing-certificate.pem")
-    reports.sort(key=lambda report: report["abi"])
     (args.output / "release-manifest.json").write_text(json.dumps({
         "version": version, "version_code": int(code), "package_name": PACKAGE_NAME, "certificate_sha256": fingerprint,
-        "r8": True, "resource_shrinking": True, "apks": reports,
+        "r8": True, "resource_shrinking": True, "apks": [report],
     }, indent=2) + "\n")
     (args.output / "SHA256SUMS.txt").write_text("".join(
         f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
-        for path in sorted(args.output.iterdir()) if path.suffix in {".apk", ".pem", ".json"}
+        for path in (args.output / name for name in (report["file"], "release-manifest.json", "signing-certificate.pem"))
     ))
-    rows = "\n".join(f"| `{report['abi']}` | {report['bytes'] / 1024 / 1024:.2f} MiB |" for report in reports)
-    notes = f"""Guise {version} — libxposed API 102 迁移版
+    notes = f"""Guise {version}
 
 ### 下载
 
-三个 APK 按架构独立打包，请选择适合设备的一个；x86 为 32 位版本。
-
-| 架构 | APK 大小 |
-| --- | --- |
-{rows}
+`{report['file']}`，{report['bytes'] / 1024 / 1024:.2f} MiB，适用于 arm64-v8a 设备。
 
 ### 变化
 
-- Kotlin / Compose / Material 3 与 Android 构建工具链升级。
-- 迁移至 libxposed API 102，使用官方服务管理激活状态、配置共享和作用域请求。
-- 启用 R8 代码优化、混淆与资源压缩；仅保留英文和简体中文界面资源。
-- 使用独立的正式发布证书及 APK v2/v3 签名，提供公钥证书和 SHA-256 校验文件。
+- 使用 libxposed API 102 管理作用域和热重载。设备级参数在适用的系统服务中生效。
+- 支持环境记录导入与回放、虚拟相机、配置备份和批量应用模板。
+- 改进预测性返回、应用列表和框架诊断。界面提供简体中文、英语和日语。
+- 使用 R8 优化、混淆和资源压缩。APK 使用 v2/v3 签名，附公钥证书与 SHA-256 校验文件。
 
 ### 使用要求
 
-- APK 最低 Android 8.0；还需要支持 libxposed API 102 和远程配置的框架，框架自身可能有更高的系统要求。
-- 批准作用域请求后，重启目标应用使配置生效。
-- 正式包名为 `io.github.lecheeel.guise`。Android 会将旧包名的版本和当前版本视为独立应用，已有配置留在旧包中，需在新应用中重新配置和启用模块。
-- 发布流程检查编译、Lint、签名、ABI、对齐及模块打包。
+- APK 最低支持 Android 8.0。框架需支持 libxposed API 102 和远程配置，且可能有更高的系统版本要求。
+- 首次在框架里批准作用域后，重启对应进程以加载模块。已加载模块的进程支持热重载。
+- 正式包名为 `io.github.lecheeel.guise`。使用旧包名的版本会以独立应用保留在设备上，配置也保留在原应用中。
 
 签名证书 SHA-256：`{fingerprint}`
 """
     (args.output / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
-    print(json.dumps(reports, indent=2))
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":

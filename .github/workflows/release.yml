@@ -92,14 +92,14 @@ jobs:
               environment.write(f'SIGNING_KEYSTORE_PATH={path}\n')
           PY
 
-      - name: Build optimized, signed APKs and run release Lint
+      - name: Build the optimized, signed arm64 APK and run release Lint
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: >-
-          bash ./gradlew clean :app:assembleRelease :app:lintRelease
-          -PreleaseAbis=x86,arm64-v8a,armeabi-v7a -PrequireReleaseSigning=true
+          bash ./gradlew clean :app:assembleRelease :app:lintRelease :hook:lintRelease
+          -PreleaseAbis=arm64-v8a -PrequireReleaseSigning=true
           --no-configuration-cache --console=plain
 
       - name: Export public certificate
@@ -174,8 +174,9 @@ jobs:
               raise SystemExit('Tag moved after the build; refusing publication')
           directory = Path('release')
           manifest = json.loads((directory / 'release-manifest.json').read_text())
-          expected = {f'Guise-{version}-{abi}.apk' for abi in ('x86', 'arm64-v8a', 'armeabi-v7a')}
-          if manifest['version'] != version or {entry['file'] for entry in manifest['apks']} != expected:
+          expected = f'Guise-{version}-arm64-v8a.apk'
+          if (manifest['version'] != version or [entry['file'] for entry in manifest['apks']] != [expected]
+                  or [entry['abi'] for entry in manifest['apks']] != ['arm64-v8a']):
               raise SystemExit('Unexpected release assets')
           for entry in manifest['apks']:
               if hashlib.sha256((directory / entry['file']).read_bytes()).hexdigest() != entry['sha256']:
@@ -187,8 +188,8 @@ jobs:
           else:
               gh('release', 'create', tag, '--repo', repo, '--verify-tag', '--draft',
                  '--title', f'Guise {version}', '--notes-file', str(directory / 'RELEASE_NOTES.md'))
-          assets = [str(directory / name) for name in sorted(expected)]
-          assets += [str(directory / name) for name in ('signing-certificate.pem', 'SHA256SUMS.txt', 'release-manifest.json')]
+          assets = [str(directory / name) for name in
+                    (expected, 'signing-certificate.pem', 'SHA256SUMS.txt', 'release-manifest.json')]
           gh('release', 'upload', tag, '--repo', repo, '--clobber', *assets)
           gh('release', 'edit', tag, '--repo', repo, '--draft=false',
              f'--prerelease={str("-" in version).lower()}', f'--latest={str("-" not in version).lower()}')
