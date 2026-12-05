@@ -114,6 +114,20 @@
     <string name="template_preview_detail">以下字段将写入草稿，保存配置后生效。</string>
     <string name="template_field_change">%1$s → %2$s</string>
     <string name="template_apply_draft">应用到草稿</string>
+    <string name="template_choose_apps">选择应用</string>
+    <string name="template_review_title">核对模板变更</string>
+    <string name="template_batch_enters_scope">将加入应用范围</string>
+    <string name="template_batch_detail">保留各应用的其他设置。新建覆盖会带入应用继承的通用参数。</string>
+    <string name="template_batch_changed">应用或配置已变化，请核对更新后的变更。</string>
+    <plurals name="template_review_apps">
+        <item quantity="other">核对 %1$d 个应用</item>
+    </plurals>
+    <plurals name="template_apply_apps">
+        <item quantity="other">应用到 %1$d 个应用</item>
+    </plurals>
+    <plurals name="template_batch_unavailable">
+        <item quantity="other">有 %1$d 个所选应用已不在范围内或无法访问。</item>
+    </plurals>
     <string name="template_import">导入模板</string>
     <string name="template_import_file">JSON 文件</string>
     <string name="template_import_link">HTTPS 链接</string>

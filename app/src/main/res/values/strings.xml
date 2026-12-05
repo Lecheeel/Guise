@@ -117,6 +117,23 @@
     <string name="template_preview_detail">These fields will change in your draft. Save the profile to apply them.</string>
     <string name="template_field_change">%1$s → %2$s</string>
     <string name="template_apply_draft">Apply to draft</string>
+    <string name="template_choose_apps">Choose apps</string>
+    <string name="template_review_title">Review template changes</string>
+    <string name="template_batch_enters_scope">Will join the app scope</string>
+    <string name="template_batch_detail">Each app keeps its other settings. New overrides include the values inherited from the shared profile.</string>
+    <string name="template_batch_changed">Apps or settings changed. Review the updated changes before applying.</string>
+    <plurals name="template_review_apps">
+        <item quantity="one">Review %1$d app</item>
+        <item quantity="other">Review %1$d apps</item>
+    </plurals>
+    <plurals name="template_apply_apps">
+        <item quantity="one">Apply to %1$d app</item>
+        <item quantity="other">Apply to %1$d apps</item>
+    </plurals>
+    <plurals name="template_batch_unavailable">
+        <item quantity="one">%1$d selected app is outside the scope or unavailable.</item>
+        <item quantity="other">%1$d selected apps are outside the scope or unavailable.</item>
+    </plurals>
     <string name="template_import">Import templates</string>
     <string name="template_import_file">JSON file</string>
     <string name="template_import_link">HTTPS link</string>

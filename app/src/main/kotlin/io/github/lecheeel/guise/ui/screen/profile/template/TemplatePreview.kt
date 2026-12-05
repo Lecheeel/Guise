@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.ui.screen.profile.template
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ internal fun TemplatePreview(
     editors: List<ProfileReviseEditor.Editor<*>>,
     profile: Profiles,
     modifier: Modifier,
+    @StringRes applyLabel: Int = R.string.template_apply_draft,
     onApply: (Profiles) -> Unit,
 ) {
     val merged = remember(editors, profile, template) { editors.applyTemplate(profile, template) }
@@ -47,6 +49,6 @@ internal fun TemplatePreview(
             onClick = { onApply(merged) },
             enabled = changed.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        ) { Text(stringResource(R.string.template_apply_draft)) }
+        ) { Text(stringResource(applyLabel)) }
     }
 }

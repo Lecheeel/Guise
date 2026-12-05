@@ -43,7 +43,8 @@ internal class TemplateLibraryModel(
     val draft: Profiles?,
 ) : ViewModel() {
     val groups = if (kind == ProfileTemplateKind.DEVICE) SupportedDeviceProfileGroups else ProfilesReviseItemsDef
-    val editors = groups.flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>()
+    val editors = if (kind == ProfileTemplateKind.APP) appTemplateEditors
+    else groups.flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>()
     val presets = BuiltInProfileTemplate.entries.mapNotNull { preset ->
         val supported = editors.applyTemplate(HookProfiles.Empty, preset.profile)
         if (supported.isAvailable) preset to supported else null

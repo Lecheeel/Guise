@@ -114,6 +114,20 @@
     <string name="template_preview_detail">下書きの次の項目が変わります。変更を適用するにはプロファイルを保存してください。</string>
     <string name="template_field_change">%1$s → %2$s</string>
     <string name="template_apply_draft">下書きに適用</string>
+    <string name="template_choose_apps">アプリを選択</string>
+    <string name="template_review_title">テンプレートの変更を確認</string>
+    <string name="template_batch_enters_scope">アプリのスコープに追加されます</string>
+    <string name="template_batch_detail">各アプリの他の設定は維持されます。新しい個別設定には、共通設定から継承した値が含まれます。</string>
+    <string name="template_batch_changed">アプリまたは設定が変更されました。適用前に最新の変更内容を確認してください。</string>
+    <plurals name="template_review_apps">
+        <item quantity="other">%1$d 件のアプリを確認</item>
+    </plurals>
+    <plurals name="template_apply_apps">
+        <item quantity="other">%1$d 件のアプリに適用</item>
+    </plurals>
+    <plurals name="template_batch_unavailable">
+        <item quantity="other">選択したアプリのうち %1$d 件はスコープ外、または利用できません。</item>
+    </plurals>
     <string name="template_import">テンプレートを読み込む</string>
     <string name="template_import_file">JSON ファイル</string>
     <string name="template_import_link">HTTPS リンク</string>

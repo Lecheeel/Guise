@@ -24,6 +24,8 @@ import io.github.lecheeel.guise.hook.profile.CameraMediaType
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.ui.screen.profile.template.applyAppTemplate
+import io.github.lecheeel.guise.ui.screen.profile.template.planAppTemplate
 import io.github.lecheeel.guise.util.app.App
 import io.github.lecheeel.guise.util.app.AppScanner
 import io.github.libxposed.service.HookedTarget
@@ -59,6 +61,7 @@ internal data class DebugRequest(
     val limit: Int = 50,
     val recordId: String? = null,
     val mediaName: String? = null,
+    val packageNames: Set<String> = emptySet(),
 ) {
     fun targetPackage(): String {
         require(packageName != null && packageNamePattern.matches(packageName)) { "A valid packageName is required" }
@@ -100,6 +103,25 @@ internal object DebugApi {
             saveProfile(request.targetPackage(), profile)
         }
         "profiles.clear" -> saveProfile(request.targetPackage(), HookProfiles.Empty)
+        "profiles.apply-template" -> runBlocking {
+            val template = requireNotNull(request.profile) { "A profile object is required" }
+            val packages = request.packageNames
+            require(packages.isNotEmpty() && packages.all { packageNamePattern.matches(it) && AppScope.supports(it) }) {
+                "Eligible packageNames are required"
+            }
+            val current = store.configuration.value
+            check(current.environmentReplay == null) { "Application profiles are locked during environment replay" }
+            val installed = packages.filterTo(mutableSetOf()) { apps.getAppAsUser(it) != null }
+            val plan = planAppTemplate(current, template, packages, installed)
+            val status = if (plan.changes.isEmpty()) ProfileApplyStatus.SAVED else {
+                applyAppTemplate(store, packageManager, GlobalContext.get().get(), template, packages, plan)
+            }
+            buildJsonObject {
+                put("modified", Json.encodeToJsonElement(plan.changes.map { it.packageName }))
+                put("unavailable", Json.encodeToJsonElement(plan.unavailable.sorted()))
+                put("applyStatus", status.name)
+            }
+        }
         "profiles.options" -> request.page(options(request.kind), ::optionJson)
         "settings.get" -> settings()
         "device.get" -> Json.encodeToJsonElement(store.configuration.value.device)

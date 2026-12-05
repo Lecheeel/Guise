@@ -18,13 +18,13 @@ internal class PendingScopeRequests(
 ) {
     private val mutex = Mutex()
 
-    suspend fun onAllowlistSaved(packages: Set<String>) = update { pending ->
-        pending.copy(allowlist = pending.allowlist + packages)
+    suspend fun onAllowlistSaved(packages: Set<String>) = onAppSettingsSaved(packages, emptySet())
+
+    suspend fun onAppSettingsSaved(allowlist: Set<String>, editedPackages: Set<String>) = update { pending ->
+        pending.copy(allowlist = pending.allowlist + allowlist, individual = pending.individual + editedPackages)
     }
 
-    suspend fun onAppProfileSaved(packageName: String) = update { pending ->
-        pending.copy(individual = pending.individual + packageName)
-    }
+    suspend fun onAppProfileSaved(packageName: String) = onAppSettingsSaved(emptySet(), setOf(packageName))
 
     suspend fun onFrameworkAvailable() = update { it }
 

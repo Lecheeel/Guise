@@ -117,9 +117,9 @@ private fun AppLanguageSetting() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun InformationScaffold(title: String, content: @Composable (Modifier) -> Unit) {
+internal fun InformationScaffold(title: String, backEnabled: Boolean = true, content: @Composable (Modifier) -> Unit) {
     Scaffold(topBar = {
-        TopAppBar(title = { Text(title) }, navigationIcon = { ArrowBackButton() })
+        TopAppBar(title = { Text(title) }, navigationIcon = { ArrowBackButton(enabled = backEnabled) })
     }) { padding ->
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             content(Modifier.widthIn(max = 640.dp).fillMaxWidth())

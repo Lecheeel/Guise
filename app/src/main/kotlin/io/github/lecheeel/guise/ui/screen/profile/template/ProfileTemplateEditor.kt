@@ -39,7 +39,6 @@ import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateTransfer
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.ui.LocalShowMessage
-import io.github.lecheeel.guise.ui.screen.profile.editor.Profiles
 import io.github.lecheeel.guise.ui.screen.profile.editor.applyTemplate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +52,6 @@ private data class TemplateNameDraft(val name: String, val templateId: String? =
 @Composable
 internal fun ProfileTemplateEditor(
     model: TemplateLibraryModel,
-    profile: Profiles,
     modifier: Modifier,
     onScan: () -> Unit,
     onShowHidden: () -> Unit,
@@ -66,7 +64,7 @@ internal fun ProfileTemplateEditor(
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     val showMessage = LocalShowMessage.current
-    val capture = remember(editors, profile) { editors.applyTemplate(HookProfiles.Empty, profile) }
+    val capture = remember(editors, model.draft) { model.draft?.let { editors.applyTemplate(HookProfiles.Empty, it) } }
     val hiddenPresets by model.visibility.hidden.collectAsStateWithLifecycle()
     val (hidden, presets) = model.presets.keys.partition { it.id in hiddenPresets.getValue(kind) }
     val library by model.library.collectAsStateWithLifecycle()
@@ -181,13 +179,15 @@ internal fun ProfileTemplateEditor(
     val busy = reading || writing
     Column(modifier.fillMaxHeight()) {
         FlowRow(Modifier.padding(horizontal = 8.dp)) {
-            TextButton(
-                onClick = {
-                    nameDraft = TemplateNameDraft("")
-                    duplicate = false
-                },
-                enabled = visible != null && capture.isAvailable && !busy,
-            ) { Text(stringResource(R.string.template_save_current)) }
+            if (capture != null) {
+                TextButton(
+                    onClick = {
+                        nameDraft = TemplateNameDraft("")
+                        duplicate = false
+                    },
+                    enabled = visible != null && capture.isAvailable && !busy,
+                ) { Text(stringResource(R.string.template_save_current)) }
+            }
             Box {
                 TextButton(onClick = { importMenu = true }, enabled = visible != null && !busy) {
                     Text(stringResource(R.string.template_import))

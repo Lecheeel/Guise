@@ -15,11 +15,13 @@ import io.github.lecheeel.guise.ui.LocalNavHostController
 @Composable
 fun ArrowBackButton(
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onBack: (() -> Unit)? = null,
 ) {
     val navHostController = LocalNavHostController.current
     IconButton(
         modifier = modifier,
+        enabled = enabled,
         onClick = {
             if (navHostController.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
                 if (onBack != null) onBack() else navHostController.popBackStack()

@@ -9,8 +9,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,6 +38,8 @@ import io.github.lecheeel.guise.data.AppListScreen
 import io.github.lecheeel.guise.data.AppsStore
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.store.ModuleStore
+import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
 import io.github.lecheeel.guise.ui.compontent.AppListItem
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.lecheeel.guise.ui.screen.launch.AppListLayout
@@ -51,6 +57,7 @@ fun HomeScreen(
     appsStore: AppsStore = koinInject(),
     store: ModuleStore.Hooker = koinInject(),
 ) {
+    val nav = LocalNavHostController.current
     val appState by appsStore.appState.collectAsStateWithLifecycle()
     val order by appsStore.sortOrder(AppListScreen.OVERRIDES).collectAsStateWithLifecycle()
     val config by store.configuration.collectAsStateWithLifecycle()
@@ -81,7 +88,13 @@ fun HomeScreen(
         TopAppBar(
             title = { Text(stringResource(R.string.settings_overrides)) },
             navigationIcon = { ArrowBackButton() },
-            actions = { AppListRefreshButton(appState.isLoading) { appsStore.refresh(force = true) } },
+            actions = {
+                IconButton(onClick = {
+                    focus.clearFocus()
+                    nav.navigate(ProfileTemplatesDestination(device = false, standalone = true)) { launchSingleTop = true }
+                }) { Icon(Icons.Outlined.Bookmarks, stringResource(R.string.templates_title)) }
+                AppListRefreshButton(appState.isLoading) { appsStore.refresh(force = true) }
+            },
         )
     }) { padding ->
         AppListLayout(

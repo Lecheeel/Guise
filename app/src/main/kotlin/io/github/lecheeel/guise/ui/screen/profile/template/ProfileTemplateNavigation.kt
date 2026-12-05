@@ -22,6 +22,8 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.toRoute
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
+import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.ui.AppTemplateTargetsDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileTemplateHiddenDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
@@ -35,11 +37,12 @@ import io.github.lecheeel.guise.ui.screen.profile.TEMPLATE_RESULT
 internal fun ProfileTemplatesRoute(entry: NavBackStackEntry) {
     val nav = LocalNavHostController.current
     val model = templateLibrary(entry)
+    val standalone = entry.toRoute<ProfileTemplatesDestination>().standalone
     InformationScaffold(stringResource(R.string.templates_title)) { modifier ->
-        if (model.draft == null) {
+        if (model.draft == null && !standalone) {
             Text(stringResource(R.string.template_load_failed), modifier.padding(16.dp))
         } else {
-            ProfileTemplateEditor(model, model.draft, modifier,
+            ProfileTemplateEditor(model, modifier,
                 onScan = { nav.navigate(ProfileTemplateScannerDestination) { launchSingleTop = true } },
                 onShowHidden = { nav.navigate(ProfileTemplateHiddenDestination) { launchSingleTop = true } },
                 onEdit = { id -> nav.navigate(ProfileTemplateReviseDestination(id)) { launchSingleTop = true } },
@@ -90,6 +93,7 @@ internal fun ProfileTemplatePreviewRoute(entry: NavBackStackEntry) {
     val libraryEntry = remember(entry) { nav.getBackStackEntry<ProfileTemplatesDestination>() }
     val model = templateLibrary(libraryEntry)
     val state by model.library.collectAsStateWithLifecycle()
+    val standalone = libraryEntry.toRoute<ProfileTemplatesDestination>().standalone
     val route = entry.toRoute<ProfileTemplatePreviewDestination>()
     val preset = if (route.builtIn) model.presets.keys.firstOrNull { it.id == route.id } else null
     val template = if (route.builtIn) null else (state as? TemplateLibraryState.Ready)?.templates
@@ -98,6 +102,12 @@ internal fun ProfileTemplatePreviewRoute(entry: NavBackStackEntry) {
     val profile = template?.profile ?: preset?.let(model.presets::get)
     InformationScaffold(title) { modifier ->
         when {
+            profile != null && standalone -> TemplatePreview(
+                profile, model.editors, HookProfiles.Empty, modifier, R.string.template_choose_apps,
+            ) { supported ->
+                entry.savedStateHandle[APP_TEMPLATE_BATCH_PROFILE] = supported.toJsonStr()
+                nav.navigate(AppTemplateTargetsDestination) { launchSingleTop = true }
+            }
             profile != null && model.draft != null -> TemplatePreview(profile, model.editors, model.draft, modifier) { merged ->
                 if (nav.popBackStack<ProfileTemplatesDestination>(inclusive = true)) {
                     nav.currentBackStackEntry?.savedStateHandle?.set(TEMPLATE_RESULT, merged.toJsonStr())

@@ -4,8 +4,9 @@ import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.MacAddressRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.MobileNetworkTypeRepo
 import io.github.lecheeel.guise.data.repository.profile.NetworkType
+import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo
 import io.github.lecheeel.guise.data.repository.profile.WiFiNameRandomRepo
-import org.koin.java.KoinJavaComponent.inject
+import org.koin.java.KoinJavaComponent.get as koinGet
 
 internal val locationCoordinateItems = listOf(
     ProfileReviseHeader(R.string.location, portalDetail = R.string.profile_portal_detail),
@@ -101,7 +102,9 @@ internal val NetworkReviseItems = listOf(
         value = { networkType },
         onValueChange = { copy(networkType = it) },
         stringToNumber = { it.toIntOrNull() },
-        suggestRepo = inject<NetworkType>(NetworkType::class.java).value
+        suggestRepo = object : ProfilesSuggestRepo.Local<Int> {
+            override fun get() = koinGet<NetworkType>(NetworkType::class.java).get()
+        },
     ),
     mobileNetworkTypeEditor,
 ) + wifiEditors

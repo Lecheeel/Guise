@@ -31,6 +31,8 @@ import io.github.lecheeel.guise.ui.screen.launch.home.HomeRoute
 import io.github.lecheeel.guise.ui.screen.profile.AppProfileReviseRoute
 import io.github.lecheeel.guise.ui.screen.profile.DefaultProfileRoute
 import io.github.lecheeel.guise.ui.screen.profile.DeviceProfileRoute
+import io.github.lecheeel.guise.ui.screen.profile.template.AppTemplateReviewRoute
+import io.github.lecheeel.guise.ui.screen.profile.template.AppTemplateTargetsRoute
 import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplateHiddenRoute
 import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplateReviseRoute
 import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplatePreviewRoute
@@ -56,11 +58,13 @@ import kotlinx.serialization.Serializable
 @Serializable internal data class AppProfileDestination(val packageName: String)
 @Serializable internal data object DefaultProfileDestination
 @Serializable internal data object DeviceProfileDestination
-@Serializable internal data class ProfileTemplatesDestination(val device: Boolean)
+@Serializable internal data class ProfileTemplatesDestination(val device: Boolean, val standalone: Boolean = false)
 @Serializable internal data class ProfileTemplatePreviewDestination(val id: String, val builtIn: Boolean)
 @Serializable internal data class ProfileTemplateReviseDestination(val id: String)
 @Serializable internal data object ProfileTemplateScannerDestination
 @Serializable internal data object ProfileTemplateHiddenDestination
+@Serializable internal data object AppTemplateTargetsDestination
+@Serializable internal data object AppTemplateReviewDestination
 
 @Composable
 internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
@@ -108,6 +112,8 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         composable<ProfileTemplateReviseDestination> { ProfileTemplateReviseRoute(it) }
         composable<ProfileTemplateScannerDestination> { ProfileTemplateScannerRoute(it) }
         composable<ProfileTemplateHiddenDestination> { ProfileTemplateHiddenRoute(it) }
+        composable<AppTemplateTargetsDestination> { AppTemplateTargetsRoute(it) }
+        composable<AppTemplateReviewDestination> { AppTemplateReviewRoute(it) }
     }
 }
 

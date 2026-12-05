@@ -90,6 +90,7 @@ object FrameworkClient {
         store: ModuleStore.Hooker,
         packageManager: PackageManager,
         scopeRequests: PendingScopeRequests? = null,
+        editedPackages: Set<String> = emptySet(),
         write: () -> Unit,
     ): ProfileApplyStatus = profileMutation.withLock {
         val before = store.configuration.value
@@ -98,7 +99,7 @@ object FrameworkClient {
         val service = ModuleStatus.service
         if (service == null && before != after) activityLog.record(FrameworkEventKind.PROFILES_SAVED_LOCALLY)
         val pending = service?.let { synchronize(store, it) }
-        scopeRequests?.onAllowlistSaved(newlyEffectiveAllowlistedApps(before, after))
+        scopeRequests?.onAppSettingsSaved(newlyEffectiveAllowlistedApps(before, after), editedPackages)
         if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
         applyRunningProfiles(store, service, packageManager, pending)
     }
