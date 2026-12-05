@@ -41,6 +41,15 @@ class AppHookPlanTest {
     }
 
     @Test
+    fun versionCodeKeepsLegacyValuesAndRoundTripsAFullLong() {
+        val legacy = HookProfiles.fromJsonStr("""{"versionName":"legacy","versionCode":-1}""")
+        assertEquals(legacy, HookProfiles(versionName = "legacy", versionCode = -1L))
+        val profile = legacy.copy(versionCode = Long.MAX_VALUE)
+        assertEquals(profile, HookProfiles.fromJsonStr(profile.toJsonStr()))
+        assertEquals(listOf(AppHookFeature.PACKAGE_VERSION), profile.activeAppHooks())
+    }
+
+    @Test
     fun preservesFeaturesImpliedByExistingProfileValues() {
         assertEquals(listOf(AppHookFeature.CELLS, AppHookFeature.CARRIER), HookProfiles(simOperator = "310260").activeAppHooks())
         assertEquals(listOf(AppHookFeature.CARRIER), HookProfiles(simPresent = false).activeAppHooks())

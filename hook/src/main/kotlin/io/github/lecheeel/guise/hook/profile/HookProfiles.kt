@@ -14,7 +14,7 @@ data class HookProfiles(
 
     // Package Info
     val versionName: String? = null,
-    val versionCode: Int? = null,
+    val versionCode: Long? = null,
 
     // Resource Configuration
     val language: String? = null,

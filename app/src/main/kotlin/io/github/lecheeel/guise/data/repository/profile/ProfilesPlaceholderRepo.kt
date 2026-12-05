@@ -27,7 +27,7 @@ internal object ProfilesPlaceholderRepo {
         return HookProfiles(
             properties = properties,
             versionName = app?.versionName,
-            versionCode = app?.versionCode?.toInt(),
+            versionCode = app?.versionCode,
             language = Locale.getDefault().toString(),
             densityDpi = configuration.densityDpi,
             fontScale = configuration.fontScale,

@@ -106,6 +106,40 @@ class TemplateValuesEditorTest {
     }
 
     @Test
+    fun savesFullVersionCodesAndRejectsOverflow() {
+        val templates = GlobalContext.get().get<ProfileTemplateStore>()
+        val initial = HookProfiles(versionCode = 101)
+        val saved = runBlocking {
+            templates.add("Version " + UUID.randomUUID().toString().take(8), ProfileTemplateKind.APP, initial).first()
+        }
+        try {
+            openTemplate(saved.name, R.string.dashboard_shared_profile)
+            val versionCode = label(R.string.version_code)
+            searchFor(versionCode)
+            val row = hasText(versionCode) and !hasSetTextAction()
+            fields.performScrollToNode(row)
+            compose.onNode(row).performClick()
+            val overflow = "9223372036854775808"
+            val confirm = compose.onNodeWithText(label(R.string.confirm))
+            compose.onNode(hasSetTextAction() and hasText("101")).performTextReplacement(overflow)
+            confirm.assertIsNotEnabled()
+
+            val maximum = Long.MAX_VALUE.toString()
+            compose.onNode(hasSetTextAction() and hasText(overflow)).performTextReplacement(maximum)
+            confirm.performClick()
+            fields.performScrollToNode(row and hasText(maximum))
+            compose.onNode(hasText(label(R.string.settings_save)) and isEnabled()).performClick()
+            compose.onNodeWithText(label(R.string.settings_save)).assertIsNotEnabled()
+            assertEquals(
+                saved.copy(profile = initial.copy(versionCode = Long.MAX_VALUE)),
+                runBlocking { templates.list().single { it.id == saved.id } },
+            )
+        } finally {
+            runBlocking { templates.remove(saved.id) }
+        }
+    }
+
+    @Test
     fun emptyDeviceTemplateDraftCanBeDiscardedAndKeepsItsSavedValues() {
         val services = GlobalContext.get()
         val templates = services.get<ProfileTemplateStore>()

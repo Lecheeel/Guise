@@ -92,7 +92,7 @@ internal val PackageInfoReviseItems = listOf(
         title = R.string.version_code,
         value = { versionCode },
         onValueChange = { copy(versionCode = it) },
-        stringToNumber = { it.toIntOrNull() }
+        stringToNumber = { it.toLongOrNull() }
     )
 )
 
