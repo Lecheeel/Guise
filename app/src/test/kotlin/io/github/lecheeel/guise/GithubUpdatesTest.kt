@@ -7,6 +7,7 @@ import io.github.lecheeel.guise.update.RELEASE_PACKAGE
 import io.github.lecheeel.guise.update.RELEASES_API
 import io.github.lecheeel.guise.update.ReleaseApk
 import io.github.lecheeel.guise.update.ReleaseManifest
+import io.github.lecheeel.guise.update.STABLE_MANIFEST_URL
 import io.github.lecheeel.guise.update.UpdateCheck
 import io.github.lecheeel.guise.update.copyVerifiedUpdate
 import io.github.lecheeel.guise.update.releaseJson
@@ -17,7 +18,10 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.SocketTimeoutException
 import java.security.MessageDigest
+import javax.net.ssl.SSLHandshakeException
 
 class GithubUpdatesTest {
     private val pin = "a".repeat(64)
@@ -58,6 +62,54 @@ class GithubUpdatesTest {
         assertTrue(seen.first().endsWith("/releases/latest"))
         val missing = GithubUpdates(pin) { _, _ -> null }
         assertEquals(UpdateCheck.NoPublishedRelease, missing.check(false, 22, platform, null))
+    }
+
+    @Test
+    fun stableUsesTheOfficialWebsiteWhenTheApiTimesOut() = runBlocking {
+        val (_, manifest) = release("2.0.0", 23)
+        val seen = mutableListOf<String>()
+        val source = GithubUpdates(pin) { url, _ ->
+            seen += url
+            when (url) {
+                "$RELEASES_API/latest" -> throw SocketTimeoutException()
+                STABLE_MANIFEST_URL -> releaseJson.encodeToString(manifest)
+                else -> error(url)
+            }
+        }
+
+        val offer = (source.check(false, 22, platform, "armeabi-v7a") as UpdateCheck.Available).offer
+        assertEquals(listOf("$RELEASES_API/latest", STABLE_MANIFEST_URL), seen)
+        assertEquals(23L, offer.versionCode)
+        assertEquals("armeabi-v7a", offer.apk.abi)
+        assertEquals(null, offer.githubAssetId)
+    }
+
+    @Test
+    fun stableWebsiteRejectsPreviewOrUnpinnedMetadata() {
+        val (_, stable) = release("2.0.0", 23)
+        val (_, preview) = release("2.1.0-beta.1", 25)
+        for (manifest in listOf(preview, stable.copy(certificate = "b".repeat(64)))) {
+            val source = GithubUpdates(pin) { url, _ ->
+                if (url == "$RELEASES_API/latest") throw SocketTimeoutException()
+                check(url == STABLE_MANIFEST_URL)
+                releaseJson.encodeToString(manifest)
+            }
+            assertThrows(IOException::class.java) { runBlocking { source.check(false, 22, platform, null) } }
+        }
+    }
+
+    @Test
+    fun invalidApiResponsesAndTlsFailuresDoNotUseTheWebsite() {
+        val malformed = GithubUpdates(pin) { url, _ ->
+            check(url == "$RELEASES_API/latest")
+            "not json"
+        }
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { malformed.check(false, 22, platform, null) } }
+        val invalidTls = GithubUpdates(pin) { url, _ ->
+            check(url == "$RELEASES_API/latest")
+            throw SSLHandshakeException("test TLS failure")
+        }
+        assertThrows(SSLHandshakeException::class.java) { runBlocking { invalidTls.check(false, 22, platform, null) } }
     }
 
     @Test

@@ -6,11 +6,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lecheeel.guise.update.GithubRelease
 import io.github.lecheeel.guise.update.GithubUpdates
 import io.github.lecheeel.guise.update.RELEASE_PACKAGE
+import io.github.lecheeel.guise.update.RELEASES_API
 import io.github.lecheeel.guise.update.ReleaseApkVerifier
 import io.github.lecheeel.guise.update.ReleaseManifest
 import io.github.lecheeel.guise.update.UpdateCheck
 import io.github.lecheeel.guise.update.UpdateOffer
 import io.github.lecheeel.guise.update.copyVerifiedUpdate
+import io.github.lecheeel.guise.update.readGithubDocument
 import io.github.lecheeel.guise.update.releaseJson
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertThrows
@@ -18,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import java.net.SocketTimeoutException
 
 class PublishedUpdateTest {
     @Test
@@ -78,5 +81,21 @@ class PublishedUpdateTest {
         assertTrue(result != UpdateCheck.NoPublishedRelease)
         val status = Bundle().apply { putString("official_update_result", result.toString()) }
         InstrumentationRegistry.getInstrumentation().sendStatus(0, status)
+    }
+
+    @Test
+    fun officialWebsiteRecoversWhenTheApiIsUnavailable() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("liveWebsiteUpdateCheck") == "true")
+        val source = GithubUpdates(BuildConfig.RELEASE_CERTIFICATE_SHA256) { url, limit ->
+            if (url.startsWith(RELEASES_API)) throw SocketTimeoutException("simulated API timeout")
+            readGithubDocument(url, limit)
+        }
+        val result = runBlocking {
+            source.check(true, BuildConfig.VERSION_CODE.toLong(), Build.SUPPORTED_ABIS.toList(), null)
+        }
+        assertTrue(result != UpdateCheck.NoPublishedRelease)
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, Bundle().apply {
+            putString("website_update_result", result.toString())
+        })
     }
 }

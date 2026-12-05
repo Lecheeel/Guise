@@ -12,8 +12,11 @@ private val versionPattern = Regex("[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?
 private val digestPattern = Regex("[0-9a-f]{64}")
 private val releaseAbis = setOf("arm64-v8a", "armeabi-v7a", "x86")
 private const val MAX_APK_BYTES = 512L * 1024 * 1024
-private const val MANIFEST_FILE = "release-manifest.json"
+internal const val MANIFEST_FILE = "release-manifest.json"
 internal val releaseJson = Json { ignoreUnknownKeys = true }
+
+internal fun releaseVersion(tag: String): String? =
+    tag.takeIf { it.startsWith('v') }?.drop(1)?.takeIf(versionPattern::matches)
 
 @Serializable
 internal data class GithubRelease(
@@ -22,7 +25,7 @@ internal data class GithubRelease(
     val prerelease: Boolean,
     val assets: List<GithubAsset>,
 ) {
-    val version: String? get() = tag.takeIf { it.startsWith('v') }?.drop(1)?.takeIf { versionPattern.matches(it) }
+    val version: String? get() = releaseVersion(tag)
 
     fun providesManifest(): Boolean = !draft && version != null &&
         prerelease == ('-' in tag) && assets.any { it.name == MANIFEST_FILE }
@@ -42,13 +45,20 @@ internal data class ReleaseManifest(
     @SerialName("package_name") val packageName: String? = null,
 ) {
     fun verifyAgainst(release: GithubRelease, certificatePin: String) {
-        require(release.providesManifest() && version == release.version && versionCode > 0)
+        require(release.providesManifest() && version == release.version)
+        verifyMetadata(certificatePin)
+        apks.forEach { apk ->
+            require(release.assets.singleOrNull { it.name == apk.file }?.size == apk.bytes)
+        }
+    }
+
+    fun verifyMetadata(certificatePin: String) {
+        require(versionPattern.matches(version) && versionCode > 0)
         require(certificate == certificatePin)
         require(apks.isNotEmpty() && apks.distinctBy(ReleaseApk::abi).size == apks.size)
         apks.forEach { apk ->
             require(apk.abi in releaseAbis && apk.bytes in 1..MAX_APK_BYTES && digestPattern.matches(apk.sha256))
             require(apk.certificate == certificatePin && apk.file == "Guise-$version-${apk.abi}.apk")
-            require(release.assets.singleOrNull { it.name == apk.file }?.size == apk.bytes)
             require(apk.downloadUrls.size <= 5 && apk.downloadUrls.all(::isDownloadUrl))
         }
     }

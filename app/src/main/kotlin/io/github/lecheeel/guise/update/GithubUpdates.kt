@@ -10,7 +10,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URI
+import java.net.UnknownHostException
 import javax.net.ssl.HttpsURLConnection
 
 internal class GithubUpdates(
@@ -23,44 +26,84 @@ internal class GithubUpdates(
         supportedAbis: List<String>,
         installedAbi: String?,
     ): UpdateCheck = coroutineScope {
+        val url = if (allowPrereleases) "$RELEASES_API?per_page=20" else "$RELEASES_API/latest"
+        val response = try {
+            fetch(url, MAX_RELEASE_LIST_BYTES)
+        } catch (error: IOException) {
+            if (!error.allowsWebsiteFallback()) throw error
+            return@coroutineScope selectUpdate(websiteReleases(allowPrereleases), installedCode, supportedAbis, installedAbi)
+        }
         val available = if (allowPrereleases) {
-            val response = checkNotNull(fetch("$RELEASES_API?per_page=20", MAX_RELEASE_LIST_BYTES))
-            releaseJson.decodeFromString<List<GithubRelease>>(response)
-                .filter(GithubRelease::providesManifest)
-                .distinctBy(GithubRelease::prerelease)
+            releaseJson.decodeFromString<List<GithubRelease>>(checkNotNull(response))
+                .filter(GithubRelease::providesManifest).distinctBy(GithubRelease::prerelease)
         } else {
-            listOfNotNull(fetch("$RELEASES_API/latest", MAX_RELEASE_LIST_BYTES)?.let { releaseJson.decodeFromString<GithubRelease>(it) })
+            listOfNotNull(response?.let { releaseJson.decodeFromString<GithubRelease>(it) })
                 .filter { !it.prerelease && it.providesManifest() }
         }
-        if (available.isEmpty()) return@coroutineScope UpdateCheck.NoPublishedRelease
-
-        val manifests = available.map { release ->
+        val checked = available.map { release ->
             async {
-                try {
-                    val response = checkNotNull(fetch(release.manifestUrl(), MAX_MANIFEST_BYTES))
-                    val manifest = releaseJson.decodeFromString<ReleaseManifest>(response)
+                releaseResult {
+                    val manifest = checkNotNull(readManifest(release.manifestUrl()))
                     manifest.verifyAgainst(release, certificatePin)
-                    Result.success(release to manifest)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    Result.failure(error)
+                    CheckedRelease(manifest, release.assets)
                 }
             }
         }.awaitAll()
-        val verified = manifests.mapNotNull { it.getOrNull() }
-        val latest = verified.maxByOrNull { it.second.versionCode }?.second
-            ?: throw IOException("Could not read any published release manifest", manifests.first().exceptionOrNull())
-        val installable = verified.filter { it.second.packageName == RELEASE_PACKAGE }.maxByOrNull { it.second.versionCode }
-        if (installable != null && installable.second.versionCode > installedCode) {
-            val (release, manifest) = installable
-            val apk = manifest.selectApk(supportedAbis, installedAbi)
-                ?: return@coroutineScope UpdateCheck.UnsupportedDevice(manifest.version)
-            val assetId = release.assets.single { it.name == apk.file }.id
-            return@coroutineScope UpdateCheck.Available(UpdateOffer(manifest.version, manifest.versionCode, apk, assetId))
+        selectUpdate(checked, installedCode, supportedAbis, installedAbi)
+    }
+
+    private suspend fun websiteReleases(allowPrereleases: Boolean): List<Result<CheckedRelease?>> = coroutineScope {
+        val stable = async {
+            releaseResult {
+                readManifest(STABLE_MANIFEST_URL)?.let { manifest ->
+                    require('-' !in manifest.version)
+                    manifest.verifyMetadata(certificatePin)
+                    CheckedRelease(manifest)
+                }
+            }
         }
-        manifests.forEach { it.getOrThrow() }
-        if (latest.versionCode > installedCode) UpdateCheck.ManualRelease(latest.version) else UpdateCheck.Current(latest.version)
+        val preview = if (allowPrereleases) async { releaseResult { websitePreview() } } else null
+        listOfNotNull(stable.await(), preview?.await())
+    }
+
+    private suspend fun websitePreview(): CheckedRelease? {
+        val feed = checkNotNull(fetch(RELEASES_FEED, MAX_RELEASE_LIST_BYTES))
+        for (version in readReleaseFeed(feed).asSequence().filter { '-' in it }.take(20)) {
+            val manifest = readManifest("$RELEASES_URL/download/v$version/$MANIFEST_FILE") ?: continue
+            require(manifest.version == version)
+            manifest.verifyMetadata(certificatePin)
+            return CheckedRelease(manifest)
+        }
+        return null
+    }
+
+    private suspend fun readManifest(url: String): ReleaseManifest? =
+        fetch(url, MAX_MANIFEST_BYTES)?.let { releaseJson.decodeFromString<ReleaseManifest>(it) }
+
+    private fun selectUpdate(
+        candidates: List<Result<CheckedRelease?>>,
+        installedCode: Long,
+        supportedAbis: List<String>,
+        installedAbi: String?,
+    ): UpdateCheck {
+        val verified = candidates.mapNotNull { it.getOrNull() }
+        val latest = verified.maxByOrNull { it.manifest.versionCode }?.manifest
+        if (latest == null) {
+            candidates.firstNotNullOfOrNull { it.exceptionOrNull() }?.let {
+                throw IOException("Could not read any published release manifest", it)
+            }
+            return UpdateCheck.NoPublishedRelease
+        }
+        val installable = verified.filter { it.manifest.packageName == RELEASE_PACKAGE }.maxByOrNull { it.manifest.versionCode }
+        if (installable != null && installable.manifest.versionCode > installedCode) {
+            val (manifest, assets) = installable
+            val apk = manifest.selectApk(supportedAbis, installedAbi)
+                ?: return UpdateCheck.UnsupportedDevice(manifest.version)
+            val assetId = assets.firstOrNull { it.name == apk.file }?.id
+            return UpdateCheck.Available(UpdateOffer(manifest.version, manifest.versionCode, apk, assetId))
+        }
+        candidates.forEach { it.getOrThrow() }
+        return if (latest.versionCode > installedCode) UpdateCheck.ManualRelease(latest.version) else UpdateCheck.Current(latest.version)
     }
 
     private companion object {
@@ -69,9 +112,29 @@ internal class GithubUpdates(
     }
 }
 
+private data class CheckedRelease(val manifest: ReleaseManifest, val assets: List<GithubAsset> = emptyList())
+
+private inline fun <T> releaseResult(load: () -> T): Result<T> = try {
+    Result.success(load())
+} catch (error: CancellationException) {
+    throw error
+} catch (error: Exception) {
+    Result.failure(error)
+}
+
+private class GithubHttpFailure(val status: Int) : IOException("GitHub returned HTTP $status")
+
+private fun IOException.allowsWebsiteFallback(): Boolean = when (this) {
+    is GithubHttpFailure -> status == 403 || status == 408 || status == 429 || status in 500..599
+    is UnknownHostException, is SocketTimeoutException, is SocketException -> true
+    else -> false
+}
+
+internal const val RELEASES_FEED = "$RELEASES_URL.atom"
+internal const val STABLE_MANIFEST_URL = "$RELEASES_URL/latest/download/$MANIFEST_FILE"
 private val githubHosts = setOf("api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
 
-private suspend fun readGithubDocument(url: String, maxBytes: Int): String? = withContext(Dispatchers.IO) {
+internal suspend fun readGithubDocument(url: String, maxBytes: Int): String? = withContext(Dispatchers.IO) {
     val coroutineContext = currentCoroutineContext()
     var uri = URI.create(url)
     repeat(5) {
@@ -82,7 +145,7 @@ private suspend fun readGithubDocument(url: String, maxBytes: Int): String? = wi
             readTimeout = 8_000
             instanceFollowRedirects = false
             setRequestProperty("User-Agent", "Guise")
-            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Accept", if (url == RELEASES_FEED) "application/atom+xml" else "application/json")
         }
         try {
             when (val code = connection.responseCode) {
@@ -99,9 +162,9 @@ private suspend fun readGithubDocument(url: String, maxBytes: Int): String? = wi
                     output.toString(Charsets.UTF_8.name())
                 }
                 301, 302, 303, 307, 308 -> uri = uri.resolve(checkNotNull(connection.getHeaderField("Location")))
-                404 -> if (uri.host == "api.github.com" && uri.path.endsWith("/releases/latest")) return@withContext null
-                    else throw IOException("Release asset not found")
-                else -> throw IOException("GitHub returned HTTP $code")
+                404 -> if (url == "$RELEASES_API/latest" || url.endsWith("/$MANIFEST_FILE")) return@withContext null
+                    else throw GithubHttpFailure(code)
+                else -> throw GithubHttpFailure(code)
             }
         } finally {
             connection.disconnect()
