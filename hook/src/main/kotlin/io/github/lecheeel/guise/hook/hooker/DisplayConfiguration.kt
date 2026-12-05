@@ -2,21 +2,24 @@ package io.github.lecheeel.guise.hook.hooker
 
 import android.content.res.Configuration
 import android.util.DisplayMetrics
-import kotlin.math.roundToInt
+import io.github.lecheeel.guise.hook.profile.rescaleDisplayDp
 
 internal class DisplayConfiguration(
     private val densityDpi: Int?,
     private val fontScale: Float?,
     private val applyFontConverter: ((DisplayMetrics) -> Unit)?,
 ) {
+    fun changes(configuration: Configuration): Boolean =
+        (densityDpi != null && densityDpi != configuration.densityDpi) ||
+            (fontScale != null && fontScale != configuration.fontScale)
+
     fun apply(configuration: Configuration) {
         densityDpi?.let { requested ->
             val original = configuration.densityDpi
             if (original > 0 && original != requested) {
-                fun Int.rescaleDp() = if (this > 0) (toFloat() * original / requested).roundToInt().coerceAtLeast(1) else this
-                configuration.screenWidthDp = configuration.screenWidthDp.rescaleDp()
-                configuration.screenHeightDp = configuration.screenHeightDp.rescaleDp()
-                configuration.smallestScreenWidthDp = configuration.smallestScreenWidthDp.rescaleDp()
+                configuration.screenWidthDp = rescaleDisplayDp(configuration.screenWidthDp, original, requested)
+                configuration.screenHeightDp = rescaleDisplayDp(configuration.screenHeightDp, original, requested)
+                configuration.smallestScreenWidthDp = rescaleDisplayDp(configuration.smallestScreenWidthDp, original, requested)
             }
             configuration.densityDpi = requested
         }

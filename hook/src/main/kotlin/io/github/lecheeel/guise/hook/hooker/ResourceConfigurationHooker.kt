@@ -32,7 +32,7 @@ internal class ResourceConfigurationHooker(
                 val adjustedLocales = locales?.takeUnless { localeHooker?.isReadingPlatformLocale == true }
                 val changeLocale = adjustedLocales != null && adjustedLocales != configuration.locales
                 val changeNight = nightMode != null && nightMode != (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)
-                if (!changeLocale && !changeNight && display == null) return@after configuration
+                if (!changeLocale && !changeNight && display?.changes(configuration) != true) return@after configuration
                 Configuration(configuration).apply {
                     if (changeLocale) setLocales(adjustedLocales)
                     if (changeNight) uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or checkNotNull(nightMode)

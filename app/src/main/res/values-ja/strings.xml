@@ -358,6 +358,7 @@
     <string name="profile_wifi_bssid">Wi-Fi の BSSID</string>
     <string name="profile_wifi_mac">Wi-Fi の MAC アドレス</string>
     <string name="profile_invalid_value">有効な値を入力してください</string>
+    <string name="profile_density_smallest_width">推定される最小幅は %1$d dp</string>
     <string name="environment_replay_title">環境の再現</string>
     <string name="environment_replay_start">この環境を再現</string>
     <string name="environment_replay_stop">再現を停止</string>

@@ -358,6 +358,7 @@
     <string name="profile_wifi_bssid">Wi-Fi BSSID</string>
     <string name="profile_wifi_mac">Wi-Fi MAC 地址</string>
     <string name="profile_invalid_value">请输入有效值</string>
+    <string name="profile_density_smallest_width">预计最小宽度为 %1$d dp</string>
     <string name="environment_replay_title">环境回放</string>
     <string name="environment_replay_start">模拟此环境</string>
     <string name="environment_replay_stop">停止回放</string>

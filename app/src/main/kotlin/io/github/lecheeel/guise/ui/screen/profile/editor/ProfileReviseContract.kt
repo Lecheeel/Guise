@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise.ui.screen.profile.editor
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo
@@ -68,6 +69,7 @@ sealed class ProfileReviseEditor(@get:StringRes val title: Int) : ProfileReviseC
         val decimal: Boolean = false,
         override val validator: (T?) -> Boolean = { it != null },
         override val onValueClear: Profiles.() -> Profiles = { onValueChange(null) },
+        val supportingText: (@Composable (T) -> Unit)? = null,
     ) : Editor<T>(title) {
         override fun withValue(profile: Profiles, value: T): Profiles = onValueChange(profile, value)
     }

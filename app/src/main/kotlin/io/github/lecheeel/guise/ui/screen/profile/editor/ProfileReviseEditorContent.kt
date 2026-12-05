@@ -68,6 +68,7 @@ private fun BasicTextReviseEditor(
     keyboardType: KeyboardType = KeyboardType.Text,
     number: Boolean = false,
     multiline: Boolean = false,
+    supportingText: (@Composable (String) -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     var staging by rememberSaveable { mutableStateOf(value.orEmpty()) }
@@ -101,7 +102,11 @@ private fun BasicTextReviseEditor(
         trailingIcon = trailingIcon,
         singleLine = !multiline,
         isError = !valid,
-        supportingText = { if (!valid) Text(stringResource(R.string.profile_invalid_value)) },
+        supportingText = if (!valid) {
+            { Text(stringResource(R.string.profile_invalid_value)) }
+        } else if (supportingText != null) {
+            { supportingText(staging) }
+        } else null,
         keyboardOptions = KeyboardOptions(
             imeAction = if (multiline) ImeAction.Default else ImeAction.Done,
             keyboardType = keyboardType
@@ -230,6 +235,12 @@ fun <T : Number> ProfileReviseEditor.TextNumber<T>.EditorContent(state: ProfileR
     val profiles by state.profilesState
     fun parse(input: String): T? =
         stringToNumber(input.asciiDecimalDigits().replace('\u066B', '.').replace('\u2212', '-'))
+    val preview = supportingText?.let { render ->
+        @Composable { input: String ->
+            val value = parse(input)
+            if (value != null) render(value)
+        }
+    }
     BasicTextReviseEditor(
         value = value.invoke(profiles)?.toString(),
         onDone = { state.updateAndDone(onValueChange.invoke(profiles, it?.let(::parse))) },
@@ -239,6 +250,7 @@ fun <T : Number> ProfileReviseEditor.TextNumber<T>.EditorContent(state: ProfileR
         validator = { validator.invoke(parse(it)) },
         keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
         number = true,
+        supportingText = preview,
     )
 }
 

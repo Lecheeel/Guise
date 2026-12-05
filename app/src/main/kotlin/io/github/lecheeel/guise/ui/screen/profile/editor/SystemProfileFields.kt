@@ -1,8 +1,12 @@
 package io.github.lecheeel.guise.ui.screen.profile.editor
 
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
+import io.github.lecheeel.guise.hook.profile.rescaleDisplayDp
 import kotlinx.serialization.json.Json
 
 internal val PropertiesReviseItems = listOf(
@@ -117,6 +121,14 @@ internal val ResourceConfigReviseItems = listOf(
         onValueChange = { copy(densityDpi = it) },
         stringToNumber = { it.toIntOrNull() },
         validator = { it != null && it > 0 },
+        supportingText = { dpi ->
+            val configuration = LocalConfiguration.current
+            val size = configuration.smallestScreenWidthDp
+            val originalDpi = configuration.densityDpi
+            if (size > 0 && originalDpi > 0) {
+                Text(stringResource(R.string.profile_density_smallest_width, rescaleDisplayDp(size, originalDpi, dpi)))
+            }
+        },
     ),
     ProfileReviseEditor.TextNumber(
         title = R.string.font_scale,

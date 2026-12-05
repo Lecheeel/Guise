@@ -29,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.GlobalContext
+import kotlin.math.roundToInt
 
 class ProfileFieldSearchTest {
     @get:Rule
@@ -54,14 +55,25 @@ class ProfileFieldSearchTest {
             compose.onNodeWithText(label(R.string.system_properties)).assertDoesNotExist()
             compose.onNodeWithText(dpi).performClick()
 
+            val initialConfiguration = compose.activity.resources.configuration
+            fun widthPreview(density: Int): String {
+                val width = (initialConfiguration.smallestScreenWidthDp.toDouble() * initialConfiguration.densityDpi / density)
+                    .roundToInt().coerceAtLeast(1)
+                return compose.activity.getString(R.string.profile_density_smallest_width, width)
+            }
+            val input = compose.onNode(hasSetTextAction() and !hasText(label(R.string.profile_search_fields), substring = true))
+            input.performTextReplacement("344")
+            val firstPreview = compose.onNodeWithText(widthPreview(344), useUnmergedTree = true)
+            firstPreview.assertIsDisplayed()
             val draftInput = compose.onNode(hasSetTextAction() and hasText("0"))
-            compose.onNode(hasSetTextAction() and !hasText(label(R.string.profile_search_fields), substring = true))
-                .performTextReplacement("0")
+            input.performTextReplacement("0")
             draftInput.assertIsDisplayed()
+            firstPreview.assertDoesNotExist()
             compose.onNodeWithText(label(R.string.profile_invalid_value)).assertIsDisplayed()
             compose.onNodeWithText(label(R.string.confirm)).assertIsNotEnabled()
             compose.activityRule.scenario.recreate()
             draftInput.assertIsDisplayed().performTextReplacement("288")
+            compose.onNodeWithText(widthPreview(288), useUnmergedTree = true).assertIsDisplayed()
             compose.onNodeWithText(label(R.string.confirm)).performClick()
 
             assertEquals(initial, store.configuration.value.profile)
