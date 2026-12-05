@@ -62,6 +62,7 @@ import io.github.lecheeel.guise.ui.DefaultProfileDestination
 import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.EnvironmentDestination
 import io.github.lecheeel.guise.ui.EnvironmentDetailDestination
+import io.github.lecheeel.guise.ui.EnvironmentImportDestination
 import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileBackupDestination
@@ -214,6 +215,7 @@ internal fun EnvironmentRoute() {
     LaunchScaffold(LaunchTab.ENVIRONMENT) { content, wide ->
         EnvironmentCaptureScreen(
             onOpenRecord = { nav.navigate(EnvironmentDetailDestination(it)) },
+            onImportRecord = { nav.navigate(EnvironmentImportDestination(it.toString())) { launchSingleTop = true } },
             wide = wide,
             modifier = content,
         )

@@ -9,6 +9,11 @@
     <string name="environment_permissions">权限设置</string>
     <string name="environment_records">采集记录</string>
     <string name="environment_empty_records">完成采集后，记录会显示在这里。</string>
+    <string name="environment_import">导入 JSON</string>
+    <string name="environment_import_review">预览采集记录</string>
+    <string name="environment_import_save">保存记录</string>
+    <string name="environment_import_read_failed">无法读取这份 Guise 采集文件。</string>
+    <string name="environment_import_save_failed">无法保存导入的采集记录。</string>
     <string name="environment_result">采集结果</string>
     <string name="environment_export">导出 JSON</string>
     <string name="environment_exported">已导出采集记录。</string>

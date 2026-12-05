@@ -90,7 +90,7 @@ internal fun EnvironmentSnapshot.replay(
     bluetoothSupported: Boolean = false,
     batterySupported: Boolean = false,
 ): EnvironmentReplay? {
-    if (schemaVersion != 1) return null
+    if (schemaVersion != ENVIRONMENT_SCHEMA_VERSION) return null
     val fix = gps.usable()?.takeIf { locationSupported && it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
     val scans = if (wifiSupported) when (wifi.status) {
         ReadingStatus.EMPTY -> emptyList()

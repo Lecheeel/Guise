@@ -173,8 +173,8 @@ private fun <T> LazyListScope.source(
 @Composable
 private fun ReadingRow(title: String, detail: String) {
     ListItem(
-        content = { Text(title) },
-        supportingContent = { if (detail.isNotEmpty()) Text(detail) },
+        content = { Text(title.take(512)) },
+        supportingContent = { if (detail.isNotEmpty()) Text(detail.take(2048)) },
         modifier = Modifier.padding(start = 8.dp),
     )
 }

@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -70,7 +71,12 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-internal fun EnvironmentCaptureScreen(onOpenRecord: (String) -> Unit, wide: Boolean, modifier: Modifier = Modifier) {
+internal fun EnvironmentCaptureScreen(
+    onOpenRecord: (String) -> Unit,
+    onImportRecord: (Uri) -> Unit,
+    wide: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val store = koinInject<EnvironmentStore>()
     val playback = koinInject<EnvironmentPlayback>()
@@ -117,6 +123,9 @@ internal fun EnvironmentCaptureScreen(onOpenRecord: (String) -> Unit, wide: Bool
             captureAfterPermission = false
             capture()
         }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(onImportRecord)
     }
     LaunchedEffect(store) { records = store.list() }
     LifecycleResumeEffect(store) {
@@ -175,12 +184,17 @@ internal fun EnvironmentCaptureScreen(onOpenRecord: (String) -> Unit, wide: Bool
         ) {
             if (!wide) item(key = "capture") { capturePanel() }
             item(key = "record-title") {
-                Text(
-                    stringResource(R.string.environment_records),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 8.dp, top = if (wide) 0.dp else 16.dp, bottom = 4.dp)
-                        .semantics { heading() },
-                )
+                Row(Modifier.fillMaxWidth().padding(top = if (wide) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.environment_records),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { heading() },
+                    )
+                    TextButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                        enabled = captureJob == null,
+                    ) { Text(stringResource(R.string.environment_import)) }
+                }
             }
             if (records?.isEmpty() == true) item(key = "record-empty") {
                 Text(

@@ -3,6 +3,8 @@ package io.github.lecheeel.guise.data.environment
 import io.github.lecheeel.guise.hook.profile.GnssEpoch
 import kotlinx.serialization.Serializable
 
+internal const val ENVIRONMENT_SCHEMA_VERSION = 1
+
 @Serializable
 internal data class EnvironmentSnapshot(
     val startedAtMillis: Long,
@@ -14,7 +16,7 @@ internal data class EnvironmentSnapshot(
     val bluetooth: EnvironmentReading<List<BleObservation>>,
     val cells: EnvironmentReading<List<CellObservation>>,
     val carriers: EnvironmentReading<List<CarrierObservation>>,
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = ENVIRONMENT_SCHEMA_VERSION,
     val battery: EnvironmentReading<Int>? = null,
 ) {
     val batteryPercent: Int? get() = battery?.usable()?.takeIf { it in 0..100 }

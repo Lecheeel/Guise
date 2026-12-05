@@ -9,6 +9,11 @@
     <string name="environment_permissions">Permissions</string>
     <string name="environment_records">Saved captures</string>
     <string name="environment_empty_records">Your captures will appear here.</string>
+    <string name="environment_import">Import JSON</string>
+    <string name="environment_import_review">Review capture</string>
+    <string name="environment_import_save">Save capture</string>
+    <string name="environment_import_read_failed">Could not read this Guise capture file.</string>
+    <string name="environment_import_save_failed">Could not save the imported capture.</string>
     <string name="environment_result">Capture results</string>
     <string name="environment_export">Export JSON</string>
     <string name="environment_exported">Capture exported.</string>

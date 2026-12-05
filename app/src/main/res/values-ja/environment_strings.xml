@@ -9,6 +9,11 @@
     <string name="environment_permissions">権限</string>
     <string name="environment_records">保存済みの記録</string>
     <string name="environment_empty_records">収集した記録はここに表示されます。</string>
+    <string name="environment_import">JSON を読み込む</string>
+    <string name="environment_import_review">収集記録のプレビュー</string>
+    <string name="environment_import_save">収集記録を保存</string>
+    <string name="environment_import_read_failed">Guise の収集ファイルを読み込めませんでした。</string>
+    <string name="environment_import_save_failed">読み込んだ収集記録を保存できませんでした。</string>
     <string name="environment_result">収集結果</string>
     <string name="environment_export">JSON を書き出す</string>
     <string name="environment_exported">記録を書き出しました。</string>
