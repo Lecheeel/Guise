@@ -3,12 +3,14 @@ package io.github.lecheeel.guise.hook.store.impl
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import io.github.lecheeel.guise.hook.profile.AppRuntimeConfiguration
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.lecheeel.guise.hook.profile.changedApprovedAppProfiles
+import io.github.lecheeel.guise.hook.profile.runtimeConfigurationJson
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.PendingAppReloads
 import io.github.libxposed.service.XposedService
@@ -23,6 +25,8 @@ object SharedPreferenceModuleStore {
     const val FRAMEWORK_STATE = "guise.framework"
     private const val CONFIGURATION_KEY = "@configuration"
     private const val DEVICE_REVISION = "@device_revision"
+    private const val APP_REPLAY = "@app_replay"
+    private const val APP_CAMERA = "@app_camera"
     private const val RELOAD_GENERATION = "app_reload_generation"
     private const val RELOAD_PACKAGES = "app_reload_packages"
     private const val VIRTUAL_CAMERA = "virtual_camera"
@@ -89,7 +93,9 @@ object SharedPreferenceModuleStore {
             }
             var pending = pendingAppReloads()
             val previousDeviceRevision = values[DEVICE_REVISION] as? String
-            if (previous == current && CONFIGURATION_KEY in values && previousDeviceRevision != null) {
+            if (previous == current && CONFIGURATION_KEY in values && previousDeviceRevision != null &&
+                values[APP_REPLAY] is Boolean
+            ) {
                 return@synchronized pending
             }
 
@@ -112,6 +118,8 @@ object SharedPreferenceModuleStore {
             val editor = remote.edit().clear()
                 .putString(CONFIGURATION_KEY, Json.encodeToString(current))
                 .putString(DEVICE_REVISION, deviceRevision)
+                .putBoolean(APP_REPLAY, current.environmentReplay != null)
+            if (camera != null) editor.putString(APP_CAMERA, Json.encodeToString(camera))
             check(editor.commit()) { "Could not synchronize configuration to Xposed" }
             previous?.virtualCamera?.remoteFile?.takeUnless { it == camera?.remoteFile }?.let { file ->
                 runCatching { service.deleteRemoteFile(file) }
@@ -145,10 +153,24 @@ object SharedPreferenceModuleStore {
         override fun isEnabled(packageName: String) = state.value.effectiveProfile(packageName).isAvailable
     }
 
-    class Hooked(private val prefs: SharedPreferences) : ModuleStore.Hooked() {
-        internal fun configuration() = read(prefs)
+    internal data class AppProcessProfile(val profile: HookProfiles, val camera: VirtualCameraSession?)
 
-        override fun get(packageName: String) = configuration().effectiveProfile(packageName)
+    class Hooked(private val prefs: SharedPreferences) : ModuleStore.Hooked() {
+        internal fun forPackage(packageName: String): AppProcessProfile {
+            val values = prefs.all
+            val replayActive = values[APP_REPLAY] as? Boolean
+            val configuration = values[CONFIGURATION_KEY] as? String
+            if (replayActive == null || configuration == null) {
+                val legacy = read(values)
+                return AppProcessProfile(legacy.effectiveProfile(packageName), legacy.cameraFor(packageName))
+            }
+            val profile = if (replayActive) HookProfiles.Empty.copy(packageName = packageName)
+            else runtimeConfigurationJson.decodeFromString<AppRuntimeConfiguration>(configuration).forPackage(packageName)
+            val camera = (values[APP_CAMERA] as? String)?.let { Json.decodeFromString<VirtualCameraSession>(it) }
+            return AppProcessProfile(profile, camera?.takeIf { it.packageName == packageName })
+        }
+
+        override fun get(packageName: String) = forPackage(packageName).profile
         override fun isEnabled(packageName: String) = get(packageName).isAvailable
     }
 

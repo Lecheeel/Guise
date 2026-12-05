@@ -37,16 +37,12 @@ data class ModuleConfiguration(
     val allowedPackages: Set<String> get() = scope.allowlist ?: overrides.keys
     val activeDeviceProfile: HookProfiles get() = environmentReplay?.profile ?: device.active
 
-    fun matches(packageName: String): Boolean = AppScope.supports(packageName) && when (scope.mode) {
-        ScopeMode.ALLOWLIST -> packageName in allowedPackages
-        ScopeMode.BLOCKLIST -> packageName !in scope.blocklist
-    }
+    fun matches(packageName: String): Boolean = scope.matches(packageName, overrides.keys)
 
     fun overrideFor(packageName: String): HookProfiles =
         (overrides[packageName] ?: HookProfiles.Empty).copy(packageName = packageName)
 
-    private fun profileInScope(packageName: String): HookProfiles =
-        if (matches(packageName)) overrides[packageName] ?: profile else HookProfiles.Empty
+    private fun profileInScope(packageName: String): HookProfiles = scope.profileInScope(packageName, profile, overrides)
 
     fun effectiveProfile(packageName: String): HookProfiles =
         (if (environmentReplay == null) profileInScope(packageName) else HookProfiles.Empty).copy(packageName = packageName)
@@ -57,6 +53,15 @@ data class ModuleConfiguration(
 
     fun cameraFor(packageName: String): VirtualCameraSession? = virtualCamera?.takeIf { it.packageName == packageName }
 }
+
+private fun AppScope.matches(packageName: String, overridePackages: Set<String>): Boolean =
+    AppScope.supports(packageName) && when (mode) {
+        ScopeMode.ALLOWLIST -> packageName in (allowlist ?: overridePackages)
+        ScopeMode.BLOCKLIST -> packageName !in blocklist
+    }
+
+internal fun AppScope.profileInScope(packageName: String, shared: HookProfiles, overrides: Map<String, HookProfiles>): HookProfiles =
+    if (matches(packageName, overrides.keys)) overrides[packageName] ?: shared else HookProfiles.Empty
 
 @Serializable
 data class DeviceProfile(

@@ -146,16 +146,17 @@ class HookEntry : XposedModule() {
 
     private fun installApp(runtime: HookRuntime, previousTimezone: TimezoneHooker?) {
         val configuration = runCatching {
-            SharedPreferenceModuleStore.Hooked(getRemotePreferences(SharedPreferenceModuleStore.NAME)).configuration()
+            SharedPreferenceModuleStore.Hooked(getRemotePreferences(SharedPreferenceModuleStore.NAME))
+                .forPackage(runtime.packageName)
         }.getOrElse {
             runtime.warn("Cannot load profiles for ${runtime.packageName}", it)
             return
         }
         runCatching {
-            VirtualCameraHooker(runtime, configuration.cameraFor(runtime.packageName), ::openRemoteFile, inheritedCameraState)
+            VirtualCameraHooker(runtime, configuration.camera, ::openRemoteFile, inheritedCameraState)
                 .also { virtualCamera = it }.install()
         }.onFailure { runtime.warn("Cannot install virtual camera hooks", it) }
-        val profiles = configuration.effectiveProfile(runtime.packageName)
+        val profiles = configuration.profile
         val locale = profiles.language?.let(::profileLocale)
         profiles.activeAppHooks().forEach { feature ->
             runCatching {

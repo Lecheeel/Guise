@@ -6,13 +6,13 @@ import android.location.GnssStatus
 import android.os.Build
 import androidx.annotation.RequiresApi
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
+import io.github.lecheeel.guise.hook.profile.DeviceRuntimeConfiguration
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.EnvironmentReplay
-import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.profile.ReplaySatellite
+import io.github.lecheeel.guise.hook.profile.runtimeConfigurationJson
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.hook.util.HookRuntime
-import kotlinx.serialization.json.Json
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
@@ -168,7 +168,7 @@ internal class DeviceProfileSource(
     }
 
     private fun decode(value: String?): DeviceConfiguration = value?.let {
-        val configuration = Json.decodeFromString<ModuleConfiguration>(it)
+        val configuration = runtimeConfigurationJson.decodeFromString<DeviceRuntimeConfiguration>(it)
         val replay = configuration.environmentReplay
         val satellites = if (runtime.packageName == DeviceServiceScope.SYSTEM && Build.VERSION.SDK_INT >= 30) {
             replay?.satellites?.let { frame ->
