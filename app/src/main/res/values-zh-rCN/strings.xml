@@ -275,6 +275,10 @@
     <string name="framework_diagnostics_syncing">正在同步配置…</string>
     <string name="framework_diagnostics_synced">配置已同步</string>
     <string name="framework_diagnostics_sync_failed">配置同步失败。</string>
+    <string name="framework_diagnostics_retry_sync">重试配置同步</string>
+    <string name="framework_diagnostics_retry_reloads">重试待处理的热重载</string>
+    <string name="framework_diagnostics_retrying">正在应用待处理的配置…</string>
+    <string name="framework_diagnostics_retry_failed">无法重试待处理的配置。</string>
     <string name="framework_diagnostics_pending_reloads">待重载应用（%1$d）</string>
     <string name="framework_diagnostics_pending_scopes">待授权的应用（%1$d）</string>
     <string name="framework_scope_queued">等待提交作用域申请</string>
@@ -285,6 +289,7 @@
     <string name="framework_diagnostics_export_failed">无法导出诊断。</string>
     <string name="framework_event_reload_result">已热重载 %1$d 个进程，%2$d 个应用待重试</string>
     <string name="framework_event_reload_failed">无法读取需要热重载的进程。</string>
+    <string name="framework_event_reload_journal_failed">无法更新热重载待办。</string>
     <string name="framework_reload_detail">PID %1$d · %2$s</string>
     <string name="framework_reload_details_omitted">另有 %1$d 条进程结果未记录</string>
     <string name="framework_reload_succeeded">已热重载</string>

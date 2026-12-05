@@ -22,6 +22,7 @@ import io.github.lecheeel.guise.client.FrameworkEvent
 import io.github.lecheeel.guise.client.FrameworkEventKind
 import io.github.lecheeel.guise.client.FrameworkReloadDetail
 import io.github.lecheeel.guise.client.FrameworkReloadOutcome
+import io.github.lecheeel.guise.client.ReloadFailureStage
 
 @Composable
 internal fun FrameworkActivityRow(
@@ -85,7 +86,10 @@ private fun FrameworkEvent.description() = when (kind) {
     FrameworkEventKind.PROFILES_SYNCED -> stringResource(R.string.framework_diagnostics_synced)
     FrameworkEventKind.PROFILE_SYNC_FAILED -> stringResource(R.string.framework_diagnostics_sync_failed)
     FrameworkEventKind.RELOAD_RESULT -> stringResource(R.string.framework_event_reload_result, count, remaining)
-    FrameworkEventKind.RELOAD_FAILED -> stringResource(R.string.framework_event_reload_failed)
+    FrameworkEventKind.RELOAD_FAILED -> stringResource(when (reloadFailureStage) {
+        ReloadFailureStage.UPDATE_PENDING_WORK -> R.string.framework_event_reload_journal_failed
+        ReloadFailureStage.LIST_PROCESSES, null -> R.string.framework_event_reload_failed
+    })
     FrameworkEventKind.SCOPE_REQUESTED -> stringResource(R.string.framework_event_scope_requested, count)
     FrameworkEventKind.SCOPE_RESULT -> stringResource(R.string.framework_event_scope_result, count, remaining)
     FrameworkEventKind.SCOPE_FAILED -> stringResource(R.string.framework_event_scope_failed)

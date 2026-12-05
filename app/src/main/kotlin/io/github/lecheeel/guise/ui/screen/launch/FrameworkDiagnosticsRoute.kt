@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -57,6 +61,7 @@ import io.github.lecheeel.guise.client.FrameworkEvent
 import io.github.lecheeel.guise.client.FrameworkInspection
 import io.github.lecheeel.guise.client.FrameworkProcess
 import io.github.lecheeel.guise.client.FrameworkWork
+import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.client.ProfileSyncPhase
 import io.github.lecheeel.guise.client.writeFrameworkReport
 import io.github.lecheeel.guise.hook.ModuleStatus
@@ -94,6 +99,7 @@ internal fun FrameworkDiagnosticsRoute(reader: FrameworkDiagnosticsReader = koin
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val refreshes = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     var exporting by remember { mutableStateOf(false) }
+    var retrying by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<FrameworkRead?>(null) }
     LaunchedEffect(reader, lifecycle, connected) {
         val service = connected
@@ -109,6 +115,30 @@ internal fun FrameworkDiagnosticsRoute(reader: FrameworkDiagnosticsReader = koin
         }
     }
     val inspection = result?.takeIf { it.service === connected }?.inspection
+
+    fun retryProfiles() {
+        val service = connected ?: return
+        if (retrying) return
+        retrying = true
+        scope.launch {
+            try {
+                val status = reader.retryPendingProfiles(service)
+                showMessage(when {
+                    status == ProfileApplyStatus.SAVED -> R.string.framework_diagnostics_synced
+                    status == ProfileApplyStatus.WAITING_FOR_FRAMEWORK && ModuleStatus.service === service ->
+                        R.string.framework_diagnostics_sync_failed
+                    else -> status.message
+                })
+                refreshes.tryEmit(Unit)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                showMessage(R.string.framework_diagnostics_retry_failed)
+            } finally {
+                retrying = false
+            }
+        }
+    }
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { document ->
         if (document != null) scope.launch {
@@ -155,6 +185,8 @@ internal fun FrameworkDiagnosticsRoute(reader: FrameworkDiagnosticsReader = koin
                 inspection = inspection,
                 work = work,
                 activity = activity,
+                retrying = retrying,
+                onRetry = ::retryProfiles,
                 modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
             )
         }
@@ -167,6 +199,8 @@ private fun DiagnosticsList(
     inspection: FrameworkInspection?,
     work: FrameworkWork,
     activity: List<FrameworkEvent>,
+    retrying: Boolean,
+    onRetry: () -> Unit,
     modifier: Modifier,
 ) {
     val diagnostics = inspection?.diagnostics
@@ -203,7 +237,9 @@ private fun DiagnosticsList(
     }
     LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         item(key = "overview") {
-            DiagnosticsOverview(connected, inspection, work, showPendingCounts = tab != DiagnosticsTab.PENDING)
+            DiagnosticsOverview(connected, inspection, work, showPendingCounts = tab != DiagnosticsTab.PENDING) {
+                if (connected) FrameworkRecoveryAction(work, retrying, onRetry)
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 DiagnosticsTab.entries.forEach { choice ->
                     val label = when {
@@ -294,6 +330,7 @@ private fun DiagnosticsOverview(
     inspection: FrameworkInspection?,
     work: FrameworkWork,
     showPendingCounts: Boolean,
+    recovery: @Composable () -> Unit,
 ) {
     val diagnostics = inspection?.diagnostics
     Card(Modifier.fillMaxWidth()) {
@@ -327,8 +364,23 @@ private fun DiagnosticsOverview(
                 Text(stringResource(R.string.framework_diagnostics_pending_scopes, work.scopePackages.size))
             }
             if (showPendingCounts && work.deviceScope) Text(stringResource(R.string.framework_diagnostics_pending_device))
+            recovery()
         }
     }
+}
+
+@Composable
+internal fun FrameworkRecoveryAction(work: FrameworkWork, retrying: Boolean, onRetry: () -> Unit) {
+    if (retrying) {
+        Text(stringResource(R.string.framework_diagnostics_retrying), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        return
+    }
+    val label = when {
+        work.sync == ProfileSyncPhase.FAILED -> R.string.framework_diagnostics_retry_sync
+        work.sync == ProfileSyncPhase.READY && work.reloadPackages.isNotEmpty() -> R.string.framework_diagnostics_retry_reloads
+        else -> return
+    }
+    TextButton(onClick = onRetry) { Text(stringResource(label)) }
 }
 
 @Composable

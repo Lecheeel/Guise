@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.withContext
 
 internal data class FrameworkInspection(val diagnostics: FrameworkDiagnostics?, val refreshFailed: Boolean = false)
 
@@ -30,6 +31,7 @@ internal class FrameworkDiagnosticsReader(
     private val activityLog: FrameworkActivityLog,
 ) {
     private val preferences = context.getSharedPreferences(SharedPreferenceModuleStore.FRAMEWORK_STATE, Context.MODE_PRIVATE)
+    private val packageManager = context.packageManager
 
     private fun pendingPreferenceChanges(): Flow<Unit> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -75,6 +77,12 @@ internal class FrameworkDiagnosticsReader(
     suspend fun snapshot(): FrameworkWork = pendingWork().copy(
         sync = phase(ModuleStatus.service, FrameworkClient.profileSyncState.value),
     )
+
+    suspend fun retryPendingProfiles(service: XposedService): ProfileApplyStatus = withContext(Dispatchers.IO) {
+        val outcome = FrameworkClient.retryPendingProfiles(store, packageManager, service)
+        if (outcome != ProfileApplyStatus.WAITING_FOR_FRAMEWORK) scopes.onFrameworkAvailable()
+        outcome
+    }
 
     fun activitySnapshot(): List<FrameworkEvent> = activityLog.snapshot()
 

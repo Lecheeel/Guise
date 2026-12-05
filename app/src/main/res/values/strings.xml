@@ -281,6 +281,10 @@
     <string name="framework_diagnostics_syncing">Synchronizing profiles…</string>
     <string name="framework_diagnostics_synced">Profiles synchronized</string>
     <string name="framework_diagnostics_sync_failed">Could not synchronize profiles.</string>
+    <string name="framework_diagnostics_retry_sync">Retry profile sync</string>
+    <string name="framework_diagnostics_retry_reloads">Retry pending hot reloads</string>
+    <string name="framework_diagnostics_retrying">Applying pending profiles…</string>
+    <string name="framework_diagnostics_retry_failed">Could not retry pending profiles.</string>
     <string name="framework_diagnostics_pending_reloads">Apps awaiting reload (%1$d)</string>
     <string name="framework_diagnostics_pending_scopes">Apps awaiting scope approval (%1$d)</string>
     <string name="framework_scope_queued">Waiting to send scope request</string>
@@ -291,6 +295,7 @@
     <string name="framework_diagnostics_export_failed">Could not export diagnostics.</string>
     <string name="framework_event_reload_result">Processes reloaded: %1$d · Apps awaiting retry: %2$d</string>
     <string name="framework_event_reload_failed">Could not read processes for hot reload.</string>
+    <string name="framework_event_reload_journal_failed">Could not update the pending hot reload list.</string>
     <string name="framework_reload_detail">PID %1$d · %2$s</string>
     <string name="framework_reload_details_omitted">%1$d additional process results omitted</string>
     <string name="framework_reload_succeeded">Reloaded</string>

@@ -18,6 +18,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -76,7 +77,7 @@ object FrameworkClient {
         if (ModuleStatus.service === service &&
             !after.matches(packageName) &&
             before.effectiveProfile(packageName).isAvailable &&
-            result != ProfileApplyStatus.REOPEN_APPS &&
+            (result == ProfileApplyStatus.SAVED || result == ProfileApplyStatus.HOT_RELOADED) &&
             after.cameraFor(packageName) == null
         ) {
             // A process already in memory needs to retire its hooks before scope is removed.
@@ -145,14 +146,44 @@ object FrameworkClient {
         store: ModuleStore.Hooker,
         packageManager: PackageManager,
         service: XposedService,
-    ) = profileMutation.withLock {
-        if (ModuleStatus.service !== service) return@withLock
-        refreshScope()
-        val pending = synchronize(store, service) ?: return@withLock
-        val result = applyRunningProfiles(store, service, packageManager, pending)
-        if (result == ProfileApplyStatus.HOT_RELOADED || result == ProfileApplyStatus.REOPEN_APPS) {
+    ) {
+        var result = profileMutation.withLock {
+            if (ModuleStatus.service !== service) return
+            refreshScope()
+            publishAndApply(store, packageManager, service)
+        }
+        if (result == ProfileApplyStatus.WAITING_FOR_FRAMEWORK && hasSyncFailed(service)) {
+            delay(750L)
+            result = profileMutation.withLock {
+                if (!hasSyncFailed(service)) return@withLock ProfileApplyStatus.SAVED
+                publishAndApply(store, packageManager, service)
+            }
+        }
+        if (result != ProfileApplyStatus.SAVED && result != ProfileApplyStatus.WAITING_FOR_FRAMEWORK) {
             messages.trySend(result.message)
         }
+    }
+
+    internal suspend fun retryPendingProfiles(
+        store: ModuleStore.Hooker,
+        packageManager: PackageManager,
+        service: XposedService?,
+    ): ProfileApplyStatus = profileMutation.withLock {
+        if (service == null || ModuleStatus.service !== service) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+        if (isSynchronized(service)) {
+            applyRunningProfiles(store, service, packageManager, store.pendingAppReloads())
+        } else {
+            publishAndApply(store, packageManager, service)
+        }
+    }
+
+    private suspend fun publishAndApply(
+        store: ModuleStore.Hooker,
+        packageManager: PackageManager,
+        service: XposedService,
+    ): ProfileApplyStatus {
+        val pending = synchronize(store, service) ?: return ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+        return applyRunningProfiles(store, service, packageManager, pending)
     }
 
     internal fun onFrameworkDisconnected(service: XposedService) {
@@ -212,7 +243,7 @@ object FrameworkClient {
             }
         }.getOrElse {
             Log.w("GuiseService", "Could not list running Guise profiles", it)
-            activityLog.record(FrameworkEventKind.RELOAD_FAILED)
+            activityLog.recordReloadFailure(ReloadFailureStage.LIST_PROCESSES, pending.packages.size)
             return ProfileApplyStatus.REOPEN_APPS
         }
         val results = coroutineScope {
@@ -223,13 +254,16 @@ object FrameworkClient {
             .mapTo(mutableSetOf()) { it.target.processName.substringBefore(':') }
         val reloaded = results.any { it.outcome == FrameworkReloadOutcome.SUCCEEDED }
         val completed = pending.packages - failed
-        if (completed.isNotEmpty()) {
+        val journalUpdated = completed.isEmpty() ||
             runCatching { store.completeAppReloads(pending.generation, completed) }
                 .onFailure { Log.w("GuiseService", "Could not clear completed profile reloads", it) }
-        }
-        activityLog.recordReloads(results.map(FrameworkTargetReload::detail), appsAwaitingRetry = failed.size)
+                .isSuccess
+        val remaining = if (journalUpdated) failed.size else pending.packages.size
+        activityLog.recordReloads(results.map(FrameworkTargetReload::detail), appsAwaitingRetry = remaining)
+        if (!journalUpdated) activityLog.recordReloadFailure(ReloadFailureStage.UPDATE_PENDING_WORK, remaining)
         return when {
             failed.isNotEmpty() -> ProfileApplyStatus.REOPEN_APPS
+            !journalUpdated -> ProfileApplyStatus.RELOAD_CONFIRMATION_FAILED
             reloaded -> ProfileApplyStatus.HOT_RELOADED
             else -> ProfileApplyStatus.SAVED
         }
@@ -270,6 +304,9 @@ object FrameworkClient {
 
     private fun isSynchronized(service: XposedService): Boolean =
         profileSync.value.let { it != null && it.service === service && it.phase == ProfileSyncPhase.READY }
+
+    private fun hasSyncFailed(service: XposedService): Boolean = ModuleStatus.service === service &&
+        profileSync.value.let { it?.service === service && it.phase == ProfileSyncPhase.FAILED }
 
     private fun requestFrameworkScope(
         packages: Set<String>,
@@ -353,4 +390,5 @@ internal enum class ProfileApplyStatus(val message: Int) {
     WAITING_FOR_FRAMEWORK(R.string.profile_waiting_for_framework),
     HOT_RELOADED(R.string.profile_hot_reloaded),
     REOPEN_APPS(R.string.profile_saved_reopen_apps),
+    RELOAD_CONFIRMATION_FAILED(R.string.framework_event_reload_journal_failed),
 }

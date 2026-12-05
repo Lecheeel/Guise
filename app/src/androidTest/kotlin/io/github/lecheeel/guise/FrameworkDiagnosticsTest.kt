@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -18,6 +19,8 @@ import io.github.lecheeel.guise.client.FrameworkActivityLog
 import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.FrameworkReloadDetail
 import io.github.lecheeel.guise.client.FrameworkReloadOutcome
+import io.github.lecheeel.guise.client.FrameworkWork
+import io.github.lecheeel.guise.client.ProfileSyncPhase
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
@@ -27,6 +30,7 @@ import io.github.lecheeel.guise.ui.GuiseApp
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.LocalShowMessage
 import io.github.lecheeel.guise.ui.screen.launch.FrameworkDiagnosticsRoute
+import io.github.lecheeel.guise.ui.screen.launch.FrameworkRecoveryAction
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -151,6 +155,36 @@ class FrameworkDiagnosticsTest {
         } finally {
             context.deleteSharedPreferences(prefsName)
         }
+    }
+
+    @Test
+    fun recoveryActionTracksSyncAndQueuedHotReloads() {
+        val work = mutableStateOf(FrameworkWork())
+        val running = mutableStateOf(false)
+        var requested = 0
+        compose.setContent { FrameworkRecoveryAction(work.value, running.value) { requested++ } }
+        val retrySync = compose.onNodeWithText(label(R.string.framework_diagnostics_retry_sync))
+        val retryReloads = compose.onNodeWithText(label(R.string.framework_diagnostics_retry_reloads))
+        retrySync.assertDoesNotExist()
+        retryReloads.assertDoesNotExist()
+
+        compose.runOnIdle { work.value = FrameworkWork(sync = ProfileSyncPhase.FAILED) }
+        retrySync.assertIsDisplayed().performClick()
+        compose.runOnIdle { running.value = true }
+        retrySync.assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.framework_diagnostics_retrying)).assertIsDisplayed()
+
+        compose.runOnIdle {
+            assertEquals(1, requested)
+            running.value = false
+            work.value = FrameworkWork(sync = ProfileSyncPhase.READY, reloadPackages = listOf("com.example.pending"))
+        }
+        retryReloads.assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(2, requested)
+            work.value = FrameworkWork(sync = ProfileSyncPhase.READY)
+        }
+        retryReloads.assertDoesNotExist()
     }
 
     private fun label(resId: Int) = compose.activity.getString(resId)

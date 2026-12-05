@@ -23,6 +23,9 @@ internal enum class FrameworkEventKind {
 }
 
 @Serializable
+internal enum class ReloadFailureStage { LIST_PROCESSES, UPDATE_PENDING_WORK }
+
+@Serializable
 internal data class FrameworkEvent(
     val timeMillis: Long,
     val kind: FrameworkEventKind,
@@ -30,6 +33,7 @@ internal data class FrameworkEvent(
     val remaining: Int = 0,
     val reloadDetails: List<FrameworkReloadDetail> = emptyList(),
     val omittedReloadDetails: Int = 0,
+    val reloadFailureStage: ReloadFailureStage? = null,
 ) {
     val isProblem: Boolean get() = remaining > 0 || when (kind) {
         FrameworkEventKind.PROFILE_SYNC_FAILED, FrameworkEventKind.RELOAD_FAILED, FrameworkEventKind.SCOPE_FAILED -> true
@@ -66,6 +70,11 @@ internal class FrameworkActivityLog(preferences: () -> SharedPreferences) {
 
     fun record(kind: FrameworkEventKind, count: Int = 0, remaining: Int = 0) {
         enqueue(FrameworkEvent(System.currentTimeMillis(), kind, count, remaining))
+    }
+
+    fun recordReloadFailure(stage: ReloadFailureStage, pending: Int) {
+        enqueue(FrameworkEvent(System.currentTimeMillis(), FrameworkEventKind.RELOAD_FAILED,
+            remaining = pending, reloadFailureStage = stage))
     }
 
     fun recordReloads(details: List<FrameworkReloadDetail>, appsAwaitingRetry: Int) {

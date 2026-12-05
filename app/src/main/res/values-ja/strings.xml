@@ -275,6 +275,10 @@
     <string name="framework_diagnostics_syncing">プロファイルを同期中…</string>
     <string name="framework_diagnostics_synced">プロファイルを同期しました</string>
     <string name="framework_diagnostics_sync_failed">プロファイルを同期できませんでした。</string>
+    <string name="framework_diagnostics_retry_sync">プロファイルの同期を再試行</string>
+    <string name="framework_diagnostics_retry_reloads">保留中のホットリロードを再試行</string>
+    <string name="framework_diagnostics_retrying">保留中のプロファイルを適用しています…</string>
+    <string name="framework_diagnostics_retry_failed">保留中のプロファイルを再試行できませんでした。</string>
     <string name="framework_diagnostics_pending_reloads">再読み込みを待つアプリ（%1$d 件）</string>
     <string name="framework_diagnostics_pending_scopes">スコープの承認待ちアプリ（%1$d 件）</string>
     <string name="framework_scope_queued">スコープ申請の送信待ち</string>
@@ -285,6 +289,7 @@
     <string name="framework_diagnostics_export_failed">診断情報を書き出せませんでした。</string>
     <string name="framework_event_reload_result">再読み込み済みのプロセス %1$d 件、再試行待ちのアプリ %2$d 件</string>
     <string name="framework_event_reload_failed">ホットリロード対象のプロセスを取得できませんでした。</string>
+    <string name="framework_event_reload_journal_failed">保留中のホットリロード一覧を更新できませんでした。</string>
     <string name="framework_reload_detail">PID %1$d · %2$s</string>
     <string name="framework_reload_details_omitted">ほか %1$d 件のプロセス結果は省略</string>
     <string name="framework_reload_succeeded">再読み込み済み</string>
