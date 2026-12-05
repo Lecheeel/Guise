@@ -3,6 +3,7 @@ package io.github.lecheeel.guise.hook.util
 import android.app.Application
 import android.util.Log
 import io.github.lecheeel.guise.hook.BuildConfig
+import io.github.lecheeel.guise.hook.diagnostics.HookInstallationAudit
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Executable
 import java.lang.reflect.Field
@@ -17,10 +18,11 @@ internal class HookRuntime(
     val packageName: String,
     private val previousHooks: MutableMap<Executable, XposedInterface.HookHandle>,
     private val staticFields: MutableMap<Field, Array<Any?>>,
+    private val installationAudit: HookInstallationAudit?,
 ) {
     private val installed = ConcurrentHashMap.newKeySet<Method>()
 
-    fun withClassLoader(loader: ClassLoader) = HookRuntime(module, loader, packageName, previousHooks, staticFields)
+    fun withClassLoader(loader: ClassLoader) = HookRuntime(module, loader, packageName, previousHooks, staticFields, installationAudit)
 
     fun findClass(name: String): Class<*>? = runCatching {
         Class.forName(name, false, classLoader)
@@ -78,6 +80,7 @@ internal class HookRuntime(
             if (previous != null) {
                 try {
                     previous.replaceHook(interceptor)
+                    installationAudit?.interceptorRegistered()
                     return true
                 } catch (error: Exception) {
                     warn("Cannot replace $method", error)
@@ -85,6 +88,7 @@ internal class HookRuntime(
                 }
             }
             module.hook(method).intercept(interceptor)
+            installationAudit?.interceptorRegistered()
             true
         } catch (error: Throwable) {
             installed.remove(method)
@@ -107,7 +111,8 @@ internal class HookRuntime(
                         field.set(null, value)
                         arrayOf(original, value)
                     }
-                }.onFailure { warn("Cannot set ${type.name}.$name", it) }
+                }.onSuccess { installationAudit?.staticFieldWritten() }
+                    .onFailure { warn("Cannot set ${type.name}.$name", it) }
                 return
             }
             current = current.superclass
@@ -115,7 +120,10 @@ internal class HookRuntime(
         warn("Missing field ${type.name}.$name", null)
     }
 
-    fun warn(message: String, error: Throwable?) = module.log(Log.WARN, "GuiseHook", message, error)
+    fun warn(message: String, error: Throwable?) {
+        installationAudit?.warning()
+        module.log(Log.WARN, "GuiseHook", message, error)
+    }
 
     fun debug(message: String) {
         if (BuildConfig.DEBUG) module.log(Log.DEBUG, "GuiseHook", message)

@@ -4,6 +4,8 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import io.github.lecheeel.guise.hook.diagnostics.HookInstallationAudit
+import io.github.lecheeel.guise.hook.diagnostics.HookInstallationReply
 import io.github.lecheeel.guise.hook.hooker.*
 import io.github.lecheeel.guise.hook.hooker.camera.VirtualCameraHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceBatteryHooker
@@ -48,6 +50,7 @@ class HookEntry : XposedModule() {
     private var screenshotHooker: ScreenshotHooker? = null
     private var inheritedScreenshotState: Array<*>? = null
     private var inheritedCameraState: Any? = null
+    private var installationAudit: HookInstallationAudit? = null
     private val bluetoothHookers = ConcurrentHashMap<String, DeviceBluetoothHooker>()
     private val inheritedBluetoothStates = ConcurrentHashMap<String, String>()
     private val packageLoaders = ConcurrentHashMap<String, ClassLoader>()
@@ -216,6 +219,22 @@ class HookEntry : XposedModule() {
     }
 
     override fun onHotReloaded(param: HotReloadedParam) {
+        val receiver = runCatching { param.extras?.getBinder(HookInstallationReply.EXTRA_REPLY) }.getOrNull()
+        val audit = receiver?.let { HookInstallationAudit() }
+        installationAudit = audit
+        try {
+            reloadFromState(param)
+        } finally {
+            installationAudit = null
+            if (receiver != null && audit != null) {
+                val report = audit.finish()
+                runCatching { HookInstallationReply.send(receiver, report) }
+                    .onFailure { log(Log.WARN, "GuiseHook", "Cannot send the Hook installation report", it) }
+            }
+        }
+    }
+
+    private fun reloadFromState(param: HotReloadedParam) {
         onModuleLoaded(param)
         val saved = param.savedInstanceState as? Array<*>
         systemLoader = saved?.getOrNull(0) as? ClassLoader
@@ -256,26 +275,26 @@ class HookEntry : XposedModule() {
         } finally {
             if (timezoneOverride == null && previousTimezone != null) {
                 runCatching { previousTimezone.restore() }
-                    .onFailure { log(Log.WARN, "GuiseHook", "Could not restore the process time zone", it) }
+                    .onFailure { logReloadWarning("Could not restore the process time zone", it) }
             }
             // Installation replaces records for fields it still owns. Restore only retired fields.
             inheritedFields.forEach { (field, previous) ->
                 if (staticFields.remove(field, previous)) {
                     runCatching {
                         if (field.get(null) == previous[1]) field.set(null, previous[0])
-                    }.onFailure { log(Log.WARN, "GuiseHook", "Could not restore ${field.name}", it) }
+                    }.onFailure { logReloadWarning("Could not restore ${field.name}", it) }
                 }
             }
             previousHooks.forEach { (method, handle) ->
                 if (previousHooks.remove(method, handle)) {
                     runCatching { handle.unhook() }
-                        .onFailure { log(Log.WARN, "GuiseHook", "Could not remove $method", it) }
+                        .onFailure { logReloadWarning("Could not remove $method", it) }
                 }
             }
             if (localeOverride == null) {
                 inheritedLocaleState?.let { state ->
                     runCatching { LocaleHooker.restore(state) }
-                        .onFailure { log(Log.WARN, "GuiseHook", "Could not restore the process locale", it) }
+                    .onFailure { logReloadWarning("Could not restore the process locale", it) }
                 }
             }
             inheritedLocaleState = null
@@ -287,7 +306,13 @@ class HookEntry : XposedModule() {
         log(Log.INFO, "GuiseHook", "Hot reloaded Guise in $processName (PID ${Process.myPid()})")
     }
 
-    private fun runtime(loader: ClassLoader, name: String) = HookRuntime(this, loader, name, previousHooks, staticFields)
+    private fun logReloadWarning(message: String, error: Throwable) {
+        installationAudit?.warning()
+        log(Log.WARN, "GuiseHook", message, error)
+    }
+
+    private fun runtime(loader: ClassLoader, name: String) =
+        HookRuntime(this, loader, name, previousHooks, staticFields, installationAudit)
 
     private fun deviceProfile(runtime: HookRuntime) = profileSource ?: DeviceProfileSource(runtime, initialConfiguration) {
         getRemotePreferences(SharedPreferenceModuleStore.NAME)

@@ -179,6 +179,7 @@ internal object DebugApi {
             buildJsonArray { service.runningTargets.sortedBy { it.pid }.forEach { add(it.toJson()) } }
         } ?: JsonNull
         "reload.request" -> reload(request.pid)
+        "reload.inspect" -> reload(request.pid, inspectInstallation = true)
         else -> throw IllegalArgumentException("Unknown method: ${request.method}")
     }
 
@@ -220,19 +221,21 @@ internal object DebugApi {
         apply?.let { put("applyStatus", it.name) }
     }
 
-    private fun reload(pid: Int?): JsonElement {
+    private fun reload(pid: Int?, inspectInstallation: Boolean = false): JsonElement {
         require(pid != null && pid > 0) { "A positive process ID is required" }
         val service = checkNotNull(ModuleStatus.service) { "Framework service unavailable" }
         val target = requireNotNull(service.runningTargets.firstOrNull { it.pid == pid }) {
             "Process $pid has no running Guise module"
         }
-        val result = checkNotNull(runBlocking { FrameworkClient.reloadForDiagnostics(service, target) }) {
+        val reload = runBlocking { FrameworkClient.reloadForDiagnostics(service, target, inspectInstallation) }
+        val result = checkNotNull(reload.reply.getOrThrow()) {
             "Timed out waiting for framework reload"
         }
         return buildJsonObject {
             put("target", target.toJson())
             put("status", result.status().name)
             result.message()?.let { put("message", it) }
+            if (inspectInstallation) put("installation", Json.encodeToJsonElement(reload.installation))
         }
     }
 

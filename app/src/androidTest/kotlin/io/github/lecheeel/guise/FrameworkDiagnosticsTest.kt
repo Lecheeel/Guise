@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.compose.rememberNavController
 import io.github.lecheeel.guise.hook.ModuleStatus
+import io.github.lecheeel.guise.hook.diagnostics.HookInstallationReport
 import io.github.lecheeel.guise.client.FrameworkActivityLog
 import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.FrameworkReloadDetail
@@ -139,8 +140,11 @@ class FrameworkDiagnosticsTest {
         val reader = FrameworkDiagnosticsReader(context, services.get(), services.get(), log)
         val localTarget = FrameworkReloadDetail("com.example.local", 31801, FrameworkReloadOutcome.SUCCEEDED)
         val worker = FrameworkReloadDetail("com.example.remote:worker", 31802, FrameworkReloadOutcome.TIMED_OUT)
+        val audited = FrameworkReloadDetail(
+            "com.example.inspected", 31803, FrameworkReloadOutcome.SUCCEEDED, HookInstallationReport(8, 2, 1),
+        )
         try {
-            log.recordReloads(listOf(localTarget, worker), appsAwaitingRetry = 1)
+            log.recordReloads(listOf(localTarget, worker, audited), appsAwaitingRetry = 1)
             runBlocking { withTimeout(5_000) { log.events.first { it.isNotEmpty() } } }
             compose.setContent {
                 CompositionLocalProvider(
@@ -150,7 +154,7 @@ class FrameworkDiagnosticsTest {
                     FrameworkDiagnosticsRoute(reader)
                 }
             }
-            val summary = compose.onNodeWithText(compose.activity.getString(R.string.framework_event_reload_result, 1, 1))
+            val summary = compose.onNodeWithText(compose.activity.getString(R.string.framework_event_reload_result, 2, 1))
             compose.waitUntil(5_000) { runCatching { summary.assertIsDisplayed() }.isSuccess }
             summary.performClick()
             compose.onNodeWithText(worker.processName).assertIsDisplayed()
@@ -160,6 +164,10 @@ class FrameworkDiagnosticsTest {
             compose.onNodeWithText(worker.processName).assertDoesNotExist()
             compose.onNodeWithText(label(R.string.framework_diagnostics_problems_only)).performClick()
             compose.onNodeWithText(label(R.string.framework_diagnostics_empty)).assertIsDisplayed()
+            search.performTextReplacement(audited.pid.toString())
+            compose.onNodeWithText(audited.processName).assertIsDisplayed()
+            compose.onNodeWithText(compose.activity.getString(R.string.hook_installation_interceptors, 8)).assertIsDisplayed()
+            compose.onNodeWithText(compose.activity.getString(R.string.hook_installation_warnings, 1)).assertIsDisplayed()
             search.performTextReplacement("REMOTE:WORKER")
             compose.onNodeWithText(worker.processName).assertIsDisplayed()
             val detail = compose.activity.getString(R.string.framework_reload_detail, worker.pid, label(R.string.framework_reload_timed_out))

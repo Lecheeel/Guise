@@ -12,7 +12,6 @@ import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.PendingAppReloads
 import io.github.libxposed.service.HookedTarget
-import io.github.libxposed.service.HotReloadResult
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -271,10 +270,14 @@ object FrameworkClient {
         }
     }
 
-    internal suspend fun reloadForDiagnostics(service: XposedService, target: HookedTarget): HotReloadResult? {
-        val result = requestFrameworkReload(service, target, timeoutMillis = 20_000)
+    internal suspend fun reloadForDiagnostics(
+        service: XposedService,
+        target: HookedTarget,
+        inspectInstallation: Boolean = false,
+    ): FrameworkTargetReload {
+        val result = requestFrameworkReload(service, target, timeoutMillis = 20_000, inspectInstallation = inspectInstallation)
         activityLog.recordReloads(listOf(result.detail()), appsAwaitingRetry = 0)
-        return result.reply.getOrThrow()
+        return result
     }
 
     fun refreshScope() {

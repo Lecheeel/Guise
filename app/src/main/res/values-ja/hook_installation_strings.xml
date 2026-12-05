@@ -1,0 +1,10 @@
+<resources>
+    <string name="hook_installation_title">フックの登録状況</string>
+    <string name="hook_installation_pid">PID %1$d</string>
+    <string name="hook_installation_explanation">選択したプロセスが再読み込み時のインターセプター登録、静的フィールドへの書き込み、警告を報告します。</string>
+    <string name="hook_installation_inspect">再読み込みして確認</string>
+    <string name="hook_installation_interceptors">登録したインターセプター %1$d 件</string>
+    <string name="hook_installation_fields">書き込んだ静的フィールド %1$d 件</string>
+    <string name="hook_installation_warnings">再読み込み時の警告 %1$d 件</string>
+    <string name="hook_installation_report_unavailable">今回の再読み込みでは登録状況を確認できませんでした。</string>
+</resources>

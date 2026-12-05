@@ -18,7 +18,8 @@ PACKAGE_METHODS = ("apps.get", "profiles.get", "profiles.put", "profiles.clear",
                    "scope.request", "camera.target", *APP_ACTIONS)
 LIST_METHODS = ("apps.list", "profiles.list", "profiles.options", "scope.list")
 SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put", "device.get", "device.put", "device.scopes")
-RELOAD_METHODS = ("reload.targets", "reload.request")
+RELOAD_PID_METHODS = ("reload.request", "reload.inspect")
+RELOAD_METHODS = ("reload.targets", *RELOAD_PID_METHODS)
 REPLAY_METHODS = ("replay.get", "replay.start", "replay.stop")
 CAMERA_MEDIA_METHODS = ("camera.image", "camera.video")
 CAMERA_METHODS = ("camera.get", "camera.start", "camera.stop", "camera.pattern", "camera.clear-target", *CAMERA_MEDIA_METHODS)
@@ -131,8 +132,8 @@ def main():
         parser.error("Specify --scope for settings.scope.put")
     if (args.method == "device.put") != bool(args.device):
         parser.error("Specify --device for device.put")
-    if (args.method == "reload.request") != (args.pid is not None) or (args.pid is not None and args.pid <= 0):
-        parser.error("Specify a positive --pid for reload.request")
+    if (args.method in RELOAD_PID_METHODS) != (args.pid is not None) or (args.pid is not None and args.pid <= 0):
+        parser.error("Specify a positive --pid for reload.request or reload.inspect")
     if (args.method in ("replay.start", "replay.stop")) != bool(args.record):
         parser.error("Specify --record for replay.start or replay.stop")
     if (args.method in CAMERA_MEDIA_METHODS) != bool(args.media):
@@ -164,8 +165,9 @@ def main():
         print(f"Guise Debug: {error}", file=sys.stderr)
         return 1
     print(json.dumps(response, ensure_ascii=False, indent=2))
-    if args.method == "reload.request" and response["ok"]:
-        return 0 if response["result"]["status"] == "SUCCEEDED" else 1
+    if args.method in RELOAD_PID_METHODS and response["ok"]:
+        result = response["result"]
+        return 0 if result["status"] == "SUCCEEDED" and (args.method == "reload.request" or result.get("installation") is not None) else 1
     return 0 if response["ok"] else 1
 
 

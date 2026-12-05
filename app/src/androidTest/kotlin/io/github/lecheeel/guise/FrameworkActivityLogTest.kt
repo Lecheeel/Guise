@@ -9,6 +9,7 @@ import io.github.lecheeel.guise.client.FrameworkReloadDetail
 import io.github.lecheeel.guise.client.FrameworkReloadOutcome
 import io.github.lecheeel.guise.client.FrameworkWork
 import io.github.lecheeel.guise.client.writeFrameworkReport
+import io.github.lecheeel.guise.hook.diagnostics.HookInstallationReport
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -43,14 +44,17 @@ class FrameworkActivityLogTest {
             FrameworkReloadDetail("com.example.fixture:worker", 78001, FrameworkReloadOutcome.TIMED_OUT),
             FrameworkReloadDetail("com.example.fixture:remote", 78002, FrameworkReloadOutcome.REQUEST_FAILED),
         )
+        val audited = FrameworkReloadDetail(
+            "com.example.inspected", 78003, FrameworkReloadOutcome.SUCCEEDED, HookInstallationReport(6, 2, 1),
+        )
         val successes = (1..13).map { FrameworkReloadDetail("com.example.fixture$it", it, FrameworkReloadOutcome.SUCCEEDED) }
-        log.recordReloads(successes + failures, appsAwaitingRetry = 0)
+        log.recordReloads(successes + failures + audited, appsAwaitingRetry = 0)
         val events = withTimeout(5_000) { log.events.first { it.size == 2 } }
         val latest = events.first()
-        assertEquals(13, latest.count)
+        assertEquals(14, latest.count)
         assertEquals(0, latest.remaining)
-        assertEquals(3, latest.omittedReloadDetails)
-        assertEquals(failures + successes.take(10), latest.reloadDetails)
+        assertEquals(4, latest.omittedReloadDetails)
+        assertEquals(failures + audited + successes.take(9), latest.reloadDetails)
         assertTrue(latest.isProblem)
         assertFalse(events.last().isProblem)
         assertTrue(events.last().reloadDetails.isEmpty())

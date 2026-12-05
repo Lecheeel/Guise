@@ -25,6 +25,7 @@ import io.github.lecheeel.guise.ui.screen.launch.AttributionDetailRoute
 import io.github.lecheeel.guise.ui.screen.launch.AttributionsRoute
 import io.github.lecheeel.guise.ui.screen.launch.EnvironmentRoute
 import io.github.lecheeel.guise.ui.screen.launch.FrameworkDiagnosticsRoute
+import io.github.lecheeel.guise.ui.screen.launch.HookInstallationRoute
 import io.github.lecheeel.guise.ui.screen.launch.MainScreen
 import io.github.lecheeel.guise.ui.screen.launch.ProfileBackupRoute
 import io.github.lecheeel.guise.ui.screen.launch.SettingsRoute
@@ -58,6 +59,7 @@ import kotlinx.serialization.Serializable
 @Serializable internal data class AttributionDestination(val id: String)
 @Serializable internal data object ProfileBackupDestination
 @Serializable internal data object FrameworkDiagnosticsDestination
+@Serializable internal data class HookInstallationDestination(val pid: Int, val uid: Int, val processName: String)
 @Serializable internal data object UpdatesDestination
 @Serializable internal data object VirtualCameraDestination
 @Serializable internal data object EnvironmentDestination
@@ -132,6 +134,7 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         composable<AttributionDestination> { AttributionDetailRoute(it.toRoute<AttributionDestination>().id) }
         composable<ProfileBackupDestination> { ProfileBackupRoute() }
         composable<FrameworkDiagnosticsDestination> { FrameworkDiagnosticsRoute() }
+        composable<HookInstallationDestination> { HookInstallationRoute(it) }
         composable<UpdatesDestination> { UpdatesRoute() }
         composable<VirtualCameraDestination> { VirtualCameraRoute() }
         composable<EnvironmentDestination> { EnvironmentRoute() }

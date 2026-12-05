@@ -37,7 +37,7 @@ internal data class FrameworkEvent(
 ) {
     val isProblem: Boolean get() = remaining > 0 || when (kind) {
         FrameworkEventKind.PROFILE_SYNC_FAILED, FrameworkEventKind.RELOAD_FAILED, FrameworkEventKind.SCOPE_FAILED -> true
-        FrameworkEventKind.RELOAD_RESULT -> reloadDetails.any { it.outcome.needsRetry }
+        FrameworkEventKind.RELOAD_RESULT -> reloadDetails.any { it.isProblem }
         else -> false
     }
 }
@@ -79,7 +79,7 @@ internal class FrameworkActivityLog(preferences: () -> SharedPreferences) {
 
     fun recordReloads(details: List<FrameworkReloadDetail>, appsAwaitingRetry: Int) {
         if (details.isEmpty()) return
-        val recorded = details.sortedByDescending { it.outcome.needsRetry }.take(RELOAD_DETAIL_LIMIT)
+        val recorded = details.sortedByDescending { it.isProblem }.take(RELOAD_DETAIL_LIMIT)
         enqueue(FrameworkEvent(
             timeMillis = System.currentTimeMillis(),
             kind = FrameworkEventKind.RELOAD_RESULT,

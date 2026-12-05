@@ -53,9 +53,12 @@ internal fun FrameworkActivityRow(
                 ListItem(
                     content = { Text(target.processName) },
                     supportingContent = {
-                        Text(
-                            stringResource(R.string.framework_reload_detail, target.pid, stringResource(target.outcome.label)),
-                        )
+                        Column {
+                            Text(
+                                stringResource(R.string.framework_reload_detail, target.pid, stringResource(target.outcome.label)),
+                            )
+                            target.installation?.let { HookInstallationCounts(it) }
+                        }
                     },
                     modifier = Modifier.padding(start = 16.dp),
                 )
@@ -70,7 +73,7 @@ internal fun FrameworkActivityRow(
     }
 }
 
-private val FrameworkReloadOutcome.label: Int get() = when (this) {
+internal val FrameworkReloadOutcome.label: Int get() = when (this) {
     FrameworkReloadOutcome.SUCCEEDED -> R.string.framework_reload_succeeded
     FrameworkReloadOutcome.FAILED -> R.string.framework_reload_failed
     FrameworkReloadOutcome.UNSUPPORTED -> R.string.framework_reload_unsupported

@@ -1,6 +1,9 @@
 package io.github.lecheeel.guise.client
 
+import android.os.Bundle
 import android.util.Log
+import io.github.lecheeel.guise.hook.diagnostics.HookInstallationReply
+import io.github.lecheeel.guise.hook.diagnostics.HookInstallationReport
 import io.github.libxposed.service.HookedTarget
 import io.github.libxposed.service.HotReloadResult
 import io.github.libxposed.service.XposedService
@@ -17,11 +20,22 @@ internal enum class FrameworkReloadOutcome {
 }
 
 @Serializable
-internal data class FrameworkReloadDetail(val processName: String, val pid: Int, val outcome: FrameworkReloadOutcome) {
+internal data class FrameworkReloadDetail(
+    val processName: String,
+    val pid: Int,
+    val outcome: FrameworkReloadOutcome,
+    val installation: HookInstallationReport? = null,
+) {
+    val isProblem: Boolean get() = outcome.needsRetry || (installation?.warnings ?: 0) > 0
+
     fun matches(query: String): Boolean = processName.contains(query, ignoreCase = true) || pid.toString() == query
 }
 
-internal data class FrameworkTargetReload(val target: HookedTarget, val reply: Result<HotReloadResult?>) {
+internal data class FrameworkTargetReload(
+    val target: HookedTarget,
+    val reply: Result<HotReloadResult?>,
+    val installation: HookInstallationReport? = null,
+) {
     val outcome: FrameworkReloadOutcome = when {
         reply.isFailure -> FrameworkReloadOutcome.REQUEST_FAILED
         else -> when (reply.getOrNull()?.status()) {
@@ -34,14 +48,21 @@ internal data class FrameworkTargetReload(val target: HookedTarget, val reply: R
         }
     }
 
-    fun detail() = FrameworkReloadDetail(target.processName.take(256), target.pid, outcome)
+    fun detail() = FrameworkReloadDetail(target.processName.take(256), target.pid, outcome, installation)
 }
 
-internal suspend fun requestFrameworkReload(service: XposedService, target: HookedTarget, timeoutMillis: Long): FrameworkTargetReload {
+internal suspend fun requestFrameworkReload(
+    service: XposedService,
+    target: HookedTarget,
+    timeoutMillis: Long,
+    inspectInstallation: Boolean = false,
+): FrameworkTargetReload {
+    val receiver = if (inspectInstallation) HookInstallationReply(target.uid, target.pid) else null
+    val extras = receiver?.let { Bundle().apply { putBinder(HookInstallationReply.EXTRA_REPLY, it) } }
     val reply: Result<HotReloadResult?> = try {
         Result.success(withTimeoutOrNull(timeoutMillis) {
             val deferred = CompletableDeferred<HotReloadResult>()
-            service.hotReloadModule(target, null) { _, result -> deferred.complete(result) }
+            service.hotReloadModule(target, extras) { _, result -> deferred.complete(result) }
             deferred.await()
         })
     } catch (error: CancellationException) {
@@ -50,5 +71,6 @@ internal suspend fun requestFrameworkReload(service: XposedService, target: Hook
         Log.w("GuiseService", "Could not request profile reload for ${target.processName}", error)
         Result.failure(error)
     }
-    return FrameworkTargetReload(target, reply)
+    val installation = receiver?.report?.takeIf { reply.getOrNull()?.status() == HotReloadResult.Status.SUCCEEDED }
+    return FrameworkTargetReload(target, reply, installation)
 }

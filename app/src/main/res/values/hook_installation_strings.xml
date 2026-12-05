@@ -1,0 +1,10 @@
+<resources>
+    <string name="hook_installation_title">Hook installation</string>
+    <string name="hook_installation_pid">PID %1$d</string>
+    <string name="hook_installation_explanation">The selected process reports interceptor registrations, static field writes, and warnings during the reload.</string>
+    <string name="hook_installation_inspect">Reload and inspect</string>
+    <string name="hook_installation_interceptors">Interceptors registered: %1$d</string>
+    <string name="hook_installation_fields">Static fields written: %1$d</string>
+    <string name="hook_installation_warnings">Warnings during reload: %1$d</string>
+    <string name="hook_installation_report_unavailable">Installation statistics are unavailable for this reload.</string>
+</resources>

@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
@@ -45,6 +47,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -65,6 +68,8 @@ import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.client.ProfileSyncPhase
 import io.github.lecheeel.guise.client.writeFrameworkReport
 import io.github.lecheeel.guise.hook.ModuleStatus
+import io.github.lecheeel.guise.ui.HookInstallationDestination
+import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.LocalShowMessage
 import io.github.lecheeel.guise.ui.compontent.ArrowBackButton
 import io.github.libxposed.service.HookedTarget
@@ -91,6 +96,7 @@ private data class FrameworkRead(val service: XposedService, val inspection: Fra
 @Composable
 internal fun FrameworkDiagnosticsRoute(reader: FrameworkDiagnosticsReader = koinInject()) {
     val connected by ModuleStatus.serviceState.collectAsStateWithLifecycle()
+    val nav = LocalNavHostController.current
     val work by reader.work.collectAsStateWithLifecycle(FrameworkWork())
     val activity by reader.activity.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
@@ -208,6 +214,9 @@ internal fun FrameworkDiagnosticsRoute(reader: FrameworkDiagnosticsReader = koin
                 onRetry = ::retryProfiles,
                 retryingScopes = retryingScopes,
                 onRetryScopes = ::retryScopes,
+                onProcessSelected = { process ->
+                    nav.navigate(HookInstallationDestination(process.pid, process.uid, process.processName)) { launchSingleTop = true }
+                },
                 modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
             )
         }
@@ -224,6 +233,7 @@ private fun DiagnosticsList(
     onRetry: () -> Unit,
     retryingScopes: Boolean,
     onRetryScopes: () -> Unit,
+    onProcessSelected: (FrameworkProcess) -> Unit,
     modifier: Modifier,
 ) {
     val diagnostics = inspection?.diagnostics
@@ -257,7 +267,7 @@ private fun DiagnosticsList(
         if (tab == DiagnosticsTab.ACTIVITY) {
             activity.filter { event ->
                 (!problemsOnly || event.isProblem) && (search.isEmpty() || event.reloadDetails.any {
-                    it.matches(search) && (!problemsOnly || it.outcome.needsRetry)
+                    it.matches(search) && (!problemsOnly || it.isProblem)
                 })
             }
         } else emptyList()
@@ -302,7 +312,7 @@ private fun DiagnosticsList(
         }
         when (tab) {
             DiagnosticsTab.PROCESSES -> {
-                items(processes, key = { it.pid }) { target -> ProcessRow(target) }
+                items(processes, key = { it.pid }) { target -> ProcessRow(target) { onProcessSelected(target) } }
                 if (diagnostics != null && processes.isEmpty()) item { EmptyDiagnostics() }
             }
             DiagnosticsTab.SCOPES -> {
@@ -331,7 +341,7 @@ private fun DiagnosticsList(
                 items(entries) { event ->
                     val key = "${event.timeMillis}:${event.reloadDetails.hashCode()}"
                     val details = remember(event, problemsOnly, search) {
-                        event.reloadDetails.filter { it.matches(search) && (!problemsOnly || it.outcome.needsRetry) }
+                        event.reloadDetails.filter { it.matches(search) && (!problemsOnly || it.isProblem) }
                     }
                     val expanded = search.isNotEmpty() || expandedActivity == key
                     FrameworkActivityRow(event, dateFormat.format(Date(event.timeMillis)), details, expanded,
@@ -429,7 +439,7 @@ internal fun FrameworkRecoveryAction(work: FrameworkWork, retrying: Boolean, onR
 }
 
 @Composable
-private fun ProcessRow(target: FrameworkProcess) {
+private fun ProcessRow(target: FrameworkProcess, onClick: () -> Unit) {
     val state = when (target.state) {
         HookedTarget.State.UP_TO_DATE -> R.string.framework_target_current
         HookedTarget.State.STALE -> R.string.framework_target_stale
@@ -441,6 +451,8 @@ private fun ProcessRow(target: FrameworkProcess) {
         supportingContent = {
             Text(stringResource(R.string.framework_target_detail, target.pid, target.versionCode, stringResource(state)))
         },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }
 

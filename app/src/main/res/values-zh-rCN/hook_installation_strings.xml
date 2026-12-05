@@ -1,0 +1,10 @@
+<resources>
+    <string name="hook_installation_title">Hook 安装诊断</string>
+    <string name="hook_installation_pid">进程 ID %1$d</string>
+    <string name="hook_installation_explanation">查看该进程在本次热重载中注册的拦截器、写入的静态字段和出现的警告。</string>
+    <string name="hook_installation_inspect">热重载并检查</string>
+    <string name="hook_installation_interceptors">已注册拦截器 %1$d 个</string>
+    <string name="hook_installation_fields">已写入静态字段 %1$d 个</string>
+    <string name="hook_installation_warnings">本次热重载警告 %1$d 条</string>
+    <string name="hook_installation_report_unavailable">本次热重载的安装统计不可用。</string>
+</resources>
