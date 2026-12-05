@@ -203,7 +203,12 @@
     <string name="template_preset_utc_detail">アプリの既定のタイムゾーンを UTC に設定します。</string>
     <string name="device_catalog_title">機種プリセット</string>
     <string name="device_catalog_preview">機種プリセットのプレビュー</string>
-    <string name="device_catalog_select_fields">適用する項目を選択してください。設定済みの項目は初期状態で未選択です。</string>
+    <string name="system_profile_select_fields">適用する項目を選択してください。設定済みの項目は初期状態で未選択です。</string>
+    <string name="system_profile_draft_unavailable">下書きを読み込めません。前の画面に戻ってプレビューを開き直してください。</string>
+    <string name="build_fingerprint_import">ビルドフィンガープリントをインポート</string>
+    <string name="build_fingerprint_input">ビルドフィンガープリント</string>
+    <string name="build_fingerprint_use_device">この端末のフィンガープリントを使う</string>
+    <string name="build_fingerprint_invalid">完全な Android ビルドフィンガープリントを入力してください。</string>
     <string name="device_catalog_search">型番、製品名、コードネームで検索</string>
     <string name="device_catalog_brand_title">販売ブランドを選択</string>
     <string name="device_catalog_brand_search">販売ブランドを検索</string>

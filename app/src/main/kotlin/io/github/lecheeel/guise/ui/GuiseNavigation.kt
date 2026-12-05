@@ -35,6 +35,7 @@ import io.github.lecheeel.guise.ui.screen.launch.home.HomeRoute
 import io.github.lecheeel.guise.ui.screen.profile.AppProfileReviseRoute
 import io.github.lecheeel.guise.ui.screen.profile.DefaultProfileRoute
 import io.github.lecheeel.guise.ui.screen.profile.DeviceProfileRoute
+import io.github.lecheeel.guise.ui.screen.profile.editor.BuildFingerprintImportRoute
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceCatalogBrandsRoute
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceCatalogPreviewRoute
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceCatalogRoute
@@ -70,6 +71,7 @@ import kotlinx.serialization.Serializable
 @Serializable internal data object DeviceCatalogDestination
 @Serializable internal data class DeviceCatalogBrandsDestination(val selected: String? = null)
 @Serializable internal data class DeviceCatalogPreviewDestination(val deviceId: Long)
+@Serializable internal data object BuildFingerprintImportDestination
 @Serializable internal data class ProfileTemplatesDestination(val device: Boolean, val standalone: Boolean = false)
 @Serializable internal data class ProfileTemplatePreviewDestination(val id: String, val builtIn: Boolean)
 @Serializable internal data class ProfileTemplateReviseDestination(val id: String)
@@ -143,6 +145,7 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         composable<DeviceCatalogDestination> { DeviceCatalogRoute(it) }
         composable<DeviceCatalogBrandsDestination> { DeviceCatalogBrandsRoute(it.toRoute<DeviceCatalogBrandsDestination>().selected) }
         composable<DeviceCatalogPreviewDestination> { DeviceCatalogPreviewRoute(it, it.toRoute<DeviceCatalogPreviewDestination>().deviceId) }
+        composable<BuildFingerprintImportDestination> { BuildFingerprintImportRoute(it) }
         composable<ProfileTemplatesDestination> { ProfileTemplatesRoute(it) }
         composable<ProfileTemplatePreviewDestination> { ProfileTemplatePreviewRoute(it) }
         composable<ProfileTemplateReviseDestination> { ProfileTemplateReviseRoute(it) }

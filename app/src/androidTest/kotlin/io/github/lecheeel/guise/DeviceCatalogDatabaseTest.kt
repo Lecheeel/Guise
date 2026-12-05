@@ -7,8 +7,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
-import io.github.lecheeel.guise.ui.screen.profile.editor.DevicePresetChanges
-import io.github.lecheeel.guise.ui.screen.profile.editor.applyDevicePresetSelection
+import io.github.lecheeel.guise.ui.screen.profile.editor.SystemProfileChanges
+import io.github.lecheeel.guise.ui.screen.profile.editor.applySystemProfileSelection
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,12 +34,12 @@ class DeviceCatalogDatabaseTest {
             properties = PropertiesProfile(model = "Manual model", brand = "Manual brand", manufacturer = null, product = "Manual product"),
             fontScale = 1.25f,
         )
-        val changes = DevicePresetChanges(draft, k50.applyTo(draft))
+        val changes = SystemProfileChanges(draft, k50.applyTo(draft))
         val maker = Build.MANUFACTURER.takeIf { Build.MODEL == k50.model && Build.DEVICE == k50.codename && it.isNotBlank() }
         assertEquals(draft.copy(properties = draft.properties.copy(device = "rubens", manufacturer = maker)),
-            applyDevicePresetSelection(draft, changes.selection(changes.defaultSelection)))
+            applySystemProfileSelection(draft, changes.selection(changes.defaultSelection)))
         assertEquals(draft.copy(properties = draft.properties.copy(model = k50.model)),
-            applyDevicePresetSelection(draft, changes.selection(intArrayOf(R.string.model))))
+            applySystemProfileSelection(draft, changes.selection(intArrayOf(R.string.model))))
 
         val samsung = catalog.search("Samsung", "ＳＭ－Ｓ９２８Ｂ", 0).devices.first()
         assertEquals("SM-S928B", samsung.model)

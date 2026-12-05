@@ -77,7 +77,7 @@ class DeviceCatalogEditorTest {
             profileField(R.string.device).assertIsOff()
 
             compose.activityRule.scenario.recreate()
-            awaitText(label(R.string.device_catalog_select_fields))
+            awaitText(label(R.string.system_profile_select_fields))
             profileField(R.string.model).assertIsOn()
             profileField(R.string.device).assertIsOff()
 
@@ -121,7 +121,7 @@ class DeviceCatalogEditorTest {
         val row = samsungRow()
         awaitText(row)
         compose.onNodeWithText(row).performClick()
-        awaitText(label(R.string.device_catalog_select_fields))
+        awaitText(label(R.string.system_profile_select_fields))
     }
 
     private fun profileField(label: Int) = compose.onNode(hasText(this.label(label)) and isToggleable())

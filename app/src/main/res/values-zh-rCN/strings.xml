@@ -203,7 +203,12 @@
     <string name="template_preset_utc_detail">将应用默认时区设为 UTC。</string>
     <string name="device_catalog_title">机型预设</string>
     <string name="device_catalog_preview">预览机型预设</string>
-    <string name="device_catalog_select_fields">选择要应用的字段。已有值的字段默认不勾选。</string>
+    <string name="system_profile_select_fields">选择要应用的字段。已有值的字段默认不勾选。</string>
+    <string name="system_profile_draft_unavailable">草稿不可用。请返回并重新打开预览。</string>
+    <string name="build_fingerprint_import">从构建指纹导入</string>
+    <string name="build_fingerprint_input">构建指纹</string>
+    <string name="build_fingerprint_use_device">使用本机指纹</string>
+    <string name="build_fingerprint_invalid">请输入完整的 Android 构建指纹。</string>
     <string name="device_catalog_search">搜索机型代码、名称或设备代号</string>
     <string name="device_catalog_brand_title">选择零售品牌</string>
     <string name="device_catalog_brand_search">搜索零售品牌</string>

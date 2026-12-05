@@ -78,6 +78,7 @@ internal val PropertiesReviseItems = listOf(
         value = { properties.fingerprint },
         onValueChange = { properties { copy(fingerprint = it) } }
     ),
+    ProfileReviseEditor.FingerprintImport,
     ProfileReviseEditor.Text(
         title = R.string.profile_custom_properties,
         value = { properties.customProperties.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) } },

@@ -77,6 +77,7 @@ import androidx.navigation.NavBackStackEntry
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfilesPlaceholderRepo
+import io.github.lecheeel.guise.ui.BuildFingerprintImportDestination
 import io.github.lecheeel.guise.ui.DeviceCatalogDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.LocalSnackBarHostState
@@ -111,11 +112,11 @@ internal fun ProfileRevise(
         }
     }
     if (entry != null) {
-        val catalogResult by entry.savedStateHandle.getStateFlow<String?>(DEVICE_CATALOG_RESULT, null).collectAsStateWithLifecycle()
-        LaunchedEffect(catalogResult) {
-            catalogResult?.let { result ->
-                state.update(applyDevicePresetSelection(state.profilesState.value, Profiles.fromJsonStr(result)))
-                entry.savedStateHandle.set<String?>(DEVICE_CATALOG_RESULT, null)
+        val selection by entry.savedStateHandle.getStateFlow<String?>(SYSTEM_PROFILE_SELECTION, null).collectAsStateWithLifecycle()
+        LaunchedEffect(selection) {
+            selection?.let { result ->
+                state.update(applySystemProfileSelection(state.profilesState.value, Profiles.fromJsonStr(result)))
+                entry.savedStateHandle.set<String?>(SYSTEM_PROFILE_SELECTION, null)
             }
         }
     }
@@ -273,11 +274,16 @@ internal fun ProfileRevise(
         }
     }
     when (val editor = state.editor) {
-        ProfileReviseEditor.DevicePreset -> LaunchedEffect(entry, state) {
+        ProfileReviseEditor.DevicePreset, ProfileReviseEditor.FingerprintImport -> LaunchedEffect(entry, editor) {
             if (entry != null && nav.currentBackStackEntry == entry) {
-                nav.navigate(DeviceCatalogDestination) { launchSingleTop = true }
-                nav.currentBackStackEntry?.savedStateHandle?.set(DEVICE_CATALOG_DRAFT, state.profilesState.value.toJsonStr())
+                val draft = state.profilesState.value.toJsonStr()
                 state.editNone()
+                if (editor == ProfileReviseEditor.DevicePreset) {
+                    nav.navigate(DeviceCatalogDestination) { launchSingleTop = true }
+                } else {
+                    nav.navigate(BuildFingerprintImportDestination) { launchSingleTop = true }
+                }
+                nav.currentBackStackEntry?.savedStateHandle?.set(SYSTEM_PROFILE_DRAFT, draft)
             }
         }
         ProfileReviseEditor.CarrierPreset, ProfileReviseEditor.SimPhoneNumber -> ModalBottomSheet(

@@ -56,8 +56,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-internal const val DEVICE_CATALOG_DRAFT = "deviceCatalogDraft"
-internal const val DEVICE_CATALOG_RESULT = "deviceCatalogResult"
 private const val BRAND_RESULT = "deviceCatalogBrand"
 
 @Composable

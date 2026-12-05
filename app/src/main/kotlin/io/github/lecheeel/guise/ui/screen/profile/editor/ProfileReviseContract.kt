@@ -24,6 +24,7 @@ sealed class ProfileReviseEditor(@get:StringRes val title: Int) : ProfileReviseC
     data object None : ProfileReviseEditor(0)
     data object CarrierPreset : ProfileReviseEditor(R.string.profile_carrier_preset)
     data object DevicePreset : ProfileReviseEditor(R.string.device_catalog_title)
+    data object FingerprintImport : ProfileReviseEditor(R.string.build_fingerprint_import)
 
     sealed class Editor<T>(@StringRes title: Int) : ProfileReviseEditor(title) {
         abstract val value: Profiles.() -> T?
