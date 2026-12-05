@@ -46,7 +46,10 @@ class ProfileFieldIndexTest {
             simPresent = false,
             disableCellLocation = true,
             allowScreenshots = false,
-            properties = PropertiesProfile(androidRelease = "15", board = "board", hardware = "hardware"),
+            properties = PropertiesProfile(
+                androidRelease = "15", board = "board", hardware = "hardware",
+                buildId = "BUILD-123", displayId = "My display",
+            ),
         )
         val indexed = appGroups.map { group ->
             val header = group.filterIsInstance<ProfileReviseHeader>().single()
@@ -79,6 +82,20 @@ class ProfileFieldIndexTest {
             listOf(R.string.build_hardware),
             matching(resources.getString(R.string.build_hardware), configuredOnly = true),
         )
+        assertEquals(
+            listOf(R.string.android_build_id),
+            matching(resources.getString(R.string.android_build_id), configuredOnly = true),
+        )
+        assertEquals(
+            listOf(R.string.build_display_id),
+            matching(resources.getString(R.string.build_display_id), configuredOnly = true),
+        )
+        val buildIdEditor = appEditors.filterIsInstance<ProfileReviseEditor.Editor<*>>().single { it.title == R.string.android_build_id }
+        val previousDraft = HookProfiles(properties = PropertiesProfile(displayId = "Keep my display"))
+        assertEquals(
+            previousDraft.copy(properties = previousDraft.properties.copy(buildId = "BUILD-123")),
+            listOf(buildIdEditor).applyTemplate(previousDraft, configured),
+        )
         assertFalse(R.string.profile_carrier_preset in matching("", configuredOnly = true))
         assertEquals(
             setOf(
@@ -86,6 +103,8 @@ class ProfileFieldIndexTest {
                 R.string.profile_sim_present,
                 R.string.profile_hide_cell,
                 R.string.profile_allow_screenshots,
+                R.string.android_build_id,
+                R.string.build_display_id,
                 R.string.android_release_string,
                 R.string.build_board,
                 R.string.build_hardware,

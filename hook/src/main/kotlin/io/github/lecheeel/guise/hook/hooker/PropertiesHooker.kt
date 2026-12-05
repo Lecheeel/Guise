@@ -14,6 +14,7 @@ internal class PropertiesHooker(private val runtime: HookRuntime, private val pr
             Triple("DEVICE", "ro.product.device", profile.device),
             Triple("BOARD", "ro.product.board", profile.board),
             Triple("HARDWARE", "ro.hardware", profile.hardware),
+            Triple("ID", "ro.build.id", profile.buildId),
             Triple("DISPLAY", "ro.build.display.id", profile.displayId),
             Triple("FINGERPRINT", "ro.build.fingerprint", profile.fingerprint),
         )

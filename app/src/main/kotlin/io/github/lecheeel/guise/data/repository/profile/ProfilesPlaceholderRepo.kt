@@ -16,6 +16,7 @@ internal object ProfilesPlaceholderRepo {
             model = Build.MODEL,
             product = Build.PRODUCT,
             device = Build.DEVICE,
+            buildId = Build.ID,
             displayId = Build.DISPLAY,
             fingerprint = Build.FINGERPRINT,
             characteristics = SystemProperties.get("ro.build.characteristics"),

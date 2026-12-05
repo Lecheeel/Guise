@@ -11,7 +11,8 @@
     <string name="language">语言</string>
     <string name="night_mode">夜间模式</string>
     <string name="product">产品</string>
-    <string name="build_display_id">构建ID</string>
+    <string name="android_build_id">Android 构建 ID</string>
+    <string name="build_display_id">构建显示 ID</string>
     <string name="android_release_string">Android RELEASE 字符串</string>
     <string name="build_board">Build 主板</string>
     <string name="build_hardware">Build 硬件</string>

@@ -18,7 +18,8 @@ data class PropertiesProfile(
 
     val characteristics: String? = null,
 
-    val customProperties: Map<String, String> = emptyMap()
+    val customProperties: Map<String, String> = emptyMap(),
+    val buildId: String? = null,
 ) : Profile {
 
     override val isAvailable: Boolean get() = this != Empty

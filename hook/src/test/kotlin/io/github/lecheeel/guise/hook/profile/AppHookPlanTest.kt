@@ -41,6 +41,17 @@ class AppHookPlanTest {
     }
 
     @Test
+    fun buildIdAndDisplayIdRoundTripIndependently() {
+        val legacy = HookProfiles.fromJsonStr("""{"properties":{"displayId":"Original display"}}""")
+        assertEquals(PropertiesProfile(displayId = "Original display"), legacy.properties)
+        val updated = legacy.copy(properties = legacy.properties.copy(buildId = "BUILD-123"))
+        assertEquals(updated, HookProfiles.fromJsonStr(updated.toJsonStr()))
+        val idOnly = HookProfiles(properties = PropertiesProfile(buildId = "BUILD-123"))
+        assertEquals(listOf(AppHookFeature.PROPERTIES), idOnly.activeAppHooks())
+        assertEquals(idOnly, HookProfiles.fromJsonStr(idOnly.toJsonStr()))
+    }
+
+    @Test
     fun languageInstallsProcessDefaultsAndPreservesLegacyLocaleIdentifiers() {
         assertEquals(
             listOf(AppHookFeature.LOCALE, AppHookFeature.RESOURCES),

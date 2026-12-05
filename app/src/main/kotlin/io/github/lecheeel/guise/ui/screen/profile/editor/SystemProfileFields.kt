@@ -49,6 +49,11 @@ internal val PropertiesReviseItems = listOf(
         onSelectedChange = { properties { copy(characteristics = it.value) } },
     ),
     ProfileReviseEditor.Text(
+        title = R.string.android_build_id,
+        value = { properties.buildId },
+        onValueChange = { properties { copy(buildId = it) } },
+    ),
+    ProfileReviseEditor.Text(
         title = R.string.build_display_id,
         value = { properties.displayId },
         onValueChange = { properties { copy(displayId = it) } }
