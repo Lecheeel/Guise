@@ -10,6 +10,20 @@ class AppHookPlanTest {
     fun emptyAndSingleFeatureProfilesAvoidUnrelatedHooks() {
         assertEquals(emptyList<AppHookFeature>(), HookProfiles(packageName = "example.app").activeAppHooks())
         assertEquals(listOf(AppHookFeature.PROPERTIES), HookProfiles(properties = PropertiesProfile(model = "Example")).activeAppHooks())
+        assertEquals(
+            listOf(AppHookFeature.PROPERTIES),
+            HookProfiles(properties = PropertiesProfile(androidRelease = "15")).activeAppHooks(),
+        )
+        assertEquals(
+            null,
+            HookProfiles.fromJsonStr("""{"properties":{"model":"Legacy"}}""").properties.androidRelease,
+        )
+        val releaseProfile = HookProfiles(properties = PropertiesProfile(androidRelease = "15"))
+        assertEquals("15", HookProfiles.fromJsonStr(releaseProfile.toJsonStr()).properties.androidRelease)
+        val hardwareProfile = HookProfiles(properties = PropertiesProfile(board = "board", hardware = "hardware"))
+        val decodedHardwareProfile = HookProfiles.fromJsonStr(hardwareProfile.toJsonStr()).properties
+        assertEquals("board", decodedHardwareProfile.board)
+        assertEquals("hardware", decodedHardwareProfile.hardware)
         assertEquals(listOf(AppHookFeature.PACKAGE_VERSION), HookProfiles(versionCode = 0).activeAppHooks())
         assertEquals(listOf(AppHookFeature.RESOURCES), HookProfiles(nightMode = false).activeAppHooks())
         assertEquals(listOf(AppHookFeature.BATTERY), HookProfiles(batteryLevel = 0).activeAppHooks())

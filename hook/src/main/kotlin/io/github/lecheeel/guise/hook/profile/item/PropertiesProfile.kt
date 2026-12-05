@@ -12,6 +12,9 @@ data class PropertiesProfile(
     val device: String? = null,
     val displayId: String? = null,
     val fingerprint: String? = null,
+    val androidRelease: String? = null,
+    val board: String? = null,
+    val hardware: String? = null,
 
     val characteristics: String? = null,
 

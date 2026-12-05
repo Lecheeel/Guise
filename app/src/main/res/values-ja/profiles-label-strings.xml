@@ -13,6 +13,9 @@
     <string name="night_mode">ダークモード</string>
     <string name="product">製品名</string>
     <string name="build_display_id">ビルド ID</string>
+    <string name="android_release_string">Android RELEASE 文字列</string>
+    <string name="build_board">Build ボード</string>
+    <string name="build_hardware">Build ハードウェア</string>
     <string name="font_scale">文字サイズの倍率</string>
     <string name="resource_configuration">リソース設定</string>
     <string name="longitude">経度</string>

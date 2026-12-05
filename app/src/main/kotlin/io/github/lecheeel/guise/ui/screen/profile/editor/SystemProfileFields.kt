@@ -50,6 +50,21 @@ internal val PropertiesReviseItems = listOf(
         onValueChange = { properties { copy(displayId = it) } }
     ),
     ProfileReviseEditor.Text(
+        title = R.string.android_release_string,
+        value = { properties.androidRelease },
+        onValueChange = { properties { copy(androidRelease = it) } },
+    ),
+    ProfileReviseEditor.Text(
+        title = R.string.build_board,
+        value = { properties.board },
+        onValueChange = { properties { copy(board = it) } },
+    ),
+    ProfileReviseEditor.Text(
+        title = R.string.build_hardware,
+        value = { properties.hardware },
+        onValueChange = { properties { copy(hardware = it) } },
+    ),
+    ProfileReviseEditor.Text(
         title = R.string.fingerprint,
         value = { properties.fingerprint },
         onValueChange = { properties { copy(fingerprint = it) } }

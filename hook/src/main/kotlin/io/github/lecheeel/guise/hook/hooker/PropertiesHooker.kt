@@ -12,14 +12,18 @@ internal class PropertiesHooker(private val runtime: HookRuntime, private val pr
             Triple("MODEL", "ro.product.model", profile.model),
             Triple("PRODUCT", "ro.product.name", profile.product),
             Triple("DEVICE", "ro.product.device", profile.device),
+            Triple("BOARD", "ro.product.board", profile.board),
+            Triple("HARDWARE", "ro.hardware", profile.hardware),
             Triple("DISPLAY", "ro.build.display.id", profile.displayId),
             Triple("FINGERPRINT", "ro.build.fingerprint", profile.fingerprint),
         )
         values.forEach { (field, _, value) ->
             if (value != null) runtime.setStaticField(Build::class.java, field, value)
         }
+        profile.androidRelease?.let { runtime.setStaticField(Build.VERSION::class.java, "RELEASE", it) }
         val properties = buildMap {
             values.forEach { (_, key, value) -> if (value != null) put(key, value) }
+            profile.androidRelease?.let { put("ro.build.version.release", it) }
             profile.characteristics?.let { put("ro.build.characteristics", it) }
             putAll(profile.customProperties)
         }

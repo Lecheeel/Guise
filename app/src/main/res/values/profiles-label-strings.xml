@@ -14,6 +14,9 @@
     <string name="night_mode">Night Mode</string>
     <string name="product">Product</string>
     <string name="build_display_id">Build ID</string>
+    <string name="android_release_string">Android release string</string>
+    <string name="build_board">Build board</string>
+    <string name="build_hardware">Build hardware</string>
     <string name="density_dpi" translatable="false">DPI</string>
     <string name="font_scale">Font scale</string>
     <string name="resource_configuration">Resource Configuration</string>

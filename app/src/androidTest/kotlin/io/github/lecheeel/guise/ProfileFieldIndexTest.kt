@@ -2,6 +2,7 @@ package io.github.lecheeel.guise
 
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceCellProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceSystemProfileItems
@@ -32,6 +33,7 @@ class ProfileFieldIndexTest {
             simPresent = false,
             disableCellLocation = true,
             allowScreenshots = false,
+            properties = PropertiesProfile(androidRelease = "15", board = "board", hardware = "hardware"),
         )
         val indexed = appGroups.map { group ->
             val header = group.filterIsInstance<ProfileReviseHeader>().single()
@@ -51,6 +53,18 @@ class ProfileFieldIndexTest {
             listOf(R.string.profile_allow_screenshots),
             matching(resources.getString(R.string.profile_allow_screenshots)),
         )
+        assertEquals(
+            listOf(R.string.android_release_string),
+            matching(resources.getString(R.string.android_release_string), configuredOnly = true),
+        )
+        assertEquals(
+            listOf(R.string.build_board),
+            matching(resources.getString(R.string.build_board), configuredOnly = true),
+        )
+        assertEquals(
+            listOf(R.string.build_hardware),
+            matching(resources.getString(R.string.build_hardware), configuredOnly = true),
+        )
         assertFalse(R.string.profile_carrier_preset in matching("", configuredOnly = true))
         assertEquals(
             setOf(
@@ -58,6 +72,9 @@ class ProfileFieldIndexTest {
                 R.string.profile_sim_present,
                 R.string.profile_hide_cell,
                 R.string.profile_allow_screenshots,
+                R.string.android_release_string,
+                R.string.build_board,
+                R.string.build_hardware,
             ),
             matching("", configuredOnly = true).toSet(),
         )
