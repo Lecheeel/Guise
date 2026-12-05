@@ -91,6 +91,7 @@ internal class DeviceProfileSource(
         private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> requestRefresh(notified = true) }
         private var preferences: SharedPreferences? = null
         private var listening = false
+        private var deviceRevision: String? = null
         private var timer: ScheduledFuture<*>? = null
         private var lastFailure: String? = null
 
@@ -115,11 +116,16 @@ internal class DeviceProfileSource(
                     listening = runCatching { it.registerOnSharedPreferenceChangeListener(listener) }.isSuccess
                     runtime.debug("Device preferences connected in ${runtime.packageName}; listener=$listening")
                 }
-                val json = SharedPreferenceModuleStore.configurationJson(remote)
-                if (json != configurationJson) {
-                    configuration = decode(json)
-                    configurationJson = json
-                    runtime.debug("Device profile refreshed in ${runtime.packageName}; notified=$notified")
+                // Read the revision first so a concurrent write cannot tag an older snapshot as current.
+                val revision = SharedPreferenceModuleStore.deviceRevision(remote)
+                if (revision == null || revision != deviceRevision) {
+                    val json = SharedPreferenceModuleStore.configurationJson(remote)
+                    if (json != configurationJson) {
+                        configuration = decode(json)
+                        configurationJson = json
+                        runtime.debug("Device profile refreshed in ${runtime.packageName}; notified=$notified")
+                    }
+                    deviceRevision = revision
                 }
                 val reconcileAgain = reconcile(profile)
                 lastFailure = null
@@ -151,6 +157,7 @@ internal class DeviceProfileSource(
                 .onFailure { runtime.warn("Cannot unregister the device preference listener", it) }
             listening = false
             preferences = null
+            deviceRevision = null
         }
     }
 

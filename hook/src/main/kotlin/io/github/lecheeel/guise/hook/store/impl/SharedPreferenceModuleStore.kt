@@ -16,11 +16,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.util.UUID
 
 object SharedPreferenceModuleStore {
     const val NAME = "guise.hook.profiles"
     const val FRAMEWORK_STATE = "guise.framework"
     private const val CONFIGURATION_KEY = "@configuration"
+    private const val DEVICE_REVISION = "@device_revision"
     private const val RELOAD_GENERATION = "app_reload_generation"
     private const val RELOAD_PACKAGES = "app_reload_packages"
     private const val VIRTUAL_CAMERA = "virtual_camera"
@@ -86,7 +88,10 @@ object SharedPreferenceModuleStore {
                 null
             }
             var pending = pendingAppReloads()
-            if (previous == current && CONFIGURATION_KEY in values) return@synchronized pending
+            val previousDeviceRevision = values[DEVICE_REVISION] as? String
+            if (previous == current && CONFIGURATION_KEY in values && previousDeviceRevision != null) {
+                return@synchronized pending
+            }
 
             val camera = current.virtualCamera
             if (previous == null || previous.profile != current.profile ||
@@ -101,7 +106,12 @@ object SharedPreferenceModuleStore {
                     savePendingReloads(pending)
                 }
             }
-            val editor = remote.edit().clear().putString(CONFIGURATION_KEY, Json.encodeToString(current))
+            val deviceRevision = previousDeviceRevision?.takeIf {
+                previous?.device == current.device && previous.environmentReplay == current.environmentReplay
+            } ?: UUID.randomUUID().toString()
+            val editor = remote.edit().clear()
+                .putString(CONFIGURATION_KEY, Json.encodeToString(current))
+                .putString(DEVICE_REVISION, deviceRevision)
             check(editor.commit()) { "Could not synchronize configuration to Xposed" }
             previous?.virtualCamera?.remoteFile?.takeUnless { it == camera?.remoteFile }?.let { file ->
                 runCatching { service.deleteRemoteFile(file) }
@@ -144,6 +154,8 @@ object SharedPreferenceModuleStore {
 
     internal fun configurationJson(prefs: SharedPreferences): String? =
         prefs.getString(CONFIGURATION_KEY, null)
+
+    internal fun deviceRevision(prefs: SharedPreferences): String? = prefs.getString(DEVICE_REVISION, null)
 
     private fun read(prefs: SharedPreferences): ModuleConfiguration = read(prefs.all)
 
