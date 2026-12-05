@@ -223,8 +223,10 @@
     <string name="update_download">Download update</string>
     <string name="update_downloading">Downloading update</string>
     <string name="update_download_paused">Download paused</string>
-    <string name="update_download_ready">Download complete</string>
+    <string name="update_download_ready">Update package verified</string>
     <string name="update_download_failed">Could not download or manage the update.</string>
+    <string name="update_download_retry">Retry download</string>
+    <string name="update_download_source">Using download source %1$d of %2$d</string>
     <string name="update_install">Verify and install</string>
     <string name="update_install_failed">Could not verify the APK or open the system installer.</string>
     <string name="update_cancel">Cancel download</string>

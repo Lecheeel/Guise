@@ -217,8 +217,10 @@
     <string name="update_download">下载更新</string>
     <string name="update_downloading">正在下载更新</string>
     <string name="update_download_paused">下载已暂停</string>
-    <string name="update_download_ready">下载完成</string>
+    <string name="update_download_ready">安装包已通过校验</string>
     <string name="update_download_failed">无法下载或管理更新。</string>
+    <string name="update_download_retry">重新下载</string>
+    <string name="update_download_source">正在尝试第 %1$d 个下载来源，共 %2$d 个</string>
     <string name="update_install">校验并安装</string>
     <string name="update_install_failed">无法校验 APK 或打开系统安装器。</string>
     <string name="update_cancel">取消下载</string>

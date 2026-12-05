@@ -4,6 +4,7 @@ import io.github.lecheeel.guise.update.GithubAsset
 import io.github.lecheeel.guise.update.GithubRelease
 import io.github.lecheeel.guise.update.GithubUpdates
 import io.github.lecheeel.guise.update.RELEASE_PACKAGE
+import io.github.lecheeel.guise.update.RELEASES_API
 import io.github.lecheeel.guise.update.ReleaseApk
 import io.github.lecheeel.guise.update.ReleaseManifest
 import io.github.lecheeel.guise.update.UpdateCheck
@@ -96,6 +97,32 @@ class GithubUpdatesTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             manifest.copy(apks = listOf(manifest.apks.first().copy(file = "../different.apk"))).verifyAgainst(release, pin)
+        }
+    }
+
+    @Test
+    fun manifestAddsHttpsSourcesAndGithubProvidesAnIndependentAssetEndpoint() = runBlocking {
+        val (release, manifest) = release("2.0.0", 23)
+        val apk = manifest.apks.first()
+        val mirror = "https://downloads.example.com/${apk.file}"
+        val withMirror = manifest.copy(apks = listOf(apk.copy(downloadUrls = listOf(mirror))))
+        val withAssetId = release.copy(assets = release.assets.map { if (it.name == apk.file) it.copy(id = 377) else it })
+        val source = GithubUpdates(pin) { url, _ ->
+            if (url == release.manifestUrl()) releaseJson.encodeToString(withMirror)
+            else releaseJson.encodeToString(withAssetId)
+        }
+        val offer = (source.check(false, 22, platform, null) as UpdateCheck.Available).offer
+        assertEquals(listOf(offer.downloadUrl, mirror, "$RELEASES_API/assets/377"), offer.sources.map { it.url })
+        assertEquals(listOf(false, false, true), offer.sources.map { it.binaryResponse })
+    }
+
+    @Test
+    fun manifestRejectsCleartextAndCredentialBearingMirrors() {
+        val (release, manifest) = release("2.0.0", 23)
+        val apk = manifest.apks.first()
+        for (url in listOf("http://downloads.example.com/update.apk", "https://owner@downloads.example.com/update.apk")) {
+            val altered = manifest.copy(apks = listOf(apk.copy(downloadUrls = listOf(url))))
+            assertThrows(IllegalArgumentException::class.java) { altered.verifyAgainst(release, pin) }
         }
     }
 

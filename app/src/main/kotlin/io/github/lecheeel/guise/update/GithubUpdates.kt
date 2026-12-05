@@ -24,12 +24,12 @@ internal class GithubUpdates(
         installedAbi: String?,
     ): UpdateCheck = coroutineScope {
         val available = if (allowPrereleases) {
-            val response = checkNotNull(fetch("$API?per_page=20", MAX_RELEASE_LIST_BYTES))
+            val response = checkNotNull(fetch("$RELEASES_API?per_page=20", MAX_RELEASE_LIST_BYTES))
             releaseJson.decodeFromString<List<GithubRelease>>(response)
                 .filter(GithubRelease::providesManifest)
                 .distinctBy(GithubRelease::prerelease)
         } else {
-            listOfNotNull(fetch("$API/latest", MAX_RELEASE_LIST_BYTES)?.let { releaseJson.decodeFromString<GithubRelease>(it) })
+            listOfNotNull(fetch("$RELEASES_API/latest", MAX_RELEASE_LIST_BYTES)?.let { releaseJson.decodeFromString<GithubRelease>(it) })
                 .filter { !it.prerelease && it.providesManifest() }
         }
         if (available.isEmpty()) return@coroutineScope UpdateCheck.NoPublishedRelease
@@ -40,7 +40,7 @@ internal class GithubUpdates(
                     val response = checkNotNull(fetch(release.manifestUrl(), MAX_MANIFEST_BYTES))
                     val manifest = releaseJson.decodeFromString<ReleaseManifest>(response)
                     manifest.verifyAgainst(release, certificatePin)
-                    Result.success(manifest)
+                    Result.success(release to manifest)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -49,20 +49,21 @@ internal class GithubUpdates(
             }
         }.awaitAll()
         val verified = manifests.mapNotNull { it.getOrNull() }
-        val latest = verified.maxByOrNull(ReleaseManifest::versionCode)
+        val latest = verified.maxByOrNull { it.second.versionCode }?.second
             ?: throw IOException("Could not read any published release manifest", manifests.first().exceptionOrNull())
-        val installable = verified.filter { it.packageName == RELEASE_PACKAGE }.maxByOrNull(ReleaseManifest::versionCode)
-        if (installable != null && installable.versionCode > installedCode) {
-            val apk = installable.selectApk(supportedAbis, installedAbi)
-                ?: return@coroutineScope UpdateCheck.UnsupportedDevice(installable.version)
-            return@coroutineScope UpdateCheck.Available(UpdateOffer(installable.version, installable.versionCode, apk))
+        val installable = verified.filter { it.second.packageName == RELEASE_PACKAGE }.maxByOrNull { it.second.versionCode }
+        if (installable != null && installable.second.versionCode > installedCode) {
+            val (release, manifest) = installable
+            val apk = manifest.selectApk(supportedAbis, installedAbi)
+                ?: return@coroutineScope UpdateCheck.UnsupportedDevice(manifest.version)
+            val assetId = release.assets.single { it.name == apk.file }.id
+            return@coroutineScope UpdateCheck.Available(UpdateOffer(manifest.version, manifest.versionCode, apk, assetId))
         }
         manifests.forEach { it.getOrThrow() }
         if (latest.versionCode > installedCode) UpdateCheck.ManualRelease(latest.version) else UpdateCheck.Current(latest.version)
     }
 
     private companion object {
-        const val API = "https://api.github.com/repos/Lecheeel/Guise/releases"
         const val MAX_RELEASE_LIST_BYTES = 2 * 1024 * 1024
         const val MAX_MANIFEST_BYTES = 64 * 1024
     }

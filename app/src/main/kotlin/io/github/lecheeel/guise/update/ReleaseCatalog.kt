@@ -3,8 +3,10 @@ package io.github.lecheeel.guise.update
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.net.URI
 
 internal const val RELEASES_URL = "https://github.com/Lecheeel/Guise/releases"
+internal const val RELEASES_API = "https://api.github.com/repos/Lecheeel/Guise/releases"
 internal const val RELEASE_PACKAGE = "io.github.lecheeel.guise"
 private val versionPattern = Regex("[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 private val digestPattern = Regex("[0-9a-f]{64}")
@@ -29,7 +31,7 @@ internal data class GithubRelease(
 }
 
 @Serializable
-internal data class GithubAsset(val name: String, val size: Long)
+internal data class GithubAsset(val name: String, val size: Long, val id: Long? = null)
 
 @Serializable
 internal data class ReleaseManifest(
@@ -47,6 +49,7 @@ internal data class ReleaseManifest(
             require(apk.abi in releaseAbis && apk.bytes in 1..MAX_APK_BYTES && digestPattern.matches(apk.sha256))
             require(apk.certificate == certificatePin && apk.file == "Guise-$version-${apk.abi}.apk")
             require(release.assets.singleOrNull { it.name == apk.file }?.size == apk.bytes)
+            require(apk.downloadUrls.size <= 5 && apk.downloadUrls.all(::isDownloadUrl))
         }
     }
 
@@ -63,13 +66,27 @@ internal data class ReleaseApk(
     val sha256: String,
     @SerialName("certificate_sha256") val certificate: String,
     val file: String,
+    @SerialName("download_urls") val downloadUrls: List<String> = emptyList(),
 )
 
 @Serializable
-internal data class UpdateOffer(val version: String, val versionCode: Long, val apk: ReleaseApk) {
+internal data class UpdateOffer(val version: String, val versionCode: Long, val apk: ReleaseApk, val githubAssetId: Long? = null) {
     val releaseUrl get() = "$RELEASES_URL/tag/v$version"
     val downloadUrl get() = "$RELEASES_URL/download/v$version/${apk.file}"
+    val sources: List<UpdateSource> get() = buildList {
+        add(UpdateSource(downloadUrl))
+        apk.downloadUrls.forEach { add(UpdateSource(it)) }
+        githubAssetId?.takeIf { it > 0 }?.let { add(UpdateSource("$RELEASES_API/assets/$it", binaryResponse = true)) }
+    }.distinctBy(UpdateSource::url)
 }
+
+internal data class UpdateSource(val url: String, val binaryResponse: Boolean = false)
+
+private fun isDownloadUrl(url: String): Boolean = runCatching {
+    val uri = URI(url)
+    uri.scheme == "https" && uri.host != null && uri.rawUserInfo == null && uri.rawFragment == null &&
+        (uri.port == -1 || uri.port == 443)
+}.getOrDefault(false)
 
 internal sealed interface UpdateCheck {
     data object NoPublishedRelease : UpdateCheck

@@ -183,6 +183,12 @@ internal fun UpdatesRoute() {
                     UpdateDownloadCard(
                         pending = pending,
                         busy = busy,
+                        onRetry = {
+                            runAction(R.string.update_download_failed) {
+                                downloads.retry()
+                                refresh++
+                            }
+                        },
                         onInstall = {
                             runAction(R.string.update_install_failed) {
                                 try {
@@ -211,7 +217,7 @@ internal fun UpdatesRoute() {
 }
 
 @Composable
-private fun UpdateDownloadCard(pending: UpdateDownload, busy: Boolean, onInstall: () -> Unit, onCancel: () -> Unit) {
+private fun UpdateDownloadCard(pending: UpdateDownload, busy: Boolean, onRetry: () -> Unit, onInstall: () -> Unit, onCancel: () -> Unit) {
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(pending.offer.apk.file, style = MaterialTheme.typography.titleSmall)
@@ -219,6 +225,9 @@ private fun UpdateDownloadCard(pending: UpdateDownload, busy: Boolean, onInstall
                 is DownloadState.InProgress -> {
                     val fraction = (state.bytes.toDouble() / pending.offer.apk.bytes).coerceIn(0.0, 1.0)
                     Text(stringResource(if (state.paused) R.string.update_download_paused else R.string.update_downloading))
+                    if (pending.sourceNumber > 1) {
+                        Text(stringResource(R.string.update_download_source, pending.sourceNumber, pending.offer.sources.size))
+                    }
                     LinearProgressIndicator(progress = { fraction.toFloat() }, modifier = Modifier.fillMaxWidth())
                 }
                 DownloadState.Ready -> Text(stringResource(R.string.update_download_ready))
@@ -227,6 +236,9 @@ private fun UpdateDownloadCard(pending: UpdateDownload, busy: Boolean, onInstall
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (pending.state == DownloadState.Ready) {
                     Button(enabled = !busy, onClick = onInstall) { Text(stringResource(R.string.update_install)) }
+                }
+                if (pending.state == DownloadState.Failed) {
+                    Button(enabled = !busy, onClick = onRetry) { Text(stringResource(R.string.update_download_retry)) }
                 }
                 TextButton(enabled = !busy, onClick = onCancel) {
                     Text(stringResource(if (pending.state is DownloadState.InProgress) R.string.update_cancel else R.string.update_remove))
