@@ -4,6 +4,8 @@ import android.os.Build
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.view.WindowCompat
 import io.github.lecheeel.guise.ui.theme.AppearancePreferences
@@ -45,6 +48,26 @@ class AppearanceTest {
             compose.runOnIdle { assertFalse(hasDarkStatusBarIcons()) }
         } finally {
             compose.runOnIdle { preferences.setMode(original.mode) }
+        }
+    }
+
+    @Test
+    fun reducedMotionCanBeChangedFromAppearanceAndPersistsAcrossActivityRecreation() {
+        val preferences = GlobalContext.get().get<AppearancePreferences>()
+        val original = preferences.appearance.value
+        try {
+            compose.runOnIdle { preferences.setReduceNavigationMotion(false) }
+            compose.onNodeWithContentDescription(label(R.string.app_settings_title)).performClick()
+            compose.onNodeWithText(label(R.string.appearance_title)).performClick()
+            val toggle = compose.onNodeWithText(label(R.string.appearance_reduce_motion))
+            toggle.performScrollTo().assertIsOff().performClick().assertIsOn()
+            val stored = AppearancePreferences(compose.activity).appearance.value
+            assertEquals(original.copy(reduceNavigationMotion = true), stored)
+
+            compose.activityRule.scenario.recreate()
+            toggle.performScrollTo().assertIsOn().performClick().assertIsOff()
+        } finally {
+            compose.runOnIdle { preferences.setReduceNavigationMotion(original.reduceNavigationMotion) }
         }
     }
 

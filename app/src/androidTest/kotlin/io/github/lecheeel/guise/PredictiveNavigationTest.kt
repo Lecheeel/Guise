@@ -37,6 +37,7 @@ import io.github.lecheeel.guise.ui.SettingsDestination
 import io.github.lecheeel.guise.ui.UpdatesDestination
 import io.github.lecheeel.guise.ui.VirtualCameraDestination
 import io.github.lecheeel.guise.ui.screen.environment.observationDate
+import io.github.lecheeel.guise.ui.theme.AppearancePreferences
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,6 +84,74 @@ class PredictiveNavigationTest {
         assertTrue(capture.fetchSemanticsNode().positionInRoot.x < originalX)
         compose.runOnIdle { dispatcher.onBackPressed() }
         compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
+    }
+
+    @Test
+    fun reducedMotionPreviewsFromBothEdgesWithoutMovingThePage() {
+        val preferences = GlobalContext.get().get<AppearancePreferences>()
+        val original = preferences.appearance.value.reduceNavigationMotion
+        try {
+            compose.runOnIdle {
+                preferences.setReduceNavigationMotion(true)
+                nav.navigate(EnvironmentDestination)
+            }
+            val capture = compose.onNodeWithText(label(R.string.environment_capture))
+            val originalPosition = capture.fetchSemanticsNode().positionInRoot
+            val dispatcher = compose.activity.onBackPressedDispatcher
+            for (edge in listOf(BackEventCompat.EDGE_LEFT, BackEventCompat.EDGE_RIGHT)) {
+                compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(edge, 0f)) }
+                compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(edge, 0.42f)) }
+                assertEquals(originalPosition, capture.fetchSemanticsNode().positionInRoot)
+                compose.onNodeWithText(label(R.string.device_profile_title)).assertIsDisplayed()
+                compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<EnvironmentDestination>() == true) }
+                if (edge == BackEventCompat.EDGE_LEFT) {
+                    compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+                    capture.assertIsDisplayed()
+                } else {
+                    compose.runOnIdle { dispatcher.onBackPressed() }
+                    compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
+                }
+            }
+        } finally {
+            compose.runOnIdle { preferences.setReduceNavigationMotion(original) }
+        }
+    }
+
+    @Test
+    fun reducedMotionKeepsTheDraftStillAndConfirmsOnlyOnCommit() {
+        val preferences = GlobalContext.get().get<AppearancePreferences>()
+        val original = preferences.appearance.value.reduceNavigationMotion
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val originalProfile = store.configuration.value.device
+        try {
+            compose.runOnIdle {
+                preferences.setReduceNavigationMotion(true)
+                nav.navigate(DeviceProfileDestination)
+            }
+            compose.onNode(isToggleable()).performClick()
+            val title = compose.onNodeWithText(label(R.string.device_profile_title))
+            val dialog = compose.onNodeWithText(label(R.string.draft_unsaved_title))
+            val position = title.fetchSemanticsNode().positionInRoot
+            val dispatcher = compose.activity.onBackPressedDispatcher
+
+            compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_RIGHT, 0f)) }
+            compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_RIGHT, 0.55f)) }
+            assertEquals(position, title.fetchSemanticsNode().positionInRoot)
+            dialog.assertDoesNotExist()
+            compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+            dialog.assertDoesNotExist()
+
+            compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_LEFT, 0f)) }
+            compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_LEFT, 0.6f)) }
+            assertEquals(position, title.fetchSemanticsNode().positionInRoot)
+            compose.runOnIdle { dispatcher.onBackPressed() }
+            dialog.assertIsDisplayed()
+            compose.onNodeWithText(label(R.string.draft_discard)).performClick()
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<DashboardDestination>() == true) }
+            assertEquals(originalProfile, store.configuration.value.device)
+        } finally {
+            compose.runOnIdle { preferences.setReduceNavigationMotion(original) }
+        }
     }
 
     @Test

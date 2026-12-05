@@ -125,6 +125,23 @@ internal fun AppearanceRoute() {
                         )
                     }
                 }
+                Text(
+                    stringResource(R.string.appearance_motion),
+                    Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    val reduceMotion = appearance.reduceNavigationMotion
+                    ListItem(
+                        content = { Text(stringResource(R.string.appearance_reduce_motion)) },
+                        supportingContent = { Text(stringResource(R.string.appearance_reduce_motion_description)) },
+                        trailingContent = { Switch(reduceMotion, onCheckedChange = null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.toggleable(
+                            reduceMotion, role = Role.Switch, onValueChange = preferences::setReduceNavigationMotion,
+                        ),
+                    )
+                }
             }
         }
     }

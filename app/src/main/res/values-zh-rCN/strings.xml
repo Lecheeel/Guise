@@ -76,6 +76,9 @@
     <string name="appearance_dynamic_color">动态取色</string>
     <string name="appearance_dynamic_description">使用系统配色</string>
     <string name="appearance_colors">配色</string>
+    <string name="appearance_motion">动效</string>
+    <string name="appearance_reduce_motion">减少页面动效</string>
+    <string name="appearance_reduce_motion_description">用淡入淡出替代页面滑动和缩放。</string>
     <string name="appearance_custom_color">主题色</string>
     <string name="appearance_custom_color_wallpaper">保存主题色会关闭动态取色</string>
     <string name="appearance_default_colors">Guise 默认配色</string>

@@ -25,7 +25,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.currentBackStackEntryAsState
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.LocalNavigationMotion
 import io.github.lecheeel.guise.ui.LocalShowMessage
+import io.github.lecheeel.guise.ui.NavigationMotion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -54,6 +56,7 @@ internal fun rememberDraftEditor(
     val top by nav.currentBackStackEntryAsState()
     val scope = rememberCoroutineScope()
     val showMessage = LocalShowMessage.current
+    val animateBack = LocalNavigationMotion.current == NavigationMotion.FULL
     var saving by remember { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val preview = remember { Animatable(0f) }
@@ -90,16 +93,16 @@ internal fun rememberDraftEditor(
     ) { progress ->
         try {
             progress.collect { event ->
-                if (!saving) {
+                if (animateBack && !saving) {
                     val direction = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
                     preview.snapTo(direction * event.progress)
                 }
             }
         } catch (cancelled: CancellationException) {
-            scope.launch { preview.animateTo(0f, tween(durationMillis = 140)) }
+            if (animateBack) scope.launch { preview.animateTo(0f, tween(durationMillis = 140)) }
             throw cancelled
         }
-        preview.snapTo(0f)
+        if (animateBack) preview.snapTo(0f)
         back()
     }
 
@@ -127,7 +130,7 @@ internal fun rememberDraftEditor(
         },
     )
 
-    val backMotion = if (changed) Modifier.graphicsLayer { translationX = 24.dp.toPx() * preview.value }
+    val backMotion = if (changed && animateBack) Modifier.graphicsLayer { translationX = 24.dp.toPx() * preview.value }
     else Modifier
     return DraftEditorActions(saving, { save(leave = false) }, ::back, backMotion)
 }

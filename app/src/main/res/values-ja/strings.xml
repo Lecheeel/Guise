@@ -76,6 +76,9 @@
     <string name="appearance_dynamic_color">ダイナミックカラー</string>
     <string name="appearance_dynamic_description">システムのカラーパレットを使用します</string>
     <string name="appearance_colors">配色</string>
+    <string name="appearance_motion">アニメーション</string>
+    <string name="appearance_reduce_motion">画面切り替えの動きを減らす</string>
+    <string name="appearance_reduce_motion_description">画面のスライドや拡大・縮小をフェードに置き換えます。</string>
     <string name="appearance_custom_color">テーマカラー</string>
     <string name="appearance_custom_color_wallpaper">テーマカラーを保存すると、壁紙に基づく配色が置き換わります</string>
     <string name="appearance_default_colors">Guise の既定の配色</string>

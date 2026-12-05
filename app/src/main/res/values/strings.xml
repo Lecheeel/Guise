@@ -79,6 +79,9 @@
     <string name="appearance_dynamic_color">Dynamic color</string>
     <string name="appearance_dynamic_description">Use the system color palette</string>
     <string name="appearance_colors">Colors</string>
+    <string name="appearance_motion">Motion</string>
+    <string name="appearance_reduce_motion">Reduce navigation motion</string>
+    <string name="appearance_reduce_motion_description">Use fades in place of sliding and scaling pages.</string>
     <string name="appearance_custom_color">Theme color</string>
     <string name="appearance_custom_color_wallpaper">Saving a theme color replaces wallpaper colors</string>
     <string name="appearance_default_colors">Default Guise colors</string>

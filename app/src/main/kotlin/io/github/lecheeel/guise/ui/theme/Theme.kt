@@ -16,14 +16,19 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.lecheeel.guise.ui.LocalNavigationMotion
+import io.github.lecheeel.guise.ui.NavigationMotion
 import org.koin.compose.koinInject
 
 private val lightScheme = lightColorScheme(
@@ -295,11 +300,15 @@ internal fun AppTheme(content: @Composable () -> Unit) {
         return
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = AppTypography,
-        content = content
-    )
+    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor
+    val navigationMotion = when {
+        motionScale == 0f -> NavigationMotion.NONE
+        appearance.reduceNavigationMotion -> NavigationMotion.REDUCED
+        else -> NavigationMotion.FULL
+    }
+    CompositionLocalProvider(LocalNavigationMotion provides navigationMotion) {
+        MaterialTheme(colorScheme = colorScheme, typography = AppTypography, content = content)
+    }
 }
 
 @Composable

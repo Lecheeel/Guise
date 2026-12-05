@@ -2,12 +2,15 @@ package io.github.lecheeel.guise.ui
 
 import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -68,27 +71,46 @@ import kotlinx.serialization.Serializable
 @Serializable internal data object AppTemplateTargetsDestination
 @Serializable internal data object AppTemplateReviewDestination
 
+internal enum class NavigationMotion { FULL, REDUCED, NONE }
+
+internal val LocalNavigationMotion = compositionLocalOf { NavigationMotion.FULL }
+
 @Composable
 internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+    val motion = LocalNavigationMotion.current
     NavHost(
         navController = navController,
         startDestination = DashboardDestination,
         modifier = modifier,
         enterTransition = {
-            slideIntoContainer(SlideDirection.Start, tween(220)) { it / 8 } + fadeIn(tween(180))
+            when (motion) {
+                NavigationMotion.FULL -> slideIntoContainer(SlideDirection.Start, tween(220)) { it / 8 } + fadeIn(tween(180))
+                NavigationMotion.REDUCED -> fadeIn(tween(160))
+                NavigationMotion.NONE -> EnterTransition.None
+            }
         },
-        exitTransition = { fadeOut(tween(160)) },
-        popEnterTransition = { fadeIn(tween(200)) },
+        exitTransition = { if (motion == NavigationMotion.NONE) ExitTransition.None else fadeOut(tween(160)) },
+        popEnterTransition = { if (motion == NavigationMotion.NONE) EnterTransition.None else fadeIn(tween(200)) },
         popExitTransition = {
-            slideOutOfContainer(SlideDirection.End, tween(200)) { it / 8 } + fadeOut(tween(160))
+            when (motion) {
+                NavigationMotion.FULL -> slideOutOfContainer(SlideDirection.End, tween(200)) { it / 8 } + fadeOut(tween(160))
+                NavigationMotion.REDUCED -> fadeOut(tween(160))
+                NavigationMotion.NONE -> ExitTransition.None
+            }
         },
         predictivePopEnterTransition = { edge ->
-            slideIntoContainer(backDirection(edge), tween(240, easing = LinearEasing)) { it / 12 } +
-                scaleIn(tween(240, easing = LinearEasing), initialScale = 0.97f) +
-                fadeIn(tween(240, easing = LinearEasing), initialAlpha = 0.86f)
+            if (motion == NavigationMotion.FULL) {
+                slideIntoContainer(backDirection(edge), tween(240, easing = LinearEasing)) { it / 12 } +
+                    scaleIn(tween(240, easing = LinearEasing), initialScale = 0.97f) +
+                    fadeIn(tween(240, easing = LinearEasing), initialAlpha = 0.86f)
+            } else EnterTransition.None
         },
         predictivePopExitTransition = { edge ->
-            slideOutOfContainer(backDirection(edge), tween(240, easing = LinearEasing))
+            when (motion) {
+                NavigationMotion.FULL -> slideOutOfContainer(backDirection(edge), tween(240, easing = LinearEasing))
+                NavigationMotion.REDUCED -> fadeOut(tween(240, easing = LinearEasing))
+                NavigationMotion.NONE -> ExitTransition.None
+            }
         },
     ) {
         composable<DashboardDestination> { MainScreen() }
