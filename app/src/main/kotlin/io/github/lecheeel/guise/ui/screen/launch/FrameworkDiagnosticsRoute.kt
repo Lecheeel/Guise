@@ -31,10 +31,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,7 +44,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
@@ -53,6 +55,8 @@ import io.github.lecheeel.guise.client.FrameworkDiagnostics
 import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.FrameworkEvent
 import io.github.lecheeel.guise.client.FrameworkEventKind
+import io.github.lecheeel.guise.client.FrameworkInspection
+import io.github.lecheeel.guise.client.FrameworkProcess
 import io.github.lecheeel.guise.client.FrameworkWork
 import io.github.lecheeel.guise.client.ProfileSyncPhase
 import io.github.lecheeel.guise.client.writeFrameworkReport
@@ -63,6 +67,7 @@ import io.github.libxposed.service.HookedTarget
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -76,7 +81,7 @@ private enum class DiagnosticsTab(@StringRes val label: Int) {
     ACTIVITY(R.string.framework_diagnostics_activity),
 }
 
-private data class FrameworkRead(val service: XposedService, val diagnostics: FrameworkDiagnostics?)
+private data class FrameworkRead(val service: XposedService, val inspection: FrameworkInspection)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,23 +93,24 @@ internal fun FrameworkDiagnosticsRoute() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val showMessage = LocalShowMessage.current
-    var refresh by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val refreshes = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     var exporting by remember { mutableStateOf(false) }
-    val latestFrameworkChange = activity.firstOrNull {
-        it.kind == FrameworkEventKind.RELOAD_RESULT || it.kind == FrameworkEventKind.SCOPE_RESULT
-    }
-    val result by produceState<FrameworkRead?>(null, connected, refresh, latestFrameworkChange) {
-        val service = connected ?: return@produceState
-        value = try {
-            FrameworkRead(service, withContext(Dispatchers.IO) { FrameworkClient.readDiagnostics(service) })
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            FrameworkRead(service, null)
+    var result by remember { mutableStateOf<FrameworkRead?>(null) }
+    LaunchedEffect(reader, lifecycle, connected) {
+        val service = connected
+        if (service == null) {
+            result = null
+        } else {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val previous = result?.takeIf { it.service === service }?.inspection?.diagnostics
+                reader.observeFramework(service, refreshes, previous).collect { inspection ->
+                    result = FrameworkRead(service, inspection)
+                }
+            }
         }
     }
-    val current = result?.takeIf { it.service === connected }
-    val diagnostics = current?.diagnostics
+    val inspection = result?.takeIf { it.service === connected }?.inspection
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { document ->
         if (document != null) scope.launch {
@@ -136,7 +142,7 @@ internal fun FrameworkDiagnosticsRoute() {
             title = { Text(stringResource(R.string.framework_diagnostics_title)) },
             navigationIcon = { ArrowBackButton() },
             actions = {
-                IconButton(enabled = connected != null, onClick = { refresh++ }) {
+                IconButton(enabled = connected != null, onClick = { refreshes.tryEmit(Unit) }) {
                     Icon(Icons.Outlined.Refresh, stringResource(R.string.framework_diagnostics_refresh))
                 }
                 IconButton(enabled = !exporting, onClick = { export.launch("guise-diagnostics.json") }) {
@@ -148,8 +154,7 @@ internal fun FrameworkDiagnosticsRoute() {
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             DiagnosticsList(
                 connected = connected != null,
-                loading = connected != null && current == null,
-                diagnostics = diagnostics,
+                inspection = inspection,
                 work = work,
                 activity = activity,
                 modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
@@ -161,12 +166,12 @@ internal fun FrameworkDiagnosticsRoute() {
 @Composable
 private fun DiagnosticsList(
     connected: Boolean,
-    loading: Boolean,
-    diagnostics: FrameworkDiagnostics?,
+    inspection: FrameworkInspection?,
     work: FrameworkWork,
     activity: List<FrameworkEvent>,
     modifier: Modifier,
 ) {
+    val diagnostics = inspection?.diagnostics
     var selected by rememberSaveable { mutableStateOf<DiagnosticsTab?>(null) }
     val tab = selected ?: if (connected) DiagnosticsTab.PROCESSES else DiagnosticsTab.ACTIVITY
     var query by rememberSaveable(tab) { mutableStateOf("") }
@@ -193,7 +198,7 @@ private fun DiagnosticsList(
     }
     LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         item(key = "overview") {
-            DiagnosticsOverview(connected, diagnostics, work, showPendingCounts = tab != DiagnosticsTab.PENDING)
+            DiagnosticsOverview(connected, inspection, work, showPendingCounts = tab != DiagnosticsTab.PENDING)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 DiagnosticsTab.entries.forEach { choice ->
                     val label = when {
@@ -223,8 +228,6 @@ private fun DiagnosticsList(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
-                loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                connected -> Text(stringResource(R.string.framework_diagnostics_failed))
             }
         }
         when (tab) {
@@ -270,10 +273,11 @@ private fun DiagnosticsList(
 @Composable
 private fun DiagnosticsOverview(
     connected: Boolean,
-    diagnostics: FrameworkDiagnostics?,
+    inspection: FrameworkInspection?,
     work: FrameworkWork,
     showPendingCounts: Boolean,
 ) {
+    val diagnostics = inspection?.diagnostics
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val connection = when {
@@ -290,6 +294,14 @@ private fun DiagnosticsOverview(
                 ProfileSyncPhase.READY -> R.string.framework_diagnostics_synced
                 ProfileSyncPhase.FAILED -> R.string.framework_diagnostics_sync_failed
             }))
+            if (connected && inspection == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (inspection?.refreshFailed == true) {
+                Text(
+                    stringResource(if (diagnostics == null) R.string.framework_diagnostics_failed
+                    else R.string.framework_diagnostics_showing_last_status),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             if (showPendingCounts && work.reloadPackages.isNotEmpty()) {
                 Text(stringResource(R.string.framework_diagnostics_pending_reloads, work.reloadPackages.size))
             }
@@ -302,7 +314,7 @@ private fun DiagnosticsOverview(
 }
 
 @Composable
-private fun ProcessRow(target: HookedTarget) {
+private fun ProcessRow(target: FrameworkProcess) {
     val state = when (target.state) {
         HookedTarget.State.UP_TO_DATE -> R.string.framework_target_current
         HookedTarget.State.STALE -> R.string.framework_target_stale
@@ -312,7 +324,7 @@ private fun ProcessRow(target: HookedTarget) {
     ListItem(
         content = { Text(target.processName) },
         supportingContent = {
-            Text(stringResource(R.string.framework_target_detail, target.pid, target.loadedVersionCode, stringResource(state)))
+            Text(stringResource(R.string.framework_target_detail, target.pid, target.versionCode, stringResource(state)))
         },
     )
 }

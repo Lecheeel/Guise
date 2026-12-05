@@ -227,6 +227,7 @@
     <string name="framework_diagnostics_title">フレームワーク診断</string>
     <string name="framework_diagnostics_refresh">診断情報を更新</string>
     <string name="framework_diagnostics_failed">フレームワークの状態を取得できませんでした。</string>
+    <string name="framework_diagnostics_showing_last_status">更新に失敗しました。最後に取得した状態を表示しています。</string>
     <string name="framework_diagnostics_version">%1$s %2$s · API %3$d</string>
     <string name="framework_diagnostics_running">読み込み済みのプロセス（%1$d 件）</string>
     <string name="framework_diagnostics_approved">承認済みスコープ（%1$d 件）</string>

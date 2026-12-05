@@ -5,10 +5,12 @@ import android.net.Uri
 import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
+import io.github.lecheeel.guise.client.FrameworkProcess
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.client.deviceScopePackages
 import io.github.lecheeel.guise.client.requiredDeviceScopes
+import io.github.lecheeel.guise.client.toFrameworkProcess
 import io.github.lecheeel.guise.data.camera.VirtualCameraSettings
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
@@ -210,11 +212,13 @@ internal object DebugApi {
         }
     }
 
-    private fun HookedTarget.toJson() = buildJsonObject {
+    private fun HookedTarget.toJson() = toFrameworkProcess().toJson()
+
+    private fun FrameworkProcess.toJson() = buildJsonObject {
         put("pid", pid)
         put("uid", uid)
         put("processName", processName)
-        put("versionCode", loadedVersionCode)
+        put("versionCode", versionCode)
         put("state", state.name)
     }
 

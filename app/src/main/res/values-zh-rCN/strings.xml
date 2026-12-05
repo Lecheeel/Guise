@@ -227,6 +227,7 @@
     <string name="framework_diagnostics_title">框架诊断</string>
     <string name="framework_diagnostics_refresh">刷新诊断</string>
     <string name="framework_diagnostics_failed">无法读取框架状态。</string>
+    <string name="framework_diagnostics_showing_last_status">刷新失败，正在显示上次读取的状态。</string>
     <string name="framework_diagnostics_version">%1$s %2$s · API %3$d</string>
     <string name="framework_diagnostics_running">已加载进程（%1$d）</string>
     <string name="framework_diagnostics_approved">已批准作用域（%1$d）</string>

@@ -49,12 +49,13 @@ object FrameworkClient {
         activityLog = log
     }
 
-    internal fun readDiagnostics(service: XposedService) = FrameworkDiagnostics(
-        name = service.frameworkName,
-        version = service.frameworkVersion,
-        apiVersion = service.apiVersion,
+    internal fun readDiagnostics(service: XposedService, previous: FrameworkDiagnostics? = null) = FrameworkDiagnostics(
+        name = previous?.name ?: service.frameworkName,
+        version = previous?.version ?: service.frameworkVersion,
+        apiVersion = previous?.apiVersion ?: service.apiVersion,
         approvedPackages = service.scope.sorted(),
-        runningTargets = service.runningTargets.sortedWith(compareBy<HookedTarget> { it.processName }.thenBy { it.pid }),
+        runningTargets = service.runningTargets.map(HookedTarget::toFrameworkProcess)
+            .sortedWith(compareBy<FrameworkProcess> { it.processName }.thenBy { it.pid }),
     )
 
     internal suspend fun saveProfile(
@@ -313,8 +314,18 @@ internal data class FrameworkDiagnostics(
     val version: String,
     val apiVersion: Int,
     val approvedPackages: List<String>,
-    val runningTargets: List<HookedTarget>,
+    val runningTargets: List<FrameworkProcess>,
 )
+
+internal data class FrameworkProcess(
+    val pid: Int,
+    val uid: Int,
+    val processName: String,
+    val versionCode: Long,
+    val state: HookedTarget.State,
+)
+
+internal fun HookedTarget.toFrameworkProcess() = FrameworkProcess(pid, uid, processName, loadedVersionCode, state)
 
 internal enum class ProfileApplyStatus(val message: Int) {
     SAVED(R.string.settings_saved),

@@ -230,6 +230,7 @@
     <string name="framework_diagnostics_title">Framework diagnostics</string>
     <string name="framework_diagnostics_refresh">Refresh diagnostics</string>
     <string name="framework_diagnostics_failed">Could not read framework status.</string>
+    <string name="framework_diagnostics_showing_last_status">Refresh failed. Showing the last available status.</string>
     <string name="framework_diagnostics_version">%1$s %2$s · API %3$d</string>
     <string name="framework_diagnostics_running">Loaded processes (%1$d)</string>
     <string name="framework_diagnostics_approved">Approved scope (%1$d)</string>

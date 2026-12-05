@@ -6,14 +6,22 @@ import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.libxposed.service.XposedService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+
+internal data class FrameworkInspection(val diagnostics: FrameworkDiagnostics?, val refreshFailed: Boolean = false)
 
 internal class FrameworkDiagnosticsReader(
     context: Context,
@@ -38,6 +46,28 @@ internal class FrameworkDiagnosticsReader(
         queued.copy(sync = phase(service, sync))
     }
 
+    fun observeFramework(
+        service: XposedService,
+        refreshes: Flow<Unit>,
+        previous: FrameworkDiagnostics? = null,
+    ): Flow<FrameworkInspection> = flow {
+        var latest = previous
+        val changes = activity.map { events -> events.firstOrNull { it.kind.updatesFrameworkDiagnostics } }
+            .distinctUntilChanged().drop(1).map { Unit }
+        merge(diagnosticsTicks(), refreshes, changes).conflate().collect {
+            val inspection = try {
+                val diagnostics = FrameworkClient.readDiagnostics(service, latest)
+                latest = diagnostics
+                FrameworkInspection(diagnostics)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                FrameworkInspection(latest, refreshFailed = true)
+            }
+            emit(inspection)
+        }
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
     suspend fun snapshot(): FrameworkWork = pendingWork().copy(
         sync = phase(ModuleStatus.service, FrameworkClient.profileSyncState.value),
     )
@@ -58,4 +88,19 @@ internal class FrameworkDiagnosticsReader(
         sync?.service === service -> sync.phase
         else -> ProfileSyncPhase.SYNCING
     }
+}
+
+private const val DIAGNOSTICS_REFRESH_INTERVAL_MILLIS = 3_000L
+
+private fun diagnosticsTicks() = flow {
+    while (true) {
+        emit(Unit)
+        delay(DIAGNOSTICS_REFRESH_INTERVAL_MILLIS)
+    }
+}
+
+private val FrameworkEventKind.updatesFrameworkDiagnostics: Boolean get() = when (this) {
+    FrameworkEventKind.RELOAD_RESULT, FrameworkEventKind.RELOAD_FAILED,
+    FrameworkEventKind.SCOPE_RESULT, FrameworkEventKind.SCOPE_FAILED -> true
+    else -> false
 }
