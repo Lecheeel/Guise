@@ -41,6 +41,21 @@ class AppHookPlanTest {
     }
 
     @Test
+    fun languageInstallsProcessDefaultsAndPreservesLegacyLocaleIdentifiers() {
+        assertEquals(
+            listOf(AppHookFeature.LOCALE, AppHookFeature.RESOURCES),
+            HookProfiles(language = "zh_TW_#Hant").activeAppHooks(),
+        )
+        assertEquals("zh-Hant-TW", profileLocale("zh_TW_#Hant").toLanguageTag())
+        assertEquals("sr-Latn-RS", profileLocale("sr-Latn-RS").toLanguageTag())
+        assertEquals("en-US", profileLocale("en_US").toLanguageTag())
+        assertEquals("en-POSIX", profileLocale("en__POSIX").toLanguageTag())
+        val japanese = profileLocale("ja_JP_JP_#u-ca-japanese")
+        assertEquals("japanese", japanese.getUnicodeLocaleType("ca"))
+        assertEquals("JP", japanese.variant)
+    }
+
+    @Test
     fun versionCodeKeepsLegacyValuesAndRoundTripsAFullLong() {
         val legacy = HookProfiles.fromJsonStr("""{"versionName":"legacy","versionCode":-1}""")
         assertEquals(legacy, HookProfiles(versionName = "legacy", versionCode = -1L))

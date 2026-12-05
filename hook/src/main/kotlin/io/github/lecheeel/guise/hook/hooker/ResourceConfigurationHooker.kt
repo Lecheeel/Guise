@@ -10,25 +10,32 @@ import io.github.lecheeel.guise.hook.util.HookRuntime
 import java.lang.reflect.Method
 import java.util.Locale
 
-internal class ResourceConfigurationHooker(private val runtime: HookRuntime, private val profile: HookProfiles) {
+internal class ResourceConfigurationHooker(
+    private val runtime: HookRuntime,
+    private val profile: HookProfiles,
+    private val locale: Locale?,
+    private val localeHooker: LocaleHooker?,
+) {
     fun install() {
         val densityDpi = profile.densityDpi?.takeIf { it > 0 }
         val fontScale = profile.fontScale?.takeIf { it.isFinite() && it > 0f }
         val display = if (densityDpi != null || fontScale != null) {
             DisplayConfiguration(densityDpi, fontScale, fontScale?.let(::fontConverterOverride))
         } else null
-        if (profile.language == null && profile.nightMode == null && display == null) return
+        val nightMode = profile.nightMode?.let { if (it) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO }
+        if (locale == null && nightMode == null && display == null) return
 
-        val locales = profile.language?.let { LocaleList(Locale.forLanguageTag(it.replace('_', '-'))) }
+        val locales = locale?.let { LocaleList(it) }
         resourceGetter("getConfiguration", Configuration::class.java)?.let { method ->
             runtime.after(method) { original, _ ->
                 val configuration = original as? Configuration ?: return@after original
+                val adjustedLocales = locales?.takeUnless { localeHooker?.isReadingPlatformLocale == true }
+                val changeLocale = adjustedLocales != null && adjustedLocales != configuration.locales
+                val changeNight = nightMode != null && nightMode != (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)
+                if (!changeLocale && !changeNight && display == null) return@after configuration
                 Configuration(configuration).apply {
-                    locales?.let(::setLocales)
-                    profile.nightMode?.let {
-                        uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                            if (it) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-                    }
+                    if (changeLocale) setLocales(adjustedLocales)
+                    if (changeNight) uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or checkNotNull(nightMode)
                     display?.apply(this)
                 }
             }

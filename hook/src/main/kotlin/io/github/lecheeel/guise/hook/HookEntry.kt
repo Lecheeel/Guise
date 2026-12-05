@@ -19,6 +19,7 @@ import io.github.lecheeel.guise.hook.profile.AppHookFeature
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.DeviceServiceScope
 import io.github.lecheeel.guise.hook.profile.activeAppHooks
+import io.github.lecheeel.guise.hook.profile.profileLocale
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import io.github.libxposed.api.XposedInterface.HookHandle
@@ -41,6 +42,8 @@ class HookEntry : XposedModule() {
     private var profileSource: DeviceProfileSource? = null
     private var initialConfiguration: String? = null
     private var timezoneOverride: TimezoneHooker? = null
+    private var localeOverride: LocaleHooker? = null
+    private var inheritedLocaleState: Array<*>? = null
     private var virtualCamera: VirtualCameraHooker? = null
     private var screenshotHooker: ScreenshotHooker? = null
     private var inheritedScreenshotState: Array<*>? = null
@@ -153,12 +156,18 @@ class HookEntry : XposedModule() {
                 .also { virtualCamera = it }.install()
         }.onFailure { runtime.warn("Cannot install virtual camera hooks", it) }
         val profiles = configuration.effectiveProfile(runtime.packageName)
+        val locale = profiles.language?.let(::profileLocale)
         profiles.activeAppHooks().forEach { feature ->
             runCatching {
                 when (feature) {
                     AppHookFeature.PROPERTIES -> PropertiesHooker(runtime, profiles.properties).install()
                     AppHookFeature.PACKAGE_VERSION -> PackageHooker(runtime, profiles).install()
-                    AppHookFeature.RESOURCES -> ResourceConfigurationHooker(runtime, profiles).install()
+                    AppHookFeature.LOCALE -> {
+                        val hooker = LocaleHooker(runtime, inheritedLocaleState)
+                        hooker.install(checkNotNull(locale))
+                        localeOverride = hooker
+                    }
+                    AppHookFeature.RESOURCES -> ResourceConfigurationHooker(runtime, profiles, locale, localeOverride).install()
                     AppHookFeature.BATTERY -> BatteryHooker(runtime, checkNotNull(profiles.reportedBatteryLevel)).install()
                     AppHookFeature.LOCATION -> LocationHooker(runtime, profiles, locationCallbacks).install()
                     AppHookFeature.CELLS -> CellHooker(runtime, profiles).install()
@@ -199,6 +208,7 @@ class HookEntry : XposedModule() {
             systemLoader, HashMap(packageLoaders), wifiServiceLoaders.toTypedArray(),
             locationCallbacks.toTypedArray(), HashMap(staticFields), profileSource?.configurationJson,
             timezoneOverride?.state, virtualCamera?.reloadState, bluetoothStates, screenshotHooker?.reloadState,
+            localeOverride?.reloadState,
         ))
         return true
     }
@@ -216,6 +226,7 @@ class HookEntry : XposedModule() {
             if (packageName is String && state is String) inheritedBluetoothStates[packageName] = state
         }
         inheritedScreenshotState = saved?.getOrNull(9) as? Array<*>
+        inheritedLocaleState = saved?.getOrNull(10) as? Array<*>
         val inheritedFields = (saved?.getOrNull(4) as? Map<*, *>)?.entries.orEmpty().mapNotNull { (key, record) ->
             val field = key as? Field ?: return@mapNotNull null
             val values = (record as? Array<*>)?.takeIf { it.size == 2 } ?: return@mapNotNull null
@@ -259,6 +270,13 @@ class HookEntry : XposedModule() {
                         .onFailure { log(Log.WARN, "GuiseHook", "Could not remove $method", it) }
                 }
             }
+            if (localeOverride == null) {
+                inheritedLocaleState?.let { state ->
+                    runCatching { LocaleHooker.restore(state) }
+                        .onFailure { log(Log.WARN, "GuiseHook", "Could not restore the process locale", it) }
+                }
+            }
+            inheritedLocaleState = null
             inheritedScreenshotState?.let(ScreenshotHooker::restoreState)
             inheritedScreenshotState = null
             initialConfiguration = null

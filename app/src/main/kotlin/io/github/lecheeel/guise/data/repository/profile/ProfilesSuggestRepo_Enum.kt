@@ -12,7 +12,7 @@ import java.util.TimeZone
  * It uses the provided context to generate lists of ProfileSuggest objects for various options.
  * @param context The context to use for generating the options.
  */
-class ProfilesSuggestRepo_Enum(context: Context) {
+class ProfilesSuggestRepo_Enum(private val context: Context) {
 
     /**
      * A list of ProfileSuggest objects representing device characteristics options.
@@ -27,11 +27,17 @@ class ProfilesSuggestRepo_Enum(context: Context) {
      * A list of ProfileSuggest objects representing language options.
      * The options are sorted by their display name.
      */
-    val language = Locale.getAvailableLocales().map {
-        ProfileSuggest(it.displayName, it.toString())
-    }.sortedWith { o1, o2 ->
-        Collator.getInstance().compare(o1.label, o2.label)
-    }
+    private var languageOptions: Pair<Locale, List<ProfileSuggest<String>>>? = null
+    val language: List<ProfileSuggest<String>>
+        @Synchronized get() {
+            val locale = context.resources.configuration.locales[0] ?: Locale.getDefault(Locale.Category.DISPLAY)
+            languageOptions?.takeIf { it.first == locale }?.let { return it.second }
+            val collator = Collator.getInstance(locale)
+            return Locale.getAvailableLocales().map {
+                ProfileSuggest(it.getDisplayName(locale), it.toString())
+            }.sortedWith { first, second -> collator.compare(first.label, second.label) }
+                .also { languageOptions = locale to it }
+        }
 
     val timezones by lazy {
         TimeZone.getAvailableIDs().sorted().map { ProfileSuggest(it, it) }

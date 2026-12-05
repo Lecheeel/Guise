@@ -4,12 +4,13 @@ import android.net.NetworkCapabilities
 
 internal enum class AppHookFeature {
     PROPERTIES, PACKAGE_VERSION, RESOURCES, LOCATION, CELLS, SECURE_SETTINGS, TIMEZONE, NETWORK, CARRIER, WIFI, BATTERY,
-    SCREENSHOTS,
+    SCREENSHOTS, LOCALE,
 }
 
 internal fun HookProfiles.activeAppHooks(): List<AppHookFeature> = buildList {
     if (properties.isAvailable) add(AppHookFeature.PROPERTIES)
     if (versionName != null || versionCode != null) add(AppHookFeature.PACKAGE_VERSION)
+    if (language != null) add(AppHookFeature.LOCALE)
     if (language != null || densityDpi != null || fontScale != null || nightMode != null) add(AppHookFeature.RESOURCES)
     if (isLocationAvailable) add(AppHookFeature.LOCATION)
     if (disableCellLocation || cid != null || lac != null || pci != null || mcc != null) add(AppHookFeature.CELLS)
