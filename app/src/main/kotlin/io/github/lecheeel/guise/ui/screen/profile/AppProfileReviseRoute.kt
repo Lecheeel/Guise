@@ -70,6 +70,7 @@ fun AppProfileReviseRoute(
         reviseState = reviseState,
         changed = changed,
         draft = draft,
+        header = { AppProfileApplyStatus(packageName, configuration, moduleStore, enabled = !changed && !draft.saving) },
     )
 }
 

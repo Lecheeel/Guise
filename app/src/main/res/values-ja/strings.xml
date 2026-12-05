@@ -35,6 +35,13 @@
     <string name="profile_saved_reopen_apps">保存しました。変更を適用するには対象アプリを再起動してください。</string>
     <string name="profile_save_failed">プロファイルを保存または同期できませんでした。Guise を開き直してお試しください。</string>
     <string name="module_description">選択したアプリに対して端末とアプリの情報を変更します。</string>
+    <string name="app_profile_apply_status">設定の適用状況</string>
+    <string name="app_profile_awaiting_approval">スコープを申請済みです。Xposed マネージャーで承認してください。</string>
+    <string name="app_profile_request_again">承認を再申請</string>
+    <string name="app_profile_reload_pending">実行中の一部のプロセスは再読み込み待ちです。</string>
+    <string name="app_profile_retry_reload">ホットリロードを再試行</string>
+    <string name="app_profile_retrying_reload">フレームワークによる再読み込みを待っています…</string>
+    <string name="app_profile_synced">アプリの起動時に保存済みの設定が読み込まれます。</string>
     <string name="settings_profile">偽装設定</string>
     <string name="settings_tab">偽装</string>
     <string name="app_settings_title">設定</string>

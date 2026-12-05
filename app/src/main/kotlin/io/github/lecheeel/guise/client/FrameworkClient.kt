@@ -181,6 +181,19 @@ object FrameworkClient {
         return false
     }
 
+    internal suspend fun retryAppReload(
+        store: ModuleStore.Hooker,
+        packageManager: PackageManager,
+        packageName: String,
+    ): ProfileApplyStatus = profileMutation.withLock {
+        require(AppScope.supports(packageName))
+        val pending = store.pendingAppReloads()
+        if (packageName !in pending.packages) return@withLock ProfileApplyStatus.SAVED
+        val service = ModuleStatus.service?.takeIf(::isSynchronized)
+            ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+        applyRunningProfiles(store, service, packageManager, pending.copy(packages = setOf(packageName)))
+    }
+
     private suspend fun applyRunningProfiles(
         store: ModuleStore.Hooker,
         service: XposedService,

@@ -35,6 +35,13 @@
     <string name="profile_saved_reopen_apps">已保存。重启受影响的应用后生效。</string>
     <string name="profile_save_failed">配置保存或同步失败，请重新打开 Guise 后重试。</string>
     <string name="module_description">为选定的应用配置设备和应用信息。</string>
+    <string name="app_profile_apply_status">配置生效状态</string>
+    <string name="app_profile_awaiting_approval">已提交作用域申请，请在 Xposed 管理器批准。</string>
+    <string name="app_profile_request_again">重新申请授权</string>
+    <string name="app_profile_reload_pending">此应用仍有运行中的进程待重载。</string>
+    <string name="app_profile_retry_reload">重试热重载</string>
+    <string name="app_profile_retrying_reload">正在等待框架热重载此应用…</string>
+    <string name="app_profile_synced">应用启动时可以读取已保存的设置。</string>
     <string name="settings_profile">伪装设置</string>
     <string name="settings_tab">伪装</string>
     <string name="app_settings_title">设置</string>

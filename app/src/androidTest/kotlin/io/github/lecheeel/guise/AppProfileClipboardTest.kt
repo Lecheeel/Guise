@@ -21,14 +21,21 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.Role
 import androidx.navigation.NavHostController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.rememberNavController
 import io.github.lecheeel.guise.data.AppsStore
+import io.github.lecheeel.guise.hook.ModuleStatus
+import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.ui.AppOverridesDestination
+import io.github.lecheeel.guise.ui.AppProfileDestination
+import io.github.lecheeel.guise.ui.AppScopeDestination
 import io.github.lecheeel.guise.ui.GuiseApp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.GlobalContext
@@ -104,6 +111,37 @@ class AppProfileClipboardTest {
         compose.onNodeWithContentDescription(label(R.string.navigate_back)).performClick()
         compose.onNodeWithText(label(R.string.draft_discard)).performClick()
         assertEquals(before, store.configuration.value)
+    }
+
+    @Test
+    fun savedProfileStatusUpdatesWhenScopeChangesWhileTheEditorIsOpen() {
+        assumeFalse(ModuleStatus.isModuleActive)
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val before = store.configuration.value
+        val packageName = "com.android.settings"
+        lateinit var nav: NavHostController
+        try {
+            store.updateConfiguration {
+                before.copy(scope = AppScope(allowlist = setOf(packageName)),
+                    overrides = before.overrides + (packageName to HookProfiles(fontScale = 1.3f)))
+            }
+            compose.setContent {
+                nav = rememberNavController()
+                GuiseApp(navController = nav)
+            }
+            compose.runOnIdle { nav.navigate(AppProfileDestination(packageName)) }
+            val offline = compose.onNodeWithText(label(R.string.profile_waiting_for_framework))
+            compose.waitUntil(5_000) { runCatching { offline.assertIsDisplayed() }.isSuccess }
+            compose.onNodeWithText(label(R.string.app_profile_apply_status)).assertIsDisplayed()
+            store.setAppScope(AppScope(allowlist = emptySet()))
+            val excluded = compose.onNodeWithText(label(R.string.scope_excluded))
+            compose.waitUntil(5_000) { runCatching { excluded.assertIsDisplayed() }.isSuccess }
+            compose.onNode(hasText(label(R.string.settings_scope)) and hasClickAction()).performClick()
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<AppScopeDestination>() == true) }
+            assertEquals(1.3f, store.configuration.value.overrideFor(packageName).fontScale)
+        } finally {
+            store.updateConfiguration { before }
+        }
     }
 
     private fun label(id: Int) = compose.activity.getString(id)

@@ -36,6 +36,13 @@
     <string name="profile_saved_reopen_apps">Saved. Restart the affected apps to apply changes.</string>
     <string name="profile_save_failed">Could not save or synchronize the profile. Reopen Guise and try again.</string>
     <string name="module_description">Customize device and app information for selected apps.</string>
+    <string name="app_profile_apply_status">Profile status</string>
+    <string name="app_profile_awaiting_approval">Scope requested. Approve it in the Xposed manager.</string>
+    <string name="app_profile_request_again">Request approval again</string>
+    <string name="app_profile_reload_pending">Some running processes still need to reload.</string>
+    <string name="app_profile_retry_reload">Retry hot reload</string>
+    <string name="app_profile_retrying_reload">Waiting for the framework to reload this app…</string>
+    <string name="app_profile_synced">Saved settings are available to the app when it starts.</string>
     <string name="settings_profile">Spoofing settings</string>
     <string name="settings_tab">Spoofing</string>
     <string name="app_settings_title">Settings</string>

@@ -50,6 +50,7 @@ internal fun AppProfileReviseScreen(
     reviseState: ProfileReviseState,
     changed: Boolean,
     draft: DraftEditorActions,
+    header: @Composable () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -71,6 +72,7 @@ internal fun AppProfileReviseScreen(
             state = reviseState,
             enabled = !draft.saving,
             description = stringResource(R.string.overrides_detail),
+            headerContent = header,
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
         )
     }

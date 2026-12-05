@@ -100,6 +100,11 @@ internal object DebugApi {
             saveProfile(request.targetPackage(), profile)
         }
         "profiles.clear" -> saveProfile(request.targetPackage(), HookProfiles.Empty)
+        "profiles.retry" -> {
+            val target = request.targetPackage()
+            val status = runBlocking { FrameworkClient.retryAppReload(store, packageManager, target) }
+            readProfile(target, status)
+        }
         "profiles.apply-template" -> runBlocking {
             val template = requireNotNull(request.profile) { "A profile object is required" }
             val packages = request.packageNames
