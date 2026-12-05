@@ -6,15 +6,27 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import android.util.Log
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class DebugProvider : ContentProvider() {
-    override fun onCreate() = true
+    private val mainLooper = Looper.getMainLooper()
+    private val applicationStarted = CountDownLatch(1)
+
+    override fun onCreate(): Boolean {
+        // Android publishes providers before Application.onCreate finishes on the main thread.
+        Handler(mainLooper).post { applicationStarted.countDown() }
+        return true
+    }
+
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         // ContentProvider.call does not enforce read/write permissions on its own.
@@ -27,9 +39,13 @@ class DebugProvider : ContentProvider() {
             require(method == "api") { "Use the api method" }
             require(!arg.isNullOrBlank() && arg.length <= MAX_ENCODED_REQUEST) { "Missing or oversized API request" }
             val request = Json.decodeFromString<DebugRequest>(Base64.decode(arg, Base64.NO_WRAP).decodeToString())
-            buildJsonObject {
-                put("ok", true)
-                put("result", DebugApi.execute(request))
+            if (awaitApplicationStartup()) {
+                buildJsonObject {
+                    put("ok", true)
+                    put("result", DebugApi.execute(request))
+                }
+            } else {
+                failure("startup_pending", "Guise is still starting")
             }
         } catch (error: IllegalArgumentException) {
             failure("invalid_request", error.message ?: "Invalid request")
@@ -42,6 +58,10 @@ class DebugProvider : ContentProvider() {
             putString("json", Base64.encodeToString(result.toString().encodeToByteArray(), Base64.NO_WRAP))
         }
     }
+
+    private fun awaitApplicationStartup(): Boolean =
+        applicationStarted.count == 0L ||
+            (Looper.myLooper() != mainLooper && applicationStarted.await(10, TimeUnit.SECONDS))
 
     private fun failure(code: String, message: String): JsonElement = buildJsonObject {
         put("ok", false)
