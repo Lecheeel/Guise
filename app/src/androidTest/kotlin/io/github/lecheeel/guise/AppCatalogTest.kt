@@ -24,13 +24,13 @@ class AppCatalogTest {
     fun foregroundInvalidationRefreshesTheCatalogOnDemand() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val store = GlobalContext.get().get<AppsStore>()
-        instrumentation.runOnMainSync { store.refresh() }
+        instrumentation.runOnMainSync { store.refreshIfStale() }
         val original = withTimeout(10_000) { checkNotNull(store.appState.first { !it.isLoading }.catalog) }
 
         instrumentation.runOnMainSync {
             AppsStore.invalidateCatalog()
             assertSame(original, store.appState.value.catalog)
-            store.refresh()
+            store.refreshIfStale()
         }
 
         val updated = withTimeout(10_000) {

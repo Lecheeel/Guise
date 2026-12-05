@@ -61,24 +61,29 @@ fun HomeScreen(
     val appState by appsStore.appState.collectAsStateWithLifecycle()
     val order by appsStore.sortOrder(AppListScreen.OVERRIDES).collectAsStateWithLifecycle()
     val config by store.configuration.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { appsStore.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { appsStore.refreshIfStale() }
     var showSystem by rememberSaveable { mutableStateOf(false) }
     var overridesOnly by rememberSaveable { mutableStateOf(false) }
     val installed = appState.catalog?.ordered(order).orEmpty()
     val listState = rememberLazyListState()
     val focus = LocalFocusManager.current
     val overrides = config.overrides.keys
+    // Keep the name groups stable while editing a profile or returning from the template library.
+    var groupedPackages by rememberSaveable { mutableStateOf(overrides.toTypedArray()) }
+    val grouped = remember(groupedPackages) { groupedPackages.toSet() }
     val query = state.appQuery.trim()
-    val candidates = remember(installed, order, overrides, showSystem, overridesOnly) {
-        val filtered = installed.filter { app ->
+    val ranked = remember(installed, order, grouped) {
+        if (order == AppSortOrder.NAME && grouped.isNotEmpty()) {
+            val (configured, unconfigured) = installed.partition { it.packageName in grouped }
+            configured + unconfigured
+        } else installed
+    }
+    val candidates = remember(ranked, overrides, showSystem, overridesOnly) {
+        ranked.filter { app ->
             val configured = app.packageName in overrides
             AppScope.supports(app.packageName) && (showSystem || !app.isSystemApp || configured) &&
                 (!overridesOnly || configured)
         }
-        if (order == AppSortOrder.NAME) {
-            val (configured, unconfigured) = filtered.partition { it.packageName in overrides }
-            configured + unconfigured
-        } else filtered
     }
     val visible = remember(candidates, query) {
         candidates.filter { it.name.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true) }
@@ -93,7 +98,10 @@ fun HomeScreen(
                     focus.clearFocus()
                     nav.navigate(ProfileTemplatesDestination(device = false, standalone = true)) { launchSingleTop = true }
                 }) { Icon(Icons.Outlined.Bookmarks, stringResource(R.string.templates_title)) }
-                AppListRefreshButton(appState.isLoading) { appsStore.refresh(force = true) }
+                AppListRefreshButton(appState.isLoading) {
+                    groupedPackages = store.configuredPackages.toTypedArray()
+                    appsStore.refresh(force = true)
+                }
             },
         )
     }) { padding ->
@@ -119,6 +127,7 @@ fun HomeScreen(
                         }, { Text(stringResource(R.string.overrides_only)) })
                         AppSortMenu(order) {
                             listState.requestScrollToItem(0)
+                            if (it == AppSortOrder.NAME) groupedPackages = store.configuredPackages.toTypedArray()
                             appsStore.setSortOrder(AppListScreen.OVERRIDES, it)
                         }
                     }

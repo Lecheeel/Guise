@@ -52,6 +52,14 @@ class AppsStore(
     }
 
     @MainThread
+    internal fun refreshIfStale() {
+        val catalog = _appState.value.catalog
+        if (catalog == null || publishedGeneration != catalogGeneration ||
+            catalog.packageGeneration != appScanner.packageChanges.value
+        ) refresh()
+    }
+
+    @MainThread
     fun refresh(force: Boolean = false) {
         if (force) invalidateCatalog()
         if (refreshJob?.isActive == true) return
