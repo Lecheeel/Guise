@@ -12,6 +12,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
 import io.github.lecheeel.guise.hook.ModuleStatus
+import io.github.lecheeel.guise.hook.profile.AppScope
+import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.GuiseApp
@@ -25,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
+import org.koin.core.context.GlobalContext
 import java.io.File
 
 class FrameworkDiagnosticsTest {
@@ -37,15 +41,25 @@ class FrameworkDiagnosticsTest {
         val prefs = compose.activity.getSharedPreferences(SharedPreferenceModuleStore.FRAMEWORK_STATE, Context.MODE_PRIVATE)
         val reloadKey = "app_reload_packages"
         val scopeKey = "pending_individual_scope"
+        val submittedKey = "app_scopes_submitted"
         val previousReloads = prefs.getStringSet(reloadKey, null)?.toSet()
         val previousScopes = prefs.getStringSet(scopeKey, null)?.toSet()
+        val previousSubmissions = prefs.getStringSet(submittedKey, null)?.toSet()
         val reloadPackage = "com.example.testreload"
-        val scopePackage = "com.example.testscope"
-        val expectedScopeCount = (prefs.getStringSet("pending_allowlist_scope", null).orEmpty() + scopePackage).size
+        val scopePackage = "com.android.settings"
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val initial = store.configuration.value
+        val testConfiguration = initial.copy(
+            scope = AppScope(allowlist = setOf(scopePackage)),
+            overrides = initial.overrides + (scopePackage to HookProfiles(versionCode = 2)),
+        )
+        val expectedScopeCount = 1
         val output = File.createTempFile("guise-diagnostics", ".json", compose.activity.cacheDir)
         val picker = TestFilePicker(Uri.fromFile(output), Uri.fromFile(output))
         try {
-            prefs.edit().putStringSet(reloadKey, setOf(reloadPackage)).putStringSet(scopeKey, setOf(scopePackage)).commit()
+            store.updateConfiguration { testConfiguration }
+            prefs.edit().putStringSet(reloadKey, setOf(reloadPackage)).putStringSet(scopeKey, setOf(scopePackage))
+                .remove(submittedKey).commit()
             lateinit var navigate: () -> Unit
             compose.setContent {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
@@ -60,6 +74,10 @@ class FrameworkDiagnosticsTest {
             val reload = compose.onNodeWithText(reloadPackage)
             compose.waitUntil(5_000) { runCatching { reload.assertIsDisplayed() }.isSuccess }
             compose.onNodeWithText(scopePackage).assertIsDisplayed()
+            compose.onNodeWithText(label(R.string.framework_scope_queued)).assertIsDisplayed()
+            prefs.edit().putStringSet(submittedKey, setOf(scopePackage)).commit()
+            val submitted = compose.onNodeWithText(label(R.string.scope_request_sent))
+            compose.waitUntil(5_000) { runCatching { submitted.assertIsDisplayed() }.isSuccess }
             compose.onNodeWithContentDescription(label(R.string.framework_diagnostics_export)).performClick()
             compose.waitUntil(5_000) { output.length() > 0 }
             val text = output.readText()
@@ -73,7 +91,9 @@ class FrameworkDiagnosticsTest {
             prefs.edit().remove(reloadKey).commit()
             compose.waitUntil(5_000) { runCatching { reload.assertDoesNotExist() }.isSuccess }
         } finally {
-            prefs.edit().putStringSet(reloadKey, previousReloads).putStringSet(scopeKey, previousScopes).apply()
+            store.updateConfiguration { initial }
+            prefs.edit().putStringSet(reloadKey, previousReloads).putStringSet(scopeKey, previousScopes)
+                .putStringSet(submittedKey, previousSubmissions).apply()
             output.delete()
         }
     }

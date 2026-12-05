@@ -247,7 +247,16 @@ private fun DiagnosticsList(
                 if (queuedScopes.isNotEmpty()) item {
                     Text(stringResource(R.string.framework_diagnostics_pending_scopes, queuedScopes.size), Modifier.padding(top = 8.dp))
                 }
-                items(queuedScopes, key = { "scope-$it" }) { ListItem(content = { Text(it) }) }
+                items(queuedScopes, key = { "scope-$it" }) { packageName ->
+                    ListItem(
+                        content = { Text(packageName) },
+                        supportingContent = {
+                            Text(stringResource(if (packageName in work.submittedScopePackages) {
+                                R.string.scope_request_sent
+                            } else R.string.framework_scope_queued))
+                        },
+                    )
+                }
                 val pendingDevice = work.deviceScope && search.isBlank()
                 if (pendingDevice) item { ListItem(content = { Text(stringResource(R.string.framework_diagnostics_pending_device)) }) }
                 if (reloads.isEmpty() && queuedScopes.isEmpty() && !pendingDevice) item { EmptyDiagnostics() }

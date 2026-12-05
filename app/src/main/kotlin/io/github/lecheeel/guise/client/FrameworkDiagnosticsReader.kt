@@ -31,14 +31,18 @@ internal class FrameworkDiagnosticsReader(
 ) {
     private val preferences = context.getSharedPreferences(SharedPreferenceModuleStore.FRAMEWORK_STATE, Context.MODE_PRIVATE)
 
-    private fun observePending(): Flow<FrameworkWork> = callbackFlow<Unit> {
+    private fun pendingPreferenceChanges(): Flow<Unit> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key != FrameworkActivityLog.KEY) trySend(Unit)
         }
         preferences.registerOnSharedPreferenceChangeListener(listener)
         trySend(Unit)
         awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.conflate().combine(store.configuration) { _, _ -> pendingWork() }
+    }.conflate()
+
+    private fun observePending(): Flow<FrameworkWork> = combine(
+        pendingPreferenceChanges(), store.configuration, FrameworkClient.approvedPackages,
+    ) { _, _, _ -> pendingWork() }
         .distinctUntilChanged().flowOn(Dispatchers.IO)
 
     val activity: Flow<List<FrameworkEvent>> = activityLog.events
@@ -78,6 +82,7 @@ internal class FrameworkDiagnosticsReader(
         val scope = scopes.snapshot()
         return FrameworkWork(
             scopePackages = scope.applications,
+            submittedScopePackages = scope.submittedApplications,
             deviceScope = scope.device,
             reloadPackages = store.pendingAppReloads().packages.sorted(),
         )

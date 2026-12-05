@@ -59,6 +59,7 @@ fun DeviceProfileRoute() {
     val configuration by store.configuration.collectAsStateWithLifecycle()
     val framework by ModuleStatus.serviceState.collectAsStateWithLifecycle()
     val approved by FrameworkClient.approvedPackages.collectAsStateWithLifecycle()
+    val requested by FrameworkClient.requestedPackages.collectAsStateWithLifecycle()
     val state = rememberProfileReviseState(configuration.device.profile)
     val profile by state.profilesState
     var enabled by rememberSaveable { mutableStateOf(configuration.device.enabled) }
@@ -120,7 +121,7 @@ fun DeviceProfileRoute() {
                     )
                     if (framework != null && missing.isNotEmpty()) {
                         TextButton(
-                            enabled = !editor.saving && !changed,
+                            enabled = !editor.saving && !changed && (missing - requested).isNotEmpty(),
                             onClick = { scope.launch(Dispatchers.IO) { FrameworkClient.requestDeviceScopes(missing) } },
                         ) {
                             Text(stringResource(R.string.device_profile_request_scope))

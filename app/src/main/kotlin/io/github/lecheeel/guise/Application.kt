@@ -15,6 +15,12 @@ import io.github.lecheeel.guise.injection.profileSuggestModule
 import io.github.lecheeel.guise.injection.storeModule
 import io.github.lecheeel.guise.injection.viewModelModule
 import io.github.lecheeel.guise.util.MY_USER_ID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
@@ -23,6 +29,7 @@ import org.koin.core.context.startKoin
 typealias AndroidApplication = android.app.Application
 
 class Application : AndroidApplication() {
+    private val frameworkScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
@@ -46,6 +53,17 @@ class Application : AndroidApplication() {
         }.koin
 
         FrameworkClient.setActivityLog(koin.get())
+        frameworkScope.launch {
+            FrameworkClient.approvedPackages.filterNotNull().collect {
+                try {
+                    koin.get<PendingScopeRequests>().onScopeUpdated()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "Could not reconcile pending scope approvals", error)
+                }
+            }
+        }
         ModuleStatus.initialize(
             this,
             onConnected = { service ->

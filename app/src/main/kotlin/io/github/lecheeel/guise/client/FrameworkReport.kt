@@ -9,6 +9,7 @@ import java.io.OutputStream
 internal data class FrameworkWork(
     val sync: ProfileSyncPhase = ProfileSyncPhase.DISCONNECTED,
     val scopePackages: List<String> = emptyList(),
+    val submittedScopePackages: List<String> = emptyList(),
     val deviceScope: Boolean = false,
     val reloadPackages: List<String> = emptyList(),
 )

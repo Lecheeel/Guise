@@ -260,7 +260,9 @@
     <string name="framework_diagnostics_synced">プロファイルを同期しました</string>
     <string name="framework_diagnostics_sync_failed">プロファイルを同期できませんでした。</string>
     <string name="framework_diagnostics_pending_reloads">再読み込みを待つアプリ（%1$d 件）</string>
-    <string name="framework_diagnostics_pending_scopes">スコープの申請を待つアプリ（%1$d 件）</string>
+    <string name="framework_diagnostics_pending_scopes">スコープの承認待ちアプリ（%1$d 件）</string>
+    <string name="framework_scope_queued">スコープ申請の送信待ち</string>
+    <string name="scope_request_sent">スコープ申請を送信済み</string>
     <string name="framework_diagnostics_pending_device">システムサービスのスコープ申請を保留中</string>
     <string name="framework_diagnostics_export">診断情報を書き出す</string>
     <string name="framework_diagnostics_exported">診断情報を書き出しました</string>

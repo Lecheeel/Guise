@@ -71,7 +71,7 @@ val storeModule = module {
                 runCatching { packageManager.getPackageUid(packageName, 0) }.isSuccess
             },
             resolveDeviceScopes = { packageManager.deviceScopePackages(it) },
-            approvedDeviceScopes = { FrameworkClient.approvedPackages.value.orEmpty() },
+            approvedScopes = { FrameworkClient.approvedPackages.value.orEmpty() },
             submit = FrameworkClient::submitPendingScopes,
         )
     }

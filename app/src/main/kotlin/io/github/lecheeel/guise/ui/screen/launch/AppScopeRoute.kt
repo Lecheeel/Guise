@@ -79,6 +79,7 @@ fun AppScopeRoute() {
     val order by appsStore.sortOrder(AppListScreen.SCOPE).collectAsStateWithLifecycle()
     val service by ModuleStatus.serviceState.collectAsStateWithLifecycle()
     val approved by FrameworkClient.approvedPackages.collectAsStateWithLifecycle()
+    val requested by FrameworkClient.requestedPackages.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
 
     val currentScope = configuration.scope.copy(allowlist = configuration.allowedPackages)
@@ -192,7 +193,7 @@ fun AppScopeRoute() {
                             approved == null -> stringResource(R.string.scope_framework_loading)
                             else -> stringResource(R.string.scope_framework_summary, missing.size)
                         },
-                        canRequest = approved != null && missing.isNotEmpty() && !changed && !editor.saving,
+                        canRequest = approved != null && (missing - requested).isNotEmpty() && !changed && !editor.saving,
                         canEdit = !editor.saving,
                         onToggle = { rulesExpanded = !rulesExpanded },
                         onSelectMode = { edit(draft.copy(mode = it)) },
@@ -217,6 +218,7 @@ fun AppScopeRoute() {
                 val status = when {
                     !inScope -> R.string.scope_excluded
                     app.packageName in approved.orEmpty() -> R.string.scope_authorized
+                    app.packageName in requested -> R.string.scope_request_sent
                     approved != null -> R.string.scope_needs_approval
                     else -> R.string.scope_approval_unknown
                 }

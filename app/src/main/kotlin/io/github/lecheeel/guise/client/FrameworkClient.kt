@@ -35,8 +35,9 @@ import java.io.File
 object FrameworkClient {
     private val messages = Channel<Int>(Channel.BUFFERED)
     val events = messages.receiveAsFlow()
-    private val scope = MutableStateFlow<Set<String>?>(null)
-    val approvedPackages = scope.asStateFlow()
+    private val scopes = FrameworkScopes { ModuleStatus.service }
+    val approvedPackages = scopes.approvedPackages
+    internal val requestedPackages = scopes.requestedPackages
     private val profileSync = MutableStateFlow<ProfileSyncProgress?>(null)
     internal val profileSyncState = profileSync.asStateFlow()
     val synchronizedServiceState = profileSync
@@ -53,7 +54,7 @@ object FrameworkClient {
         name = previous?.name ?: service.frameworkName,
         version = previous?.version ?: service.frameworkVersion,
         apiVersion = previous?.apiVersion ?: service.apiVersion,
-        approvedPackages = service.scope.sorted(),
+        approvedPackages = (readScope(service) ?: service.scope.toSet()).sorted(),
         runningTargets = service.runningTargets.map(HookedTarget::toFrameworkProcess)
             .sortedWith(compareBy<FrameworkProcess> { it.processName }.thenBy { it.pid }),
     )
@@ -75,7 +76,9 @@ object FrameworkClient {
         if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
         val result = applyRunningProfiles(store, service, packageManager, pending)
         if (ModuleStatus.service === service &&
-            !after.effectiveProfile(packageName).isAvailable && before.effectiveProfile(packageName).isAvailable &&
+            !after.matches(packageName) &&
+            before.effectiveProfile(packageName).isAvailable &&
+            result != ProfileApplyStatus.REOPEN_APPS &&
             after.cameraFor(packageName) == null
         ) {
             // A process already in memory needs to retire its hooks before scope is removed.
@@ -146,6 +149,7 @@ object FrameworkClient {
         service: XposedService,
     ) = profileMutation.withLock {
         if (ModuleStatus.service !== service) return@withLock
+        refreshScope()
         val pending = synchronize(store, service) ?: return@withLock
         val result = applyRunningProfiles(store, service, packageManager, pending)
         if (result == ProfileApplyStatus.HOT_RELOADED || result == ProfileApplyStatus.REOPEN_APPS) {
@@ -154,6 +158,7 @@ object FrameworkClient {
     }
 
     internal fun onFrameworkDisconnected(service: XposedService) {
+        scopes.disconnect(service)
         profileSync.update { state -> state?.takeUnless { it.service === service } }
     }
 
@@ -234,10 +239,16 @@ object FrameworkClient {
     }
 
     fun refreshScope() {
-        val service = ModuleStatus.service
-        scope.value = runCatching { service?.scope?.toSet() }
+        val service = ModuleStatus.service ?: return
+        runCatching { readScope(service) }
             .onFailure { Log.e("GuiseService", "Could not read module scope", it) }
-            .getOrNull()
+    }
+
+    private fun readScope(service: XposedService): Set<String>? {
+        val revision = scopes.beginRead(service) ?: return null
+        val approved = service.scope.toSet()
+        scopes.updateApproved(service, revision, approved)
+        return approved
     }
 
     fun requestScope(packages: Set<String>) {
@@ -268,34 +279,40 @@ object FrameworkClient {
             return false
         }
         return runCatching {
-            val approved = service.scope.toSet()
-            scope.value = approved
-            val missing = (packages - approved).toList()
-            if (missing.isNotEmpty()) {
-                val deviceCount = missing.count { it in DeviceServiceScope.packages }
-                val successMessage = when (deviceCount) {
-                    0 -> R.string.scope_approved
-                    missing.size -> R.string.device_profile_scope_approved
-                    else -> R.string.scope_app_and_device_approved
-                }
-                activityLog.record(FrameworkEventKind.SCOPE_REQUESTED, count = missing.size)
-                service.requestScope(missing, object : XposedService.OnScopeEventListener {
-                    override fun onScopeRequestApproved(approved: List<String>) {
-                        if (ModuleStatus.service === service) scope.value = scope.value.orEmpty() + approved
-                        val granted = approved.toSet()
-                        val accepted = missing.count(granted::contains)
-                        activityLog.record(FrameworkEventKind.SCOPE_RESULT, count = accepted, remaining = missing.size - accepted)
-                        messages.trySend(if (accepted == missing.size) successMessage else R.string.scope_failed)
-                    }
-
-                    override fun onScopeRequestFailed(message: String) {
-                        Log.w("GuiseService", "Scope request failed: $message")
-                        activityLog.record(FrameworkEventKind.SCOPE_FAILED)
-                        messages.trySend(R.string.scope_failed)
-                    }
-                })
-            }
+            val approved = readScope(service) ?: return false
+            if (ModuleStatus.service !== service) return false
+            val batch = scopes.reserve(service, packages - approved) ?: return ModuleStatus.service === service
+            submitScopeBatch(batch)
         }.onFailure(::onScopeError).isSuccess
+    }
+
+    private fun submitScopeBatch(batch: ScopeBatch<XposedService>) {
+        val packages = batch.packages
+        val successMessage = when (packages.count { it in DeviceServiceScope.packages }) {
+            0 -> R.string.scope_approved
+            packages.size -> R.string.device_profile_scope_approved
+            else -> R.string.scope_app_and_device_approved
+        }
+        activityLog.record(FrameworkEventKind.SCOPE_REQUESTED, count = packages.size)
+        try {
+            batch.service.requestScope(packages.toList(), object : XposedService.OnScopeEventListener {
+                override fun onScopeRequestApproved(approved: List<String>) {
+                    val accepted = scopes.finish(batch, approved.toSet()) ?: return
+                    activityLog.record(FrameworkEventKind.SCOPE_RESULT, count = accepted.size, remaining = packages.size - accepted.size)
+                    messages.trySend(if (accepted.size == packages.size) successMessage else R.string.scope_failed)
+                }
+
+                override fun onScopeRequestFailed(message: String) {
+                    if (scopes.finish(batch) == null) return
+                    Log.w("GuiseService", "Scope request failed: $message")
+                    activityLog.record(FrameworkEventKind.SCOPE_FAILED)
+                    messages.trySend(R.string.scope_failed)
+                }
+            })
+        } catch (error: Exception) {
+            scopes.finish(batch)
+            throw error
+        }
     }
 
     private fun onScopeError(error: Throwable) {

@@ -52,7 +52,7 @@ class PendingScopeRequestsTest {
         configuration = current,
         isInstalled = installed::contains,
         resolveDeviceScopes = { it.intersect(deviceScopes + bluetoothScope) },
-        approvedDeviceScopes = { approvedDevicePackages },
+        approvedScopes = { approvedDevicePackages },
         submit = { applications, device ->
             if (connected) submitted.add(applications to device)
             connected
@@ -260,6 +260,41 @@ class PendingScopeRequestsTest {
         requests().onFrameworkAvailable()
         requests().onFrameworkAvailable()
         assertEquals(listOf(setOf(first, second) to (systemScope + phoneScope + fusedScope)), submitted)
+    }
+
+    @Test
+    fun requestsRemainVisibleAfterPartialApprovalAndRepeatedSaves() = runBlocking {
+        connected = true
+        val pending = requests()
+        pending.onAllowlistSaved(setOf(first, second))
+        assertEquals(listOf(first, second), pending.snapshot().submittedApplications)
+
+        approvedDevicePackages += first
+        pending.onScopeUpdated()
+        val reopened = requests()
+        reopened.onAppProfileSaved(first)
+        reopened.onAppProfileSaved(second)
+        reopened.onFrameworkAvailable()
+        assertEquals(listOf(second), reopened.snapshot().applications)
+        assertEquals(listOf(second), reopened.snapshot().submittedApplications)
+        assertEquals(listOf(setOf(first, second) to emptySet<String>()), submitted)
+
+        approvedDevicePackages += second
+        reopened.onScopeUpdated()
+        assertTrue(reopened.snapshot().applications.isEmpty())
+    }
+
+    @Test
+    fun reconnectUsesApprovedScopesAndMarksOnlyNewApplicationsAsSubmitted() = runBlocking {
+        val pending = requests()
+        pending.onAllowlistSaved(setOf(first))
+        assertEquals(listOf(first), pending.snapshot().applications)
+        assertTrue(pending.snapshot().submittedApplications.isEmpty())
+        approvedDevicePackages += first
+        connected = true
+        requests().onAppProfileSaved(second)
+        assertEquals(listOf(setOf(second) to emptySet<String>()), submitted)
+        assertEquals(listOf(second), pending.snapshot().submittedApplications)
     }
 
     @Test
