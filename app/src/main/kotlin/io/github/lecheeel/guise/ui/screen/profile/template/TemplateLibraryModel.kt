@@ -51,8 +51,7 @@ internal class TemplateLibraryModel(
     }.toMap()
     private val state = MutableStateFlow<TemplateLibraryState>(TemplateLibraryState.Loading)
     val library = state.asStateFlow()
-    var reviewedImport: Pair<TemplateImport, List<ProfileTemplate>>? = null
-    var scannedTemplate by mutableStateOf<ProfileTemplate?>(null)
+    var pendingImport: List<ProfileTemplate>? = null
     var qrParts by mutableStateOf<TemplateQrParts?>(null)
 
     init {
@@ -70,6 +69,10 @@ internal class TemplateLibraryModel(
     suspend fun replaceProfile(id: String, original: Profiles, profile: Profiles) {
         // Keep the library and disk in sync if the editor is recreated during the write.
         viewModelScope.async { update(store.replaceProfile(id, original, profile)) }.await()
+    }
+
+    suspend fun mergeImport(templates: List<ProfileTemplate>) {
+        viewModelScope.async { update(store.merge(templates)) }.await()
     }
 
     private fun load() {

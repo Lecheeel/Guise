@@ -45,6 +45,8 @@ import io.github.lecheeel.guise.data.repository.profile.DifferentTemplateQr
 import io.github.lecheeel.guise.data.repository.profile.TemplateQrResult
 import io.github.lecheeel.guise.data.repository.profile.assembleTemplateQr
 import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.ProfileTemplateImportReviewDestination
+import io.github.lecheeel.guise.ui.ProfileTemplateScannerDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
 import io.github.lecheeel.guise.ui.screen.launch.InformationColumn
 import io.github.lecheeel.guise.ui.screen.launch.InformationScaffold
@@ -97,8 +99,10 @@ internal fun ProfileTemplateScannerRoute(entry: NavBackStackEntry) {
                             issue = R.string.template_import_kind_empty
                         } else {
                             model.qrParts = null
-                            model.scannedTemplate = result.template
-                            nav.popBackStack()
+                            model.pendingImport = listOf(result.template)
+                            nav.navigate(ProfileTemplateImportReviewDestination) {
+                                popUpTo<ProfileTemplateScannerDestination> { inclusive = true }
+                            }
                         }
                     }
                     is TemplateQrResult.Incomplete -> model.qrParts = result.parts

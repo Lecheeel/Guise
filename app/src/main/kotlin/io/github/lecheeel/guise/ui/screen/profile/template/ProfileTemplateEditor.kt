@@ -54,6 +54,7 @@ internal fun ProfileTemplateEditor(
     model: TemplateLibraryModel,
     modifier: Modifier,
     onScan: () -> Unit,
+    onReviewImport: suspend (List<ProfileTemplate>, TemplateImport) -> Unit,
     onShowHidden: () -> Unit,
     onEdit: (String) -> Unit,
     onPreview: (id: String, builtIn: Boolean) -> Unit,
@@ -80,7 +81,6 @@ internal fun ProfileTemplateEditor(
     var linkInput by rememberSaveable { mutableStateOf<String?>(null) }
     var linkFailed by rememberSaveable { mutableStateOf(false) }
     var importMenu by remember { mutableStateOf(false) }
-    var pendingImport by remember { mutableStateOf<List<ProfileTemplate>?>(null) }
 
     val selectTemplateFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) source = TemplateImport(TemplateImportType.FILE, uri.toString())
@@ -111,38 +111,25 @@ internal fun ProfileTemplateEditor(
         }
     }
 
-    fun clearImport() {
-        source = null
-        pendingImport = null
-        model.reviewedImport = null
-        model.scannedTemplate = null
-    }
-
     LaunchedEffect(source, kind, resolver) {
         val request = source ?: return@LaunchedEffect
-        val cached = model.reviewedImport?.takeIf { it.first == request }?.second
-        if (cached != null) {
-            pendingImport = cached
-            return@LaunchedEffect
-        }
         try {
             val templates = model.readImport(request, resolver)
             if (templates == null) {
-                clearImport()
+                source = null
                 return@LaunchedEffect
             }
             val incoming = templates.filter { it.kind == kind }
             if (incoming.isEmpty()) {
-                clearImport()
                 showMessage(R.string.template_import_kind_empty)
             } else {
-                model.reviewedImport = request to incoming
-                pendingImport = incoming
+                onReviewImport(incoming, request)
             }
+            source = null
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            clearImport()
+            source = null
             when (request.type) {
                 TemplateImportType.LINK -> {
                     linkInput = request.values.single()
@@ -175,8 +162,7 @@ internal fun ProfileTemplateEditor(
         }
     }
 
-    val reading = source != null && pendingImport == null
-    val busy = reading || writing
+    val busy = source != null || writing
     Column(modifier.fillMaxHeight()) {
         FlowRow(Modifier.padding(horizontal = 8.dp)) {
             if (capture != null) {
@@ -265,23 +251,6 @@ internal fun ProfileTemplateEditor(
 
     visible?.firstOrNull { it.id == qrId }?.let { template ->
         TemplateQrDialog(template, onDismiss = { qrId = null })
-    }
-
-    val incoming = pendingImport ?: model.scannedTemplate?.let(::listOf)
-    if (incoming != null && saved != null) {
-        val newTemplates = remember(saved, incoming) { ProfileTemplateTransfer.newTemplates(saved, incoming) }
-        TemplateImportPreview(
-            names = newTemplates.map(ProfileTemplate::name),
-            skipped = incoming.size - newTemplates.size,
-            busy = writing,
-            onDismiss = ::clearImport,
-            onConfirm = {
-                update({ store.merge(newTemplates) }) {
-                    clearImport()
-                    showMessage(R.string.template_imported)
-                }
-            },
-        )
     }
 
     linkInput?.let { link ->

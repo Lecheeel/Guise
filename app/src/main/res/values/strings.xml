@@ -171,6 +171,8 @@
     <string name="template_import_preview">Review template import</string>
     <string name="template_import_confirm">Add to library</string>
     <string name="template_import_counts">%1$d to add · %2$d already in your library</string>
+    <string name="template_import_review_values">Review settings</string>
+    <string name="template_import_skipped">Skipped because a matching template is already saved</string>
     <string name="template_import_kind_empty">No templates for this editor were found.</string>
     <string name="template_import_failed">Could not read the template file.</string>
     <string name="template_export_failed">Could not export the templates.</string>

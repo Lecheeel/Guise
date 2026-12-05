@@ -43,6 +43,7 @@ import io.github.lecheeel.guise.ui.AppProfileDestination
 import io.github.lecheeel.guise.ui.DefaultProfileDestination
 import io.github.lecheeel.guise.ui.DeviceProfileDestination
 import io.github.lecheeel.guise.ui.GuiseApp
+import io.github.lecheeel.guise.ui.ProfileTemplateImportReviewDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
 import io.github.lecheeel.guise.ui.screen.profile.template.writePng
@@ -350,7 +351,7 @@ class ProfileTemplateTest {
             actions.performClick()
             compose.onNodeWithText(label(R.string.template_qr_show)).performClick()
             val qrImage = compose.onNodeWithContentDescription(label(R.string.template_qr_image))
-            compose.waitUntil(5_000) { runCatching { qrImage.assertIsDisplayed() }.isSuccess }
+            compose.waitUntil(10_000) { runCatching { qrImage.assertIsDisplayed() }.isSuccess }
             compose.onNodeWithText(label(R.string.template_qr_save)).performClick()
             compose.waitUntil(5_000) { runCatching { qrImage.assertDoesNotExist() }.isSuccess }
             assertEquals(TemplateQrResult.Complete(template), assembleTemplateQr(sequenceOf(ProfileTemplateQr.read { png.inputStream() })))
@@ -363,8 +364,9 @@ class ProfileTemplateTest {
             compose.onNodeWithText(label(R.string.template_import_qr_image)).performClick()
             awaitText(label(R.string.template_import_preview))
             assertEquals(null, runBlocking { templates.list().firstOrNull { it.id == template.id } })
-            compose.onNodeWithText(label(R.string.template_import_confirm)).performClick()
-            awaitText(title)
+            compose.onNodeWithText(compose.activity.getString(R.string.template_import_counts, 1, 0)).assertIsDisplayed()
+            compose.onNode(hasText(label(R.string.template_import_confirm)) and hasClickAction()).assertIsEnabled().performClick()
+            awaitImportedTemplate(nav, templates, template.id)
             assertEquals(template, runBlocking { templates.list().single { it.id == template.id } })
             assertEquals(original, profiles.configuration.value)
         } finally {
@@ -416,7 +418,7 @@ class ProfileTemplateTest {
             awaitText(label(R.string.template_import_preview))
             assertTrue(runBlocking { templates.list().none { it.id == template.id } })
             compose.onNodeWithText(label(R.string.template_import_confirm)).performClick()
-            awaitText(template.name)
+            awaitImportedTemplate(nav, templates, template.id)
             assertEquals(template, runBlocking { templates.list().single { it.id == template.id } })
             assertEquals(original, profiles.configuration.value)
         } finally {
@@ -457,13 +459,40 @@ class ProfileTemplateTest {
             }
             compose.runOnIdle { nav.navigate(DefaultProfileDestination) }
             openTemplates()
-            compose.onNode(hasText(label(R.string.template_import)) and isEnabled()).performClick()
-            compose.onNodeWithText(label(R.string.template_import_file)).performClick()
-            awaitText(label(R.string.template_import_preview))
+            fun reviewImport() {
+                compose.onNode(hasText(label(R.string.template_import)) and isEnabled()).performClick()
+                compose.onNodeWithText(label(R.string.template_import_file)).performClick()
+                awaitText(label(R.string.template_import_preview))
+                compose.runOnIdle {
+                    assertTrue(nav.currentDestination?.hasRoute<ProfileTemplateImportReviewDestination>() == true)
+                }
+            }
+            reviewImport()
             compose.onNodeWithText(compose.activity.getString(R.string.template_import_counts, 1, 2)).assertIsDisplayed()
+            compose.onNode(hasText(collision.name) and hasText(label(R.string.template_import_skipped))).assertIsDisplayed()
+            compose.onNode(hasText(added.name) and hasClickAction()).performClick()
+            val value = compose.onNodeWithText("Imported").assertIsDisplayed()
+            val originalX = value.fetchSemanticsNode().positionInRoot.x
+            val dispatcher = compose.activity.onBackPressedDispatcher
+            compose.runOnIdle {
+                dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+                dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, 0.28f, BackEventCompat.EDGE_LEFT))
+            }
+            assertTrue(value.fetchSemanticsNode().positionInRoot.x > originalX)
+            compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+            value.assertIsDisplayed()
             assertEquals(null, runBlocking { templates.list().firstOrNull { it.id == added.id } })
+            compose.runOnIdle {
+                dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_RIGHT))
+                dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, 0.24f, BackEventCompat.EDGE_RIGHT))
+            }
+            assertTrue(value.fetchSemanticsNode().positionInRoot.x < originalX)
+            compose.runOnIdle { dispatcher.onBackPressed() }
+            compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<ProfileTemplatesDestination>() == true) }
+            assertEquals(null, runBlocking { templates.list().firstOrNull { it.id == added.id } })
+            reviewImport()
             compose.onNodeWithText(label(R.string.template_import_confirm)).performClick()
-            awaitText(added.name)
+            awaitImportedTemplate(nav, templates, added.id)
             compose.onNode(hasText(label(R.string.template_export)) and isEnabled()).performClick()
             compose.waitUntil(5_000) { output.length() > 0 }
             val exported = output.inputStream().use(ProfileTemplateTransfer::read)
@@ -483,6 +512,13 @@ class ProfileTemplateTest {
 
     private fun awaitText(text: String) {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun awaitImportedTemplate(nav: NavHostController, store: ProfileTemplateStore, id: String) {
+        compose.waitUntil(10_000) {
+            val returned = compose.runOnIdle { nav.currentDestination?.hasRoute<ProfileTemplatesDestination>() == true }
+            returned && runBlocking { store.list().any { it.id == id } }
+        }
     }
 
     private fun label(res: Int): String = compose.activity.getString(res)

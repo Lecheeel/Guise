@@ -1,12 +1,7 @@
 package io.github.lecheeel.guise.ui.screen.profile.template
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -17,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.data.repository.profile.MAX_TEMPLATE_LINK_LENGTH
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateStore
@@ -107,30 +101,6 @@ internal fun TemplateDeleteDialog(name: String, busy: Boolean, onDismiss: () -> 
         title = { Text(stringResource(R.string.template_delete_named, name)) },
         confirmButton = {
             TextButton(enabled = !busy, onClick = onConfirm) { Text(stringResource(R.string.template_delete)) }
-        },
-        dismissButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
-        },
-    )
-}
-
-@Composable
-internal fun TemplateImportPreview(names: List<String>, skipped: Int, busy: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(R.string.template_import_preview)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.template_import_counts, names.size, skipped))
-                LazyColumn(Modifier.heightIn(max = 200.dp)) {
-                    items(names) { name -> Text(name, Modifier.padding(vertical = 4.dp)) }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy && names.isNotEmpty(), onClick = onConfirm) {
-                Text(stringResource(R.string.template_import_confirm))
-            }
         },
         dismissButton = {
             TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }

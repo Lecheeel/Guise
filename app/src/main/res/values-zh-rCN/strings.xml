@@ -165,6 +165,8 @@
     <string name="template_import_preview">预览导入模板</string>
     <string name="template_import_confirm">添加到模板库</string>
     <string name="template_import_counts">将新增 %1$d 项，跳过库中已有的 %2$d 项</string>
+    <string name="template_import_review_values">查看参数</string>
+    <string name="template_import_skipped">模板库已有匹配项，将跳过此模板</string>
     <string name="template_import_kind_empty">未找到适用于当前编辑器的模板。</string>
     <string name="template_import_failed">无法读取模板文件。</string>
     <string name="template_export_failed">无法导出模板。</string>

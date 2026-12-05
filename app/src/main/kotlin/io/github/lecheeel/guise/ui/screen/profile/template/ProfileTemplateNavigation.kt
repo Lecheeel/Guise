@@ -9,6 +9,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -17,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.toRoute
@@ -26,24 +28,39 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.ui.AppTemplateTargetsDestination
 import io.github.lecheeel.guise.ui.LocalNavHostController
 import io.github.lecheeel.guise.ui.ProfileTemplateHiddenDestination
+import io.github.lecheeel.guise.ui.ProfileTemplateImportReviewDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
 import io.github.lecheeel.guise.ui.ProfileTemplateReviseDestination
 import io.github.lecheeel.guise.ui.ProfileTemplateScannerDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
 import io.github.lecheeel.guise.ui.screen.launch.InformationScaffold
 import io.github.lecheeel.guise.ui.screen.profile.TEMPLATE_RESULT
+import kotlinx.coroutines.flow.first
 
 @Composable
 internal fun ProfileTemplatesRoute(entry: NavBackStackEntry) {
     val nav = LocalNavHostController.current
     val model = templateLibrary(entry)
     val standalone = entry.toRoute<ProfileTemplatesDestination>().standalone
+    LaunchedEffect(entry, model) {
+        entry.lifecycle.currentStateFlow.collect {
+            if (it == Lifecycle.State.RESUMED && nav.currentBackStackEntry == entry) model.pendingImport = null
+        }
+    }
     InformationScaffold(stringResource(R.string.templates_title)) { modifier ->
         if (model.draft == null && !standalone) {
             Text(stringResource(R.string.template_load_failed), modifier.padding(16.dp))
         } else {
             ProfileTemplateEditor(model, modifier,
                 onScan = { nav.navigate(ProfileTemplateScannerDestination) { launchSingleTop = true } },
+                onReviewImport = { templates, source ->
+                    entry.lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
+                    if (nav.currentBackStackEntry == entry) {
+                        model.pendingImport = templates
+                        nav.navigate(ProfileTemplateImportReviewDestination) { launchSingleTop = true }
+                        nav.currentBackStackEntry?.savedStateHandle?.set(TEMPLATE_IMPORT_SOURCE, source)
+                    }
+                },
                 onShowHidden = { nav.navigate(ProfileTemplateHiddenDestination) { launchSingleTop = true } },
                 onEdit = { id -> nav.navigate(ProfileTemplateReviseDestination(id)) { launchSingleTop = true } },
                 onPreview = { id, builtIn ->

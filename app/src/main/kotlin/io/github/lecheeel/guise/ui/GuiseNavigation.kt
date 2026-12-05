@@ -34,6 +34,7 @@ import io.github.lecheeel.guise.ui.screen.profile.DeviceProfileRoute
 import io.github.lecheeel.guise.ui.screen.profile.template.AppTemplateReviewRoute
 import io.github.lecheeel.guise.ui.screen.profile.template.AppTemplateTargetsRoute
 import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplateHiddenRoute
+import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplateImportReviewRoute
 import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplateReviseRoute
 import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplatePreviewRoute
 import io.github.lecheeel.guise.ui.screen.profile.template.ProfileTemplateScannerRoute
@@ -62,6 +63,7 @@ import kotlinx.serialization.Serializable
 @Serializable internal data class ProfileTemplatePreviewDestination(val id: String, val builtIn: Boolean)
 @Serializable internal data class ProfileTemplateReviseDestination(val id: String)
 @Serializable internal data object ProfileTemplateScannerDestination
+@Serializable internal data object ProfileTemplateImportReviewDestination
 @Serializable internal data object ProfileTemplateHiddenDestination
 @Serializable internal data object AppTemplateTargetsDestination
 @Serializable internal data object AppTemplateReviewDestination
@@ -111,6 +113,7 @@ internal fun GuiseNavHost(navController: NavHostController, modifier: Modifier =
         composable<ProfileTemplatePreviewDestination> { ProfileTemplatePreviewRoute(it) }
         composable<ProfileTemplateReviseDestination> { ProfileTemplateReviseRoute(it) }
         composable<ProfileTemplateScannerDestination> { ProfileTemplateScannerRoute(it) }
+        composable<ProfileTemplateImportReviewDestination> { ProfileTemplateImportReviewRoute(it) }
         composable<ProfileTemplateHiddenDestination> { ProfileTemplateHiddenRoute(it) }
         composable<AppTemplateTargetsDestination> { AppTemplateTargetsRoute(it) }
         composable<AppTemplateReviewDestination> { AppTemplateReviewRoute(it) }

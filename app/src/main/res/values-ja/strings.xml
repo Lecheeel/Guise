@@ -165,6 +165,8 @@
     <string name="template_import_preview">読み込むテンプレートを確認</string>
     <string name="template_import_confirm">一覧に追加</string>
     <string name="template_import_counts">追加 %1$d 件、登録済み %2$d 件</string>
+    <string name="template_import_review_values">設定値を確認</string>
+    <string name="template_import_skipped">一致するテンプレートが登録済みのためスキップします</string>
     <string name="template_import_kind_empty">この編集画面で使えるテンプレートが見つかりませんでした。</string>
     <string name="template_import_failed">テンプレートファイルを読み込めませんでした。</string>
     <string name="template_export_failed">テンプレートを書き出せませんでした。</string>
