@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -477,7 +478,8 @@ class ProfileTemplateTest {
         }
     }
 
-    private fun openTemplates() = compose.onNodeWithText(label(R.string.templates_title)).performScrollTo().performClick()
+    private fun openTemplates() = compose.onNode(hasText(label(R.string.templates_title)) and hasClickAction())
+        .performScrollTo().performClick()
 
     private fun awaitText(text: String) {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
