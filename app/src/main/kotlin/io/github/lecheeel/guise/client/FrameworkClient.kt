@@ -14,7 +14,6 @@ import io.github.lecheeel.guise.hook.store.PendingAppReloads
 import io.github.libxposed.service.HookedTarget
 import io.github.libxposed.service.HotReloadResult
 import io.github.libxposed.service.XposedService
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
@@ -27,7 +26,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -205,37 +203,29 @@ object FrameworkClient {
             return ProfileApplyStatus.REOPEN_APPS
         }
         val results = coroutineScope {
-            targets.map { target -> async { target.processName.substringBefore(':') to reloadTarget(service, target) } }.awaitAll()
+            targets.map { target -> async { requestFrameworkReload(service, target, timeoutMillis = 7_000) } }.awaitAll()
         }
         if (ModuleStatus.service !== service) return ProfileApplyStatus.WAITING_FOR_FRAMEWORK
-        val failed = results.filter { (_, status) ->
-            status != HotReloadResult.Status.SUCCEEDED && status != HotReloadResult.Status.PROCESS_DIED
-        }.mapTo(mutableSetOf()) { it.first }
-        val reloaded = results.count { it.second == HotReloadResult.Status.SUCCEEDED }
+        val failed = results.filter { it.outcome.needsRetry }
+            .mapTo(mutableSetOf()) { it.target.processName.substringBefore(':') }
+        val reloaded = results.any { it.outcome == FrameworkReloadOutcome.SUCCEEDED }
         val completed = pending.packages - failed
         if (completed.isNotEmpty()) {
             runCatching { store.completeAppReloads(pending.generation, completed) }
                 .onFailure { Log.w("GuiseService", "Could not clear completed profile reloads", it) }
         }
-        if (reloaded > 0 || failed.isNotEmpty()) {
-            activityLog.record(FrameworkEventKind.RELOAD_RESULT, count = reloaded, remaining = failed.size)
-        }
+        activityLog.recordReloads(results.map(FrameworkTargetReload::detail), appsAwaitingRetry = failed.size)
         return when {
             failed.isNotEmpty() -> ProfileApplyStatus.REOPEN_APPS
-            reloaded > 0 -> ProfileApplyStatus.HOT_RELOADED
+            reloaded -> ProfileApplyStatus.HOT_RELOADED
             else -> ProfileApplyStatus.SAVED
         }
     }
 
-    private suspend fun reloadTarget(service: XposedService, target: HookedTarget): HotReloadResult.Status? {
-        val reply = CompletableDeferred<HotReloadResult.Status>()
-        runCatching {
-            service.hotReloadModule(target, null) { _, result -> reply.complete(result.status()) }
-        }.onFailure {
-            Log.w("GuiseService", "Could not request profile reload for ${target.processName}", it)
-            return null
-        }
-        return withTimeoutOrNull(7_000) { reply.await() }
+    internal suspend fun reloadForDiagnostics(service: XposedService, target: HookedTarget): HotReloadResult? {
+        val result = requestFrameworkReload(service, target, timeoutMillis = 20_000)
+        activityLog.recordReloads(listOf(result.detail()), appsAwaitingRetry = 0)
+        return result.reply.getOrThrow()
     }
 
     fun refreshScope() {

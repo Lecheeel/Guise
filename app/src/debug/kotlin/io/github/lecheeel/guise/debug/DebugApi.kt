@@ -29,10 +29,7 @@ import io.github.lecheeel.guise.ui.screen.profile.template.planAppTemplate
 import io.github.lecheeel.guise.util.app.App
 import io.github.lecheeel.guise.util.app.AppScanner
 import io.github.libxposed.service.HookedTarget
-import io.github.libxposed.service.HotReloadResult
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -224,9 +221,9 @@ internal object DebugApi {
         val target = requireNotNull(service.runningTargets.firstOrNull { it.pid == pid }) {
             "Process $pid has no running Guise module"
         }
-        val response = CompletableDeferred<HotReloadResult>()
-        service.hotReloadModule(target, null) { _, result -> response.complete(result) }
-        val result = runBlocking { withTimeout(20_000) { response.await() } }
+        val result = checkNotNull(runBlocking { FrameworkClient.reloadForDiagnostics(service, target) }) {
+            "Timed out waiting for framework reload"
+        }
         return buildJsonObject {
             put("target", target.toJson())
             put("status", result.status().name)

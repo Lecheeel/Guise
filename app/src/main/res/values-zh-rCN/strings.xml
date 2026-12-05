@@ -275,6 +275,15 @@
     <string name="framework_diagnostics_export_failed">无法导出诊断。</string>
     <string name="framework_event_reload_result">已热重载 %1$d 个进程，%2$d 个应用待重试</string>
     <string name="framework_event_reload_failed">无法读取需要热重载的进程。</string>
+    <string name="framework_reload_detail">PID %1$d · %2$s</string>
+    <string name="framework_reload_details_omitted">另有 %1$d 条进程结果未记录</string>
+    <string name="framework_reload_succeeded">已热重载</string>
+    <string name="framework_reload_failed">热重载失败</string>
+    <string name="framework_reload_unsupported">不支持热重载</string>
+    <string name="framework_reload_in_progress">已在热重载</string>
+    <string name="framework_reload_process_exited">进程已退出</string>
+    <string name="framework_reload_timed_out">等待响应超时</string>
+    <string name="framework_reload_request_failed">无法提交重载请求</string>
     <string name="framework_event_scope_requested">已为 %1$d 个目标发起作用域申请</string>
     <string name="framework_event_scope_result">%1$d 个目标已批准，%2$d 个尚未批准</string>
     <string name="framework_event_scope_failed">作用域申请失败或已被拒绝。</string>

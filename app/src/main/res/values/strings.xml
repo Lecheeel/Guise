@@ -281,6 +281,15 @@
     <string name="framework_diagnostics_export_failed">Could not export diagnostics.</string>
     <string name="framework_event_reload_result">Processes reloaded: %1$d · Apps awaiting retry: %2$d</string>
     <string name="framework_event_reload_failed">Could not read processes for hot reload.</string>
+    <string name="framework_reload_detail">PID %1$d · %2$s</string>
+    <string name="framework_reload_details_omitted">%1$d additional process results omitted</string>
+    <string name="framework_reload_succeeded">Reloaded</string>
+    <string name="framework_reload_failed">Reload failed</string>
+    <string name="framework_reload_unsupported">Hot reload unavailable</string>
+    <string name="framework_reload_in_progress">Reload already in progress</string>
+    <string name="framework_reload_process_exited">Process exited</string>
+    <string name="framework_reload_timed_out">Reply timed out</string>
+    <string name="framework_reload_request_failed">Could not send reload request</string>
     <string name="framework_event_scope_requested">Scope requested for %1$d targets</string>
     <string name="framework_event_scope_result">Approved: %1$d · Still unapproved: %2$d</string>
     <string name="framework_event_scope_failed">Scope request failed or was declined.</string>

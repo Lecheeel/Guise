@@ -54,7 +54,6 @@ import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.FrameworkDiagnostics
 import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.FrameworkEvent
-import io.github.lecheeel.guise.client.FrameworkEventKind
 import io.github.lecheeel.guise.client.FrameworkInspection
 import io.github.lecheeel.guise.client.FrameworkProcess
 import io.github.lecheeel.guise.client.FrameworkWork
@@ -85,8 +84,7 @@ private data class FrameworkRead(val service: XposedService, val inspection: Fra
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FrameworkDiagnosticsRoute() {
-    val reader = koinInject<FrameworkDiagnosticsReader>()
+internal fun FrameworkDiagnosticsRoute(reader: FrameworkDiagnosticsReader = koinInject()) {
     val connected by ModuleStatus.serviceState.collectAsStateWithLifecycle()
     val work by reader.work.collectAsStateWithLifecycle(FrameworkWork())
     val activity by reader.activity.collectAsStateWithLifecycle(emptyList())
@@ -176,6 +174,7 @@ private fun DiagnosticsList(
     val tab = selected ?: if (connected) DiagnosticsTab.PROCESSES else DiagnosticsTab.ACTIVITY
     var query by rememberSaveable(tab) { mutableStateOf("") }
     var problemsOnly by rememberSaveable { mutableStateOf(false) }
+    var expandedActivity by rememberSaveable { mutableStateOf<String?>(null) }
     val search = query.trim()
     val locale = LocalConfiguration.current.locales[0]
     val dateFormat = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM, locale) }
@@ -193,8 +192,14 @@ private fun DiagnosticsList(
     val queuedScopes = remember(work.scopePackages, search, tab) {
         if (tab == DiagnosticsTab.PENDING) work.scopePackages.matching(search) else emptyList()
     }
-    val entries = remember(activity, problemsOnly, tab) {
-        if (tab == DiagnosticsTab.ACTIVITY) activity.filter { !problemsOnly || it.isProblem } else emptyList()
+    val entries = remember(activity, problemsOnly, search, tab) {
+        if (tab == DiagnosticsTab.ACTIVITY) {
+            activity.filter { event ->
+                (!problemsOnly || event.isProblem) && (search.isEmpty() || event.reloadDetails.any {
+                    it.matches(search) && (!problemsOnly || it.outcome.needsRetry)
+                })
+            }
+        } else emptyList()
     }
     LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         item(key = "overview") {
@@ -211,15 +216,17 @@ private fun DiagnosticsList(
                     FilterChip(tab == choice, { selected = choice }, { Text(label) })
                 }
             }
-            when {
-                tab == DiagnosticsTab.ACTIVITY -> FilterChip(problemsOnly, { problemsOnly = !problemsOnly }, {
+            if (tab == DiagnosticsTab.ACTIVITY) {
+                FilterChip(problemsOnly, { problemsOnly = !problemsOnly }, {
                     Text(stringResource(R.string.framework_diagnostics_problems_only))
                 })
-                tab == DiagnosticsTab.PENDING || diagnostics != null -> OutlinedTextField(
+            }
+            if (tab == DiagnosticsTab.ACTIVITY || tab == DiagnosticsTab.PENDING || diagnostics != null) {
+                OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     label = {
-                        Text(stringResource(if (tab == DiagnosticsTab.PROCESSES) {
+                        Text(stringResource(if (tab == DiagnosticsTab.PROCESSES || tab == DiagnosticsTab.ACTIVITY) {
                             R.string.framework_diagnostics_find_process
                         } else {
                             R.string.framework_diagnostics_find_package
@@ -263,14 +270,16 @@ private fun DiagnosticsList(
             }
             DiagnosticsTab.ACTIVITY -> {
                 items(entries) { event ->
-                    ListItem(
-                        content = {
-                            Text(
-                                event.description(), color = if (event.isProblem) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurface,
-                            )
-                        },
-                        supportingContent = { Text(dateFormat.format(Date(event.timeMillis))) },
+                    val key = "${event.timeMillis}:${event.reloadDetails.hashCode()}"
+                    val details = remember(event, problemsOnly, search) {
+                        event.reloadDetails.filter { it.matches(search) && (!problemsOnly || it.outcome.needsRetry) }
+                    }
+                    val expanded = search.isNotEmpty() || expandedActivity == key
+                    FrameworkActivityRow(event, dateFormat.format(Date(event.timeMillis)), details, expanded,
+                        showOmitted = search.isEmpty() && !problemsOnly,
+                        onToggle = if (search.isEmpty()) {
+                            { expandedActivity = if (expanded) null else key }
+                        } else null,
                     )
                 }
                 if (entries.isEmpty()) item { EmptyDiagnostics() }
@@ -344,15 +353,3 @@ private fun EmptyDiagnostics() {
 }
 
 private fun List<String>.matching(query: String) = filter { it.contains(query, ignoreCase = true) }
-
-@Composable
-private fun FrameworkEvent.description() = when (kind) {
-    FrameworkEventKind.PROFILES_SAVED_LOCALLY -> stringResource(R.string.profile_waiting_for_framework)
-    FrameworkEventKind.PROFILES_SYNCED -> stringResource(R.string.framework_diagnostics_synced)
-    FrameworkEventKind.PROFILE_SYNC_FAILED -> stringResource(R.string.framework_diagnostics_sync_failed)
-    FrameworkEventKind.RELOAD_RESULT -> stringResource(R.string.framework_event_reload_result, count, remaining)
-    FrameworkEventKind.RELOAD_FAILED -> stringResource(R.string.framework_event_reload_failed)
-    FrameworkEventKind.SCOPE_REQUESTED -> stringResource(R.string.framework_event_scope_requested, count)
-    FrameworkEventKind.SCOPE_RESULT -> stringResource(R.string.framework_event_scope_result, count, remaining)
-    FrameworkEventKind.SCOPE_FAILED -> stringResource(R.string.framework_event_scope_failed)
-}

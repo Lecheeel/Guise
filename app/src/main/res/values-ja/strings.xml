@@ -275,6 +275,15 @@
     <string name="framework_diagnostics_export_failed">診断情報を書き出せませんでした。</string>
     <string name="framework_event_reload_result">再読み込み済みのプロセス %1$d 件、再試行待ちのアプリ %2$d 件</string>
     <string name="framework_event_reload_failed">ホットリロード対象のプロセスを取得できませんでした。</string>
+    <string name="framework_reload_detail">PID %1$d · %2$s</string>
+    <string name="framework_reload_details_omitted">ほか %1$d 件のプロセス結果は省略</string>
+    <string name="framework_reload_succeeded">再読み込み済み</string>
+    <string name="framework_reload_failed">再読み込みに失敗</string>
+    <string name="framework_reload_unsupported">ホットリロード非対応</string>
+    <string name="framework_reload_in_progress">再読み込み実行中</string>
+    <string name="framework_reload_process_exited">プロセス終了</string>
+    <string name="framework_reload_timed_out">応答がタイムアウト</string>
+    <string name="framework_reload_request_failed">再読み込み要求を送信できませんでした</string>
     <string name="framework_event_scope_requested">%1$d 件の対象でスコープを申請しました</string>
     <string name="framework_event_scope_result">承認済み %1$d 件、未承認 %2$d 件</string>
     <string name="framework_event_scope_failed">スコープを申請できなかったか、申請が拒否されました。</string>

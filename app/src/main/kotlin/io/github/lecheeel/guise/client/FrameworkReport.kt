@@ -25,7 +25,15 @@ private data class FrameworkReport(
     val deviceScopePending: Boolean,
     val applicationsAwaitingReload: Int,
     val framework: FrameworkOverview?,
-    val activity: List<FrameworkEvent>,
+    val activity: List<FrameworkReportEvent>,
+)
+
+@Serializable
+private data class FrameworkReportEvent(
+    val timeMillis: Long,
+    val kind: FrameworkEventKind,
+    val count: Int,
+    val remaining: Int,
 )
 
 @Serializable
@@ -66,7 +74,7 @@ internal fun writeFrameworkReport(
                 HookedTarget.State.entries.associate { state -> state.name to (counts[state] ?: 0) },
             )
         },
-        activity = activity,
+        activity = activity.map { FrameworkReportEvent(it.timeMillis, it.kind, it.count, it.remaining) },
     )
     output.write(reportJson.encodeToString(report).toByteArray(Charsets.UTF_8))
 }

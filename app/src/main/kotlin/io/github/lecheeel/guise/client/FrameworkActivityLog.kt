@@ -28,9 +28,12 @@ internal data class FrameworkEvent(
     val kind: FrameworkEventKind,
     val count: Int = 0,
     val remaining: Int = 0,
+    val reloadDetails: List<FrameworkReloadDetail> = emptyList(),
+    val omittedReloadDetails: Int = 0,
 ) {
     val isProblem: Boolean get() = remaining > 0 || when (kind) {
         FrameworkEventKind.PROFILE_SYNC_FAILED, FrameworkEventKind.RELOAD_FAILED, FrameworkEventKind.SCOPE_FAILED -> true
+        FrameworkEventKind.RELOAD_RESULT -> reloadDetails.any { it.outcome.needsRetry }
         else -> false
     }
 }
@@ -62,7 +65,24 @@ internal class FrameworkActivityLog(preferences: () -> SharedPreferences) {
     }
 
     fun record(kind: FrameworkEventKind, count: Int = 0, remaining: Int = 0) {
-        updates.trySend(FrameworkEvent(System.currentTimeMillis(), kind, count, remaining))
+        enqueue(FrameworkEvent(System.currentTimeMillis(), kind, count, remaining))
+    }
+
+    fun recordReloads(details: List<FrameworkReloadDetail>, appsAwaitingRetry: Int) {
+        if (details.isEmpty()) return
+        val recorded = details.sortedByDescending { it.outcome.needsRetry }.take(RELOAD_DETAIL_LIMIT)
+        enqueue(FrameworkEvent(
+            timeMillis = System.currentTimeMillis(),
+            kind = FrameworkEventKind.RELOAD_RESULT,
+            count = details.count { it.outcome == FrameworkReloadOutcome.SUCCEEDED },
+            remaining = appsAwaitingRetry,
+            reloadDetails = recorded,
+            omittedReloadDetails = details.size - recorded.size,
+        ))
+    }
+
+    private fun enqueue(event: FrameworkEvent) {
+        updates.trySend(event)
         worker.start()
     }
 
@@ -78,6 +98,7 @@ internal class FrameworkActivityLog(preferences: () -> SharedPreferences) {
 
     companion object {
         private const val LIMIT = 64
+        private const val RELOAD_DETAIL_LIMIT = 12
         const val KEY = "framework_activity"
     }
 }

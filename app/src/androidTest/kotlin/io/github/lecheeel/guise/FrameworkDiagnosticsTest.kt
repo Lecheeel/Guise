@@ -6,18 +6,30 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.compose.rememberNavController
 import io.github.lecheeel.guise.hook.ModuleStatus
+import io.github.lecheeel.guise.client.FrameworkActivityLog
+import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
+import io.github.lecheeel.guise.client.FrameworkReloadDetail
+import io.github.lecheeel.guise.client.FrameworkReloadOutcome
 import io.github.lecheeel.guise.hook.profile.AppScope
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.ui.FrameworkDiagnosticsDestination
 import io.github.lecheeel.guise.ui.GuiseApp
+import io.github.lecheeel.guise.ui.LocalNavHostController
+import io.github.lecheeel.guise.ui.LocalShowMessage
+import io.github.lecheeel.guise.ui.screen.launch.FrameworkDiagnosticsRoute
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.int
@@ -30,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.GlobalContext
 import java.io.File
+import java.util.UUID
 
 class FrameworkDiagnosticsTest {
     @get:Rule
@@ -95,6 +108,48 @@ class FrameworkDiagnosticsTest {
             prefs.edit().putStringSet(reloadKey, previousReloads).putStringSet(scopeKey, previousScopes)
                 .putStringSet(submittedKey, previousSubmissions).apply()
             output.delete()
+        }
+    }
+
+    @Test
+    fun activitySearchFindsReloadsByPidAndShowsOnlyMatchingProblems() {
+        assumeFalse(ModuleStatus.isModuleActive)
+        val context = compose.activity.applicationContext
+        val prefsName = "test.framework.diagnostics.${UUID.randomUUID()}"
+        val preferences = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val log = FrameworkActivityLog { preferences }
+        val services = GlobalContext.get()
+        val reader = FrameworkDiagnosticsReader(context, services.get(), services.get(), log)
+        val localTarget = FrameworkReloadDetail("com.example.local", 31801, FrameworkReloadOutcome.SUCCEEDED)
+        val worker = FrameworkReloadDetail("com.example.remote:worker", 31802, FrameworkReloadOutcome.TIMED_OUT)
+        try {
+            log.recordReloads(listOf(localTarget, worker), appsAwaitingRetry = 1)
+            runBlocking { withTimeout(5_000) { log.events.first { it.isNotEmpty() } } }
+            compose.setContent {
+                CompositionLocalProvider(
+                    LocalNavHostController provides rememberNavController(),
+                    LocalShowMessage provides {},
+                ) {
+                    FrameworkDiagnosticsRoute(reader)
+                }
+            }
+            val summary = compose.onNodeWithText(compose.activity.getString(R.string.framework_event_reload_result, 1, 1))
+            compose.waitUntil(5_000) { runCatching { summary.assertIsDisplayed() }.isSuccess }
+            summary.performClick()
+            compose.onNodeWithText(worker.processName).assertIsDisplayed()
+            val search = compose.onNode(hasSetTextAction())
+            search.performTextReplacement(localTarget.pid.toString())
+            compose.onNodeWithText(localTarget.processName).assertIsDisplayed()
+            compose.onNodeWithText(worker.processName).assertDoesNotExist()
+            compose.onNodeWithText(label(R.string.framework_diagnostics_problems_only)).performClick()
+            compose.onNodeWithText(label(R.string.framework_diagnostics_empty)).assertIsDisplayed()
+            search.performTextReplacement("REMOTE:WORKER")
+            compose.onNodeWithText(worker.processName).assertIsDisplayed()
+            val detail = compose.activity.getString(R.string.framework_reload_detail, worker.pid, label(R.string.framework_reload_timed_out))
+            compose.onNodeWithText(detail).assertIsDisplayed()
+            compose.onNodeWithText(localTarget.processName).assertDoesNotExist()
+        } finally {
+            context.deleteSharedPreferences(prefsName)
         }
     }
 
