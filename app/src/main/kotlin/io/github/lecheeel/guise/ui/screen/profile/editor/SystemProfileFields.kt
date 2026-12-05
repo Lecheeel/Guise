@@ -157,13 +157,41 @@ internal val IdentityReviseItems = listOf(
     )
 )
 
-internal val ScreenshotsReviseItems = listOf(
+internal val PrivacyReviseItems = listOf(
     ProfileReviseHeader(R.string.profile_privacy),
     ProfileReviseEditor.BooleanEnum(
         title = R.string.profile_allow_screenshots,
         value = { allowScreenshots },
         onValueClear = { copy(allowScreenshots = null) },
         onSelectedChange = { copy(allowScreenshots = it.value) },
+    ),
+    ProfileReviseEditor.BooleanEnum(
+        title = R.string.profile_hide_contact_queries,
+        value = { hideContactQueries },
+        onValueClear = { copy(hideContactQueries = null) },
+        onSelectedChange = { copy(hideContactQueries = it.value) },
+        detail = R.string.profile_hide_contact_queries_detail,
+    ),
+    ProfileReviseEditor.BooleanEnum(
+        title = R.string.profile_hide_image_queries,
+        value = { hideImageQueries },
+        onValueClear = { copy(hideImageQueries = null) },
+        onSelectedChange = { copy(hideImageQueries = it.value) },
+        detail = R.string.profile_hide_media_queries_detail,
+    ),
+    ProfileReviseEditor.BooleanEnum(
+        title = R.string.profile_hide_video_queries,
+        value = { hideVideoQueries },
+        onValueClear = { copy(hideVideoQueries = null) },
+        onSelectedChange = { copy(hideVideoQueries = it.value) },
+        detail = R.string.profile_hide_media_queries_detail,
+    ),
+    ProfileReviseEditor.BooleanEnum(
+        title = R.string.profile_hide_audio_queries,
+        value = { hideAudioQueries },
+        onValueClear = { copy(hideAudioQueries = null) },
+        onSelectedChange = { copy(hideAudioQueries = it.value) },
+        detail = R.string.profile_hide_media_queries_detail,
     ),
 )
 

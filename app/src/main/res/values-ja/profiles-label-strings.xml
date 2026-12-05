@@ -31,6 +31,10 @@
     <string name="identity">識別情報</string>
     <string name="profile_privacy">プライバシー</string>
     <string name="profile_allow_screenshots">スクリーンショットを許可</string>
+    <string name="profile_hide_contact_queries">連絡先の検索結果を非表示</string>
+    <string name="profile_hide_image_queries">画像の検索結果を非表示</string>
+    <string name="profile_hide_video_queries">動画の検索結果を非表示</string>
+    <string name="profile_hide_audio_queries">音声の検索結果を非表示</string>
     <string name="profile_battery">バッテリー</string>
     <string name="profile_battery_level">アプリに報告する残量（0〜100%）</string>
     <string name="mobile_network_type">モバイルネットワークの種類</string>

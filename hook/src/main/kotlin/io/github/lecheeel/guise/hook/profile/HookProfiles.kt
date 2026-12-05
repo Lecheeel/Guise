@@ -59,6 +59,10 @@ data class HookProfiles(
     val simPhoneNumber: String? = null,
     val batteryLevel: Int? = null,
     val allowScreenshots: Boolean? = null,
+    val hideContactQueries: Boolean? = null,
+    val hideImageQueries: Boolean? = null,
+    val hideVideoQueries: Boolean? = null,
+    val hideAudioQueries: Boolean? = null,
 ) : Profile {
 
     val mcc = simOperator?.takeIf { it.length >= 5 }?.take(3)
@@ -67,6 +71,8 @@ data class HookProfiles(
 
     val isLocationAvailable get() = latitude != null || longitude != null
     internal val reportedBatteryLevel get() = batteryLevel?.takeIf { it in 0..100 }
+    internal val hidesPersonalQueries get() = hideContactQueries == true || hideImageQueries == true ||
+        hideVideoQueries == true || hideAudioQueries == true
 
     override val isAvailable: Boolean
         get() = this != if (packageName == null) Empty else Empty.copy(packageName = packageName)

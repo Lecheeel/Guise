@@ -30,6 +30,10 @@
     <string name="identity">标识符</string>
     <string name="profile_privacy">隐私</string>
     <string name="profile_allow_screenshots">允许截屏</string>
+    <string name="profile_hide_contact_queries">隐藏联系人查询结果</string>
+    <string name="profile_hide_image_queries">隐藏图片查询结果</string>
+    <string name="profile_hide_video_queries">隐藏视频查询结果</string>
+    <string name="profile_hide_audio_queries">隐藏音频查询结果</string>
     <string name="profile_battery">电池</string>
     <string name="profile_battery_level">应用读取的电量（0–100%）</string>
     <string name="mobile_network_type">移动网络类型</string>

@@ -187,6 +187,10 @@
     <string name="template_restore_named_preset">Restore %1$s</string>
     <string name="template_preset_network_privacy">Hide nearby network identifiers</string>
     <string name="template_preset_network_privacy_detail">Uses the Wi-Fi and cell information controls available in this editor.</string>
+    <string name="template_preset_personal_queries">Hide contact and media query results</string>
+    <string name="template_preset_personal_queries_detail">Returns empty results for contact and typed MediaStore queries in selected apps.</string>
+    <string name="profile_hide_contact_queries_detail">Returns empty results for Android contact queries. Android still enforces contact permissions.</string>
+    <string name="profile_hide_media_queries_detail">Returns empty results from this MediaStore collection. The system picker, general file queries, and already opened files are unaffected.</string>
     <string name="template_preset_large_text">Larger text</string>
     <string name="template_preset_large_text_detail" formatted="false">Sets the app’s font scale to 130%.</string>
     <string name="template_preset_utc">Use UTC</string>

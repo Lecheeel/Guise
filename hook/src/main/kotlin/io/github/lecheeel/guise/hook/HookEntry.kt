@@ -180,6 +180,7 @@ class HookEntry : XposedModule() {
                     AppHookFeature.NETWORK -> NetworkHooker(runtime, profiles).install()
                     AppHookFeature.CARRIER -> CarrierHooker(runtime, profiles).install()
                     AppHookFeature.WIFI -> WifiHooker(runtime, profiles).install()
+                    AppHookFeature.PERSONAL_QUERIES -> PersonalQueryHooker(runtime, profiles).install()
                     AppHookFeature.SCREENSHOTS -> {
                         val screenshotState = inheritedScreenshotState?.map { it }?.toTypedArray()
                         ScreenshotHooker(runtime, checkNotNull(profiles.allowScreenshots), screenshotState)

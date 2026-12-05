@@ -80,6 +80,7 @@ sealed class ProfileReviseEditor(@get:StringRes val title: Int) : ProfileReviseC
         override val onValueClear: Profiles.() -> Profiles,
         val options: ProfilesSuggestRepo_Enum.() -> List<ProfileSuggest<T>>,
         open val onSelectedChange: Profiles.(ProfileSuggest<T>) -> Profiles,
+        @StringRes val detail: Int? = null,
     ) : Editor<T>(title) {
         override fun withValue(profile: Profiles, value: T): Profiles = onSelectedChange(profile, ProfileSuggest(display(value), value))
     }
@@ -88,13 +89,15 @@ sealed class ProfileReviseEditor(@get:StringRes val title: Int) : ProfileReviseC
         @StringRes title: Int,
         override val value: Profiles.() -> Boolean?,
         override val onValueClear: Profiles.() -> Profiles,
-        override val onSelectedChange: Profiles.(ProfileSuggest<Boolean>) -> Profiles
+        override val onSelectedChange: Profiles.(ProfileSuggest<Boolean>) -> Profiles,
+        @StringRes detail: Int? = null,
     ) : Enum<Boolean>(
         title = title,
         value = value,
         onValueClear = onValueClear,
         onSelectedChange = onSelectedChange,
-        options = { boolean }
+        options = { boolean },
+        detail = detail,
     )
 }
 

@@ -28,4 +28,10 @@ internal enum class BuiltInProfileTemplate(
         R.string.template_preset_utc_detail,
         HookProfiles(timezone = "Etc/UTC"),
     ),
+    PERSONAL_QUERY_PRIVACY(
+        "PERSONAL_QUERY_PRIVACY",
+        R.string.template_preset_personal_queries,
+        R.string.template_preset_personal_queries_detail,
+        HookProfiles(hideContactQueries = true, hideImageQueries = true, hideVideoQueries = true, hideAudioQueries = true),
+    ),
 }

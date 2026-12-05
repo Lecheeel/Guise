@@ -12,7 +12,7 @@ val ProfilesReviseItemsDef = listOf(
     PackageInfoReviseItems,
     ResourceConfigReviseItems,
     IdentityReviseItems,
-    ScreenshotsReviseItems,
+    PrivacyReviseItems,
     BatteryReviseItems,
 )
 

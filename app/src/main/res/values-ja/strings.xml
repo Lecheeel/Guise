@@ -181,6 +181,10 @@
     <string name="template_restore_named_preset">「%1$s」を再表示</string>
     <string name="template_preset_network_privacy">周辺ネットワークの識別情報を隠す</string>
     <string name="template_preset_network_privacy_detail">この編集画面で利用できる Wi-Fi と基地局情報の制限を使います。</string>
+    <string name="template_preset_personal_queries">連絡先とメディアの検索結果を非表示</string>
+    <string name="template_preset_personal_queries_detail">選択したアプリで、連絡先と種類別の MediaStore コレクションの検索結果を空にします。</string>
+    <string name="profile_hide_contact_queries_detail">Android の連絡先検索で空の結果を返します。連絡先の権限は引き続きシステムが確認します。</string>
+    <string name="profile_hide_media_queries_detail">この種類の MediaStore コレクションで空の結果を返します。システムの選択画面、一般的なファイル検索、既に開いているファイルには影響しません。</string>
     <string name="template_preset_large_text">文字を大きく表示</string>
     <string name="template_preset_large_text_detail" formatted="false">アプリの文字サイズを 130% に設定します。</string>
     <string name="template_preset_utc">UTC を使用</string>

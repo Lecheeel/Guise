@@ -181,6 +181,10 @@
     <string name="template_restore_named_preset">恢复%1$s</string>
     <string name="template_preset_network_privacy">隐藏附近网络标识</string>
     <string name="template_preset_network_privacy_detail">使用当前编辑器支持的 Wi-Fi 和基站信息限制。</string>
+    <string name="template_preset_personal_queries">隐藏联系人和媒体查询结果</string>
+    <string name="template_preset_personal_queries_detail">让选定应用的联系人查询和按类型查询的 MediaStore 集合返回空结果。</string>
+    <string name="profile_hide_contact_queries_detail">让 Android 联系人查询返回空结果，仍由系统检查联系人权限。</string>
+    <string name="profile_hide_media_queries_detail">让该类 MediaStore 集合返回空结果。系统选择器、通用文件查询和已打开的文件照常工作。</string>
     <string name="template_preset_large_text">放大文字</string>
     <string name="template_preset_large_text_detail" formatted="false">将应用字号缩放设为 130%。</string>
     <string name="template_preset_utc">使用 UTC</string>

@@ -4,7 +4,7 @@ import android.net.NetworkCapabilities
 
 internal enum class AppHookFeature {
     PROPERTIES, PACKAGE_VERSION, RESOURCES, LOCATION, CELLS, SECURE_SETTINGS, TIMEZONE, NETWORK, CARRIER, WIFI, BATTERY,
-    SCREENSHOTS, LOCALE,
+    SCREENSHOTS, LOCALE, PERSONAL_QUERIES,
 }
 
 internal fun HookProfiles.activeAppHooks(): List<AppHookFeature> = buildList {
@@ -25,4 +25,5 @@ internal fun HookProfiles.activeAppHooks(): List<AppHookFeature> = buildList {
         networkType == NetworkCapabilities.TRANSPORT_WIFI
     ) add(AppHookFeature.WIFI)
     if (allowScreenshots != null) add(AppHookFeature.SCREENSHOTS)
+    if (hidesPersonalQueries) add(AppHookFeature.PERSONAL_QUERIES)
 }

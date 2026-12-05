@@ -287,6 +287,9 @@ internal fun ProfileRevise(
         is ProfileReviseEditor.Enum<*> -> ModalBottomSheet(onDismissRequest = state::editNone) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(stringResource(editor.title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(8.dp))
+                editor.detail?.let {
+                    Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
+                }
                 editor.EditorContent(state)
             }
         }

@@ -1,6 +1,7 @@
 package io.github.lecheeel.guise
 
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceCellProfileItems
@@ -10,6 +11,7 @@ import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileEditorSection
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseEditor
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseHeader
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfilesReviseItemsDef
+import io.github.lecheeel.guise.ui.screen.profile.editor.applyTemplate
 import io.github.lecheeel.guise.ui.screen.profile.editor.profileFieldSearchKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +29,17 @@ class ProfileFieldIndexTest {
         assertEquals(appEditors.size, appEditors.distinctBy { it.title }.size)
         assertEquals(deviceEditors.size, deviceEditors.distinctBy { it.title }.size)
         assertTrue(appEditors.containsAll(deviceEditors))
+        val privacyTitles = setOf(
+            R.string.profile_hide_contact_queries,
+            R.string.profile_hide_image_queries,
+            R.string.profile_hide_video_queries,
+            R.string.profile_hide_audio_queries,
+        )
+        val privacyEditors = appEditors.filterIsInstance<ProfileReviseEditor.Editor<*>>().filter { it.title in privacyTitles }
+        assertEquals(privacyTitles, privacyEditors.map { it.title }.toSet())
+        assertTrue(deviceEditors.none { it.title in privacyTitles })
+        val template = BuiltInProfileTemplate.PERSONAL_QUERY_PRIVACY.profile
+        assertEquals(template, privacyEditors.applyTemplate(HookProfiles.Empty, template))
 
         val configured = HookProfiles(
             wifiSsid = "A network",
@@ -49,6 +62,7 @@ class ProfileFieldIndexTest {
         assertEquals(listOf(R.string.density_dpi), matching("ＤＰＩ"))
         assertEquals(listOf(R.string.profile_cell_lac_tac), matching("lac/tac"))
         assertTrue(R.string.profile_carrier_preset in matching(resources.getString(R.string.profile_carrier_preset)))
+        for (title in privacyTitles) assertEquals(listOf(title), matching(resources.getString(title)))
         assertEquals(
             listOf(R.string.profile_allow_screenshots),
             matching(resources.getString(R.string.profile_allow_screenshots)),
