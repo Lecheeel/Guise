@@ -156,17 +156,22 @@ class PredictiveNavigationTest {
         compose.onNodeWithText(label(R.string.settings_save)).assertIsNotEnabled()
         compose.onNode(isToggleable()).performClick()
         val dialog = compose.onNodeWithText(label(R.string.draft_unsaved_title))
+        val title = compose.onNodeWithText(label(R.string.device_profile_title))
+        val originalX = title.fetchSemanticsNode().positionInRoot.x
         val dispatcher = compose.activity.onBackPressedDispatcher
 
         compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_RIGHT, 0f)) }
         compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_RIGHT, 0.42f)) }
+        assertTrue(title.fetchSemanticsNode().positionInRoot.x < originalX)
         dialog.assertDoesNotExist()
         compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
         dialog.assertDoesNotExist()
+        assertEquals(originalX, title.fetchSemanticsNode().positionInRoot.x, 0.5f)
         assertEquals(original, store.configuration.value.device)
 
         compose.runOnIdle { dispatcher.dispatchOnBackStarted(backEvent(BackEventCompat.EDGE_LEFT, 0f)) }
         compose.runOnIdle { dispatcher.dispatchOnBackProgressed(backEvent(BackEventCompat.EDGE_LEFT, 0.75f)) }
+        assertTrue(title.fetchSemanticsNode().positionInRoot.x > originalX)
         compose.runOnIdle { dispatcher.onBackPressed() }
         dialog.assertIsDisplayed()
         compose.onNodeWithText(label(R.string.draft_keep_editing)).performClick()

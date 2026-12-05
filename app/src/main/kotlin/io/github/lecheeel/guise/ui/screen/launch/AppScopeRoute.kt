@@ -138,6 +138,7 @@ fun AppScopeRoute() {
     }
 
     Scaffold(
+        modifier = editor.backMotion,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_scope)) },

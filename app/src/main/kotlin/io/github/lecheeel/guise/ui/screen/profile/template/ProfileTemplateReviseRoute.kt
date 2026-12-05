@@ -76,7 +76,7 @@ internal fun ProfileTemplateReviseRoute(entry: NavBackStackEntry) {
         R.string.template_values_saved
     }
 
-    Scaffold(topBar = {
+    Scaffold(modifier = editor.backMotion, topBar = {
         TopAppBar(
             title = { Text(template.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = { ArrowBackButton(onBack = editor.back) },

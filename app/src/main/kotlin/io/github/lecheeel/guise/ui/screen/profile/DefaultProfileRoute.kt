@@ -47,7 +47,7 @@ fun DefaultProfileRoute() {
         FrameworkClient.saveAppSettings(store, pm, scopeRequests) { store.setDefaultProfile(profile) }.message
     }
 
-    Scaffold(topBar = {
+    Scaffold(modifier = editor.backMotion, topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.settings_profile)) },
             navigationIcon = { ArrowBackButton(onBack = editor.back) },

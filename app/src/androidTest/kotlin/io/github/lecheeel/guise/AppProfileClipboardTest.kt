@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.Role
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import io.github.lecheeel.guise.data.AppsStore
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.hook.store.ModuleStore
@@ -38,7 +39,9 @@ class AppProfileClipboardTest {
 
     @Test
     fun clipboardProfileIsValidatedIntoTheDraftAndDiscardLeavesSavedConfigurationUntouched() {
-        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val koin = GlobalContext.get()
+        val store = koin.get<ModuleStore.Hooker>()
+        val apps = koin.get<AppsStore>()
         val before = store.configuration.value
         lateinit var nav: NavHostController
         compose.setContent {
@@ -53,6 +56,10 @@ class AppProfileClipboardTest {
         search.performTextInput("com.android.settings")
         val target = hasText("com.android.settings") and hasClickAction() and
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        compose.waitUntil(5_000) {
+            val state = apps.appState.value
+            state.catalog != null && !state.isLoading
+        }
         appList.performScrollToNode(target)
         compose.onNode(target).performClick()
 

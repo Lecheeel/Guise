@@ -54,7 +54,7 @@ internal fun AppProfileReviseScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = draft.backMotion.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AppProfileReviseTopBar(
                 app = app,

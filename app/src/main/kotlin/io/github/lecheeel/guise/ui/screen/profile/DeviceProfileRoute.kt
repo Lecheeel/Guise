@@ -78,7 +78,7 @@ fun DeviceProfileRoute() {
         scope.launch(Dispatchers.IO) { FrameworkClient.refreshScope() }
     }
 
-    Scaffold(topBar = {
+    Scaffold(modifier = editor.backMotion, topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.device_profile_title)) },
             navigationIcon = { ArrowBackButton(onBack = editor.back) },

@@ -1,8 +1,11 @@
 package io.github.lecheeel.guise.ui.compontent
 
 import android.util.Log
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -14,7 +17,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.currentBackStackEntryAsState
 import io.github.lecheeel.guise.R
@@ -26,7 +32,12 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal class DraftEditorActions(val saving: Boolean, val save: () -> Unit, val back: () -> Unit)
+internal class DraftEditorActions(
+    val saving: Boolean,
+    val save: () -> Unit,
+    val back: () -> Unit,
+    val backMotion: Modifier,
+)
 
 @Composable
 internal fun rememberDraftEditor(
@@ -45,6 +56,7 @@ internal fun rememberDraftEditor(
     val showMessage = LocalShowMessage.current
     var saving by remember { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf(false) }
+    val preview = remember { Animatable(0f) }
 
     fun save(leave: Boolean) {
         if (saving || !changed || !canSave) return
@@ -76,7 +88,18 @@ internal fun rememberDraftEditor(
     PredictiveBackHandler(
         enabled = top?.lifecycle === lifecycle && (changed || saving) && !confirm && !fieldEditorOpen,
     ) { progress ->
-        progress.collect()
+        try {
+            progress.collect { event ->
+                if (!saving) {
+                    val direction = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                    preview.snapTo(direction * event.progress)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            scope.launch { preview.animateTo(0f, tween(durationMillis = 140)) }
+            throw cancelled
+        }
+        preview.snapTo(0f)
         back()
     }
 
@@ -104,5 +127,7 @@ internal fun rememberDraftEditor(
         },
     )
 
-    return DraftEditorActions(saving, { save(leave = false) }, ::back)
+    val backMotion = if (changed) Modifier.graphicsLayer { translationX = 24.dp.toPx() * preview.value }
+    else Modifier
+    return DraftEditorActions(saving, { save(leave = false) }, ::back, backMotion)
 }
