@@ -72,6 +72,15 @@ class HookEntry : XposedModule() {
     private fun installSystem(loader: ClassLoader) {
         if (Build.VERSION.SDK_INT < 31) return
         val runtime = runtime(loader, DeviceServiceScope.SYSTEM)
+        try {
+            installSystem(runtime)
+        } finally {
+            runtime.finishMethodLookup()
+        }
+    }
+
+    @androidx.annotation.RequiresApi(31)
+    private fun installSystem(runtime: HookRuntime) {
         val source = deviceProfile(runtime)
         runCatching { DeviceBatteryHooker(runtime, source, moduleApplicationInfo.packageName).install() }
             .onFailure { runtime.warn("Device battery hook installation failed", it) }
@@ -113,11 +122,15 @@ class HookEntry : XposedModule() {
     private fun installPackage(packageName: String, loader: ClassLoader, previousTimezone: TimezoneHooker? = null) {
         packageLoaders[packageName] = loader
         val runtime = runtime(loader, packageName)
-        when (packageName) {
-            DeviceServiceScope.PHONE -> installPhone(runtime)
-            in DeviceServiceScope.bluetoothPackages -> if (Build.VERSION.SDK_INT >= 34) installBluetooth(runtime)
-            in DeviceServiceScope.fusedPackages -> if (Build.VERSION.SDK_INT >= 31) installFusedLocation(runtime)
-            else -> installApp(runtime, previousTimezone)
+        try {
+            when (packageName) {
+                DeviceServiceScope.PHONE -> installPhone(runtime)
+                in DeviceServiceScope.bluetoothPackages -> if (Build.VERSION.SDK_INT >= 34) installBluetooth(runtime)
+                in DeviceServiceScope.fusedPackages -> if (Build.VERSION.SDK_INT >= 31) installFusedLocation(runtime)
+                else -> installApp(runtime, previousTimezone)
+            }
+        } finally {
+            runtime.finishMethodLookup()
         }
     }
 

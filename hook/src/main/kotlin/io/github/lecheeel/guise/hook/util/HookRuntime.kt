@@ -8,7 +8,6 @@ import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
-import java.lang.reflect.Modifier
 import java.util.concurrent.ConcurrentHashMap
 
 /** Small reflection layer over API 102 interceptors. No legacy Xposed bridge is used. */
@@ -19,10 +18,12 @@ internal class HookRuntime(
     private val previousHooks: MutableMap<Executable, XposedInterface.HookHandle>,
     private val staticFields: MutableMap<Field, Array<Any?>>,
     private val installationAudit: HookInstallationAudit?,
+    private val methodLookup: HookMethodLookup = HookMethodLookup(),
 ) {
     private val installed = ConcurrentHashMap.newKeySet<Method>()
 
-    fun withClassLoader(loader: ClassLoader) = HookRuntime(module, loader, packageName, previousHooks, staticFields, installationAudit)
+    fun withClassLoader(loader: ClassLoader) =
+        HookRuntime(module, loader, packageName, previousHooks, staticFields, installationAudit, methodLookup)
 
     fun findClass(name: String): Class<*>? = runCatching {
         Class.forName(name, false, classLoader)
@@ -34,12 +35,10 @@ internal class HookRuntime(
 
     fun methods(type: String, vararg names: String): List<Method> {
         val clazz = findClass(type) ?: return emptyList()
-        return generateSequence(clazz) { it.superclass }
-            .flatMap { it.declaredMethods.asSequence() }
-            .filter { it.name in names && !Modifier.isAbstract(it.modifiers) }
-            .distinctBy { it.name to it.parameterTypes.toList() }
-            .toList()
+        return methodLookup.methods(clazz, names)
     }
+
+    fun finishMethodLookup() = methodLookup.finish()
 
     fun replace(type: String, name: String, value: (XposedInterface.Chain) -> Any?) {
         methods(type, name).forEach { method ->
