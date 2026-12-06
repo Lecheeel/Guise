@@ -1,12 +1,17 @@
 #include "FrameWriter.h"
 
+#include <hardware/camera3.h>
 #include <system/graphics.h>
 #include <ui/GraphicBufferMapper.h>
 #include <ui/Rect.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
+#include <setjmp.h>
+#include <jpeglib.h>
 #include <vector>
 
 namespace guise::camera::probe {
@@ -39,12 +44,29 @@ public:
         for (uint32_t i = 0; i < fittedHeight; ++i) rows_[top + i] = i * frame.height / fittedHeight;
     }
 
-    const uint8_t* at(size_t column, size_t row) const {
-        static constexpr uint8_t black[4]{};
+    std::array<int, 3> rgb(size_t column, size_t row) const {
+        if (frame_.nv21) {
+            const auto yuv = nv21(column, row);
+            const int y = 298 * (yuv[0] - 16);
+            const int u = yuv[1] - 128;
+            const int v = yuv[2] - 128;
+            const auto component = [](int value) { return std::clamp((value + 128) >> 8, 0, 255); };
+            return {component(y + 409 * v), component(y - 100 * u - 208 * v), component(y + 516 * u)};
+        }
         const int32_t x = columns_[column];
         const int32_t y = rows_[row];
-        if (x < 0 || y < 0) return black;
-        return frame_.rgba + 4 * (static_cast<size_t>(y) * frame_.width + x);
+        if (x < 0 || y < 0) return {};
+        const uint8_t* rgb = frame_.data + 4 * (static_cast<size_t>(y) * frame_.width + x);
+        return {rgb[0], rgb[1], rgb[2]};
+    }
+
+    std::array<int, 3> nv21(size_t column, size_t row) const {
+        const int32_t x = columns_[column];
+        const int32_t y = rows_[row];
+        if (x < 0 || y < 0) return {16, 128, 128};
+        const size_t stride = frame_.width;
+        const uint8_t* uv = frame_.data + stride * frame_.height + stride * (y / 2) + (x & ~1);
+        return {frame_.data[y * stride + x], uv[1], uv[0]};
     }
 
 private:
@@ -53,22 +75,32 @@ private:
     std::vector<int32_t> rows_;
 };
 
-void writeSourceYuv(const FrameSampler& source, size_t width, size_t height,
+void writeSourceYuv(const FrameSampler& source, bool nv21, size_t width, size_t height,
                     const android_ycbcr& planes) {
     for (size_t row = 0; row < height; ++row) {
         auto* y = static_cast<uint8_t*>(planes.y) + row * planes.ystride;
         for (size_t col = 0; col < width; ++col) {
-            const uint8_t* rgb = source.at(col, row);
-            y[col] = ((66 * rgb[0] + 129 * rgb[1] + 25 * rgb[2] + 128) >> 8) + 16;
+            if (nv21) {
+                y[col] = source.nv21(col, row)[0];
+            } else {
+                const auto rgb = source.rgb(col, row);
+                y[col] = ((66 * rgb[0] + 129 * rgb[1] + 25 * rgb[2] + 128) >> 8) + 16;
+            }
         }
     }
     for (size_t row = 0; row < height / 2; ++row) {
         auto* cb = static_cast<uint8_t*>(planes.cb) + row * planes.cstride;
         auto* cr = static_cast<uint8_t*>(planes.cr) + row * planes.cstride;
         for (size_t col = 0; col < width / 2; ++col) {
-            const uint8_t* rgb = source.at(col * 2, row * 2);
-            cb[col * planes.chroma_step] = ((-38 * rgb[0] - 74 * rgb[1] + 112 * rgb[2] + 128) >> 8) + 128;
-            cr[col * planes.chroma_step] = ((112 * rgb[0] - 94 * rgb[1] - 18 * rgb[2] + 128) >> 8) + 128;
+            if (nv21) {
+                const auto yuv = source.nv21(col * 2, row * 2);
+                cb[col * planes.chroma_step] = yuv[1];
+                cr[col * planes.chroma_step] = yuv[2];
+            } else {
+                const auto rgb = source.rgb(col * 2, row * 2);
+                cb[col * planes.chroma_step] = ((-38 * rgb[0] - 74 * rgb[1] + 112 * rgb[2] + 128) >> 8) + 128;
+                cr[col * planes.chroma_step] = ((112 * rgb[0] - 94 * rgb[1] - 18 * rgb[2] + 128) >> 8) + 128;
+            }
         }
     }
 }
@@ -95,8 +127,8 @@ bool drawYuv(buffer_handle_t handle, FrameView frame) {
         mapper.unlock(handle);
         return false;
     }
-    if (frame.rgba != nullptr) {
-        writeSourceYuv(FrameSampler(frame, width, height), width, height, planes);
+    if (frame.data != nullptr) {
+        writeSourceYuv(FrameSampler(frame, width, height), frame.nv21, width, height, planes);
         return mapper.unlock(handle) == 0;
     }
     constexpr std::array<uint8_t, 8> y{235, 210, 170, 145, 106, 81, 41, 16};
@@ -150,13 +182,13 @@ bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height, FrameView 
         return false;
     }
     const auto& pattern = order[calibration.cfa];
-    if (frame.rgba != nullptr) {
+    if (frame.data != nullptr) {
         const FrameSampler source(frame, width, height);
         for (uint32_t row = 0; row < height; ++row) {
             auto* out = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(pixels) + row * rowBytes);
             for (uint32_t col = 0; col < width; ++col) {
                 const size_t position = ((row & 1) << 1) | (col & 1);
-                const int color = source.at(col, row)[pattern[position]];
+                const int color = source.rgb(col, row)[pattern[position]];
                 const int black = calibration.black[position];
                 out[col] = static_cast<uint16_t>(black + color * (calibration.white - black) / 255);
             }
@@ -178,6 +210,77 @@ bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height, FrameView 
         auto* out = static_cast<uint8_t*>(pixels) + row * rowBytes;
         std::memcpy(out, rows[row & 1].data(), width * sizeof(uint16_t));
     }
+    return mapper.unlock(handle) == 0;
+}
+
+namespace {
+
+struct JpegWork {
+    jpeg_error_mgr errors;
+    jmp_buf abort;
+    jpeg_compress_struct compressor{};
+    unsigned char* compressed = nullptr;
+    unsigned long size = 0;
+
+    ~JpegWork() {
+        jpeg_destroy_compress(&compressor);
+        std::free(compressed);
+    }
+};
+
+}  // namespace
+
+bool drawJpeg(buffer_handle_t handle, uint32_t width, uint32_t height, size_t bufferSize, FrameView frame) {
+    if (width == 0 || height == 0 || width > 8192 || height > 8192) return false;
+    auto& mapper = GraphicBufferMapper::get();
+    uint64_t capacity = 0;
+    if (mapper.getWidth(handle, &capacity) != 0 || capacity > INT32_MAX) return false;
+    if (bufferSize > 0) capacity = std::min(capacity, bufferSize);
+    if (capacity <= sizeof(camera3_jpeg_blob_t)) return false;
+
+    auto work = std::make_unique<JpegWork>();
+    auto& jpeg = work->compressor;
+    auto error = [](j_common_ptr reason) {
+        auto* work = reinterpret_cast<JpegWork*>(reason->err);
+        longjmp(work->abort, 1);
+    };
+    std::vector<JSAMPLE> scanline(width * 3);
+    auto source = frame.data == nullptr ? nullptr : std::make_unique<FrameSampler>(frame, width, height);
+    jpeg.err = jpeg_std_error(&work->errors);
+    work->errors.error_exit = error;
+    if (setjmp(work->abort) != 0) return false;
+    jpeg_create_compress(&jpeg);
+    jpeg_mem_dest(&jpeg, &work->compressed, &work->size);
+    jpeg.image_width = width;
+    jpeg.image_height = height;
+    jpeg.input_components = 3;
+    jpeg.in_color_space = JCS_RGB;
+    jpeg_set_defaults(&jpeg);
+    jpeg_set_quality(&jpeg, 92, TRUE);
+    jpeg_start_compress(&jpeg, TRUE);
+    while (jpeg.next_scanline < jpeg.image_height) {
+        for (size_t column = 0; column < width; ++column) {
+            if (source != nullptr) {
+                const auto rgb = source->rgb(column, jpeg.next_scanline);
+                std::copy(rgb.begin(), rgb.end(), scanline.data() + column * 3);
+            } else {
+                const auto& rgb = kRgbBars[column * kRgbBars.size() / width];
+                std::copy(rgb.begin(), rgb.end(), scanline.data() + column * 3);
+            }
+        }
+        auto* row = scanline.data();
+        jpeg_write_scanlines(&jpeg, &row, 1);
+    }
+    jpeg_finish_compress(&jpeg);
+
+    const size_t trailer = capacity - sizeof(camera3_jpeg_blob_t);
+    if (work->size == 0 || work->size > trailer) return false;
+    void* data = nullptr;
+    if (mapper.lock(handle, kWriteOften, Rect(static_cast<int32_t>(capacity), 1), &data) != 0) return false;
+    auto* out = static_cast<uint8_t*>(data);
+    std::memcpy(out, work->compressed, work->size);
+    const camera3_jpeg_blob_t marker{CAMERA3_JPEG_BLOB_ID, static_cast<uint32_t>(work->size)};
+    std::memcpy(out + trailer, &marker, sizeof(marker));
     return mapper.unlock(handle) == 0;
 }
 }  // namespace guise::camera::probe

@@ -1,4 +1,5 @@
 #include "FrameWriter.h"
+#include "LiveFrames.h"
 
 #include <android/log.h>
 #include <binder/Status.h>
@@ -7,6 +8,7 @@
 #include <utils/String16.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
@@ -29,6 +31,7 @@ namespace {
 using android::String16;
 using android::binder::Status;
 using android::hardware::camera2::params::OutputConfiguration;
+using guise::camera::probe::drawJpeg;
 using guise::camera::probe::drawRaw;
 using guise::camera::probe::drawYuv;
 using guise::camera::probe::frameAt;
@@ -38,6 +41,7 @@ constexpr char16_t kPackage[] = u"com.android.camera";
 constexpr const char* kEnable = "debug.guise.camera.root_probe";
 constexpr char kFingerprint[] = "Redmi/rubens/rubens:14/UP1A.231005.007/OS2.0.10.0.ULNCNXM:user/release-keys";
 constexpr const char* kGetPackage = "_ZNK7android13CameraService11BasicClient14getPackageNameEv";
+constexpr const char* kGetUid = "_ZNK7android13CameraService11BasicClient12getClientUidEv";
 constexpr const char* kStreamCast = "_ZN7android7camera313Camera3Stream4castEPNS0_13camera_streamE";
 
 struct StreamBuffer {
@@ -52,6 +56,8 @@ struct StreamInfo {
     uint32_t width;
     uint32_t height;
     int32_t format;
+    int32_t dataSpace;
+    size_t maxSize;
     uint32_t completed;
 };
 
@@ -81,6 +87,8 @@ bool enabled() {
         return matches;
     }();
     if (!supported) return false;
+    static const bool localSession = access(GUISE_TARGET_PATH, R_OK) == 0;
+    if (localSession) return true;
     const auto* property = __system_property_find(kEnable);
     if (property == nullptr) return false;
     bool active = false;
@@ -89,6 +97,31 @@ bool enabled() {
         *static_cast<bool*>(cookie) = value[0] == '1' && value[1] == '\0';
     }, &active);
     return active;
+}
+
+bool matchesTarget(const String16& package, const void* client) {
+    const std::u16string_view name(package.string(), package.size());
+    static const auto target = [] {
+        struct Target {
+            char package[256];
+            unsigned int uid;
+            bool present;
+        } entry{};
+        FILE* file = std::fopen(GUISE_TARGET_PATH, "re");
+        if (file != nullptr) {
+            entry.present = std::fscanf(file, "%255s %u", entry.package, &entry.uid) == 2;
+            std::fclose(file);
+        }
+        return entry;
+    }();
+    if (!target.present) return name == kPackage;
+    const size_t length = std::strlen(target.package);
+    if (name.size() != length) return false;
+    for (size_t i = 0; i < length; ++i) {
+        if (name[i] != static_cast<unsigned char>(target.package[i])) return false;
+    }
+    static const auto getUid = next<uid_t (*)(const void*)>(kGetUid);
+    return getUid(client) == target.uid;
 }
 
 bool waitReleaseFence(int fd) {
@@ -117,7 +150,7 @@ Status createStream(void* client, const OutputConfiguration& config, int32_t* id
     static const auto original = next<decltype(&createStream)>(CLIENT_CREATE);
     static const auto getPackage = next<String16 (*)(const void*)>(kGetPackage);
     const auto package = getPackage(client);
-    const Scope target(std::u16string_view(package.string(), package.size()) == kPackage);
+    const Scope target(matchesTarget(package, client));
     return original(client, config, id);
 }
 
@@ -137,7 +170,7 @@ void constructStream(void* self, const void* vtt, int id, int type, uint32_t wid
     std::lock_guard lock(streamsLock);
     streams.erase(self);
     if (creatingTargetStream && type == 0) {
-        streams.emplace(self, StreamInfo{id, width, height, format, 0});
+        streams.emplace(self, StreamInfo{id, width, height, format, dataSpace, maxSize, 0});
         __android_log_print(ANDROID_LOG_INFO, kTag, "Track camera stream id=%d %ux%u fmt=%d",
                             id, width, height, format);
     }
@@ -186,6 +219,10 @@ int returnOutput(void* self, const StreamBuffer& buffer, int64_t timestamp,
                 }
                 if (info.format == HAL_PIXEL_FORMAT_RAW16) {
                     rendered = drawRaw(*buffer.handle, info.width, info.height, frameAt(timestamp));
+                }
+                if (info.format == HAL_PIXEL_FORMAT_BLOB &&
+                        (info.dataSpace == HAL_DATASPACE_JFIF || info.dataSpace == HAL_DATASPACE_V0_JFIF)) {
+                    rendered = drawJpeg(*buffer.handle, info.width, info.height, info.maxSize, frameAt(timestamp));
                 }
             }
             if (info.completed < 3) {

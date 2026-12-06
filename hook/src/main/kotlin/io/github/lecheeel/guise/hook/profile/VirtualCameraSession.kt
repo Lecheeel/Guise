@@ -23,6 +23,7 @@ data class VirtualCameraSession(
     companion object {
         const val SELECTION_PREFERENCES = "guise.virtual-camera"
         const val SELECTION_TARGET = "target"
+        const val SYSTEM_BACKEND = "system_backend"
         private val PACKAGE_NAME = Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)*")
         private val MEDIA_ID = Regex("[a-f0-9]{32}")
         private const val DIRECTORY = "virtual-camera"

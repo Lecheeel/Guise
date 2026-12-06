@@ -10,7 +10,9 @@ import android.os.Build
 import android.provider.OpenableColumns
 import androidx.annotation.RequiresApi
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.ProfileApplyStatus
 import io.github.lecheeel.guise.hook.hooker.camera.findCameraVideoTrack
+import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.CameraMediaType
 import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.lecheeel.guise.hook.store.ModuleStore
@@ -30,7 +32,11 @@ internal data class CameraSelection(
     val mediaType: CameraMediaType,
 )
 
-internal class VirtualCameraSettings(private val context: Context, private val store: ModuleStore.Hooker) {
+internal class VirtualCameraSettings(
+    private val context: Context,
+    private val store: ModuleStore.Hooker,
+    private val root: RootCameraBackend,
+) {
     private val prefs = context.getSharedPreferences(VirtualCameraSession.SELECTION_PREFERENCES, Context.MODE_PRIVATE)
     private val mutex = Mutex()
     private val state = MutableStateFlow(CameraSelection(
@@ -38,6 +44,8 @@ internal class VirtualCameraSettings(private val context: Context, private val s
         if (prefs.getBoolean(VIDEO, false)) CameraMediaType.VIDEO else CameraMediaType.IMAGE,
     ))
     val selection = state.asStateFlow()
+    val systemBackendAvailable get() = root.available
+    val systemStatus = root.status
 
     suspend fun selectTarget(packageName: String?) = edit {
         if (packageName != null) {
@@ -72,16 +80,40 @@ internal class VirtualCameraSettings(private val context: Context, private val s
         mutex.withLock {
             val selection = state.value
             val target = checkNotNull(selection.packageName) { "Choose a camera target first" }
-            context.packageManager.getPackageUid(target, 0)
+            val uid = context.packageManager.getPackageUid(target, 0)
+            val session = VirtualCameraSession(target, selection.mediaId, selection.mediaType)
+            val media = selection.mediaId?.let { localMedia(it, selection.mediaType) }
+            check(store.configuration.value.virtualCamera == null && root.status.value == null) {
+                "The virtual camera is already running"
+            }
+            if (prefs.getBoolean(VirtualCameraSession.SYSTEM_BACKEND, false) != root.available) {
+                val previous = !root.available
+                check(prefs.edit().putBoolean(VirtualCameraSession.SYSTEM_BACKEND, root.available).commit())
+                val published = FrameworkClient.syncCameraSelection(store, context.packageManager)
+                if (root.available && ModuleStatus.service != null) {
+                    if (published == ProfileApplyStatus.WAITING_FOR_FRAMEWORK ||
+                        published == ProfileApplyStatus.RELOAD_CONFIRMATION_FAILED
+                    ) {
+                        prefs.edit().putBoolean(VirtualCameraSession.SYSTEM_BACKEND, previous).commit()
+                        error("Could not retire the framework camera configuration")
+                    }
+                }
+            }
+            if (root.available) {
+                root.start(session, uid, media)
+                return@withLock ProfileApplyStatus.SAVED
+            }
             FrameworkClient.setVirtualCamera(
-                store, context.packageManager, VirtualCameraSession(target, selection.mediaId, selection.mediaType),
-                selection.mediaId?.let { localMedia(it, selection.mediaType) },
+                store, context.packageManager, session, media,
             )
         }
     }
 
     suspend fun stop() = withContext(Dispatchers.IO) {
-        mutex.withLock { FrameworkClient.setVirtualCamera(store, context.packageManager, null) }
+        mutex.withLock {
+            if (root.stop()) ProfileApplyStatus.SAVED
+            else FrameworkClient.setVirtualCamera(store, context.packageManager, null)
+        }
     }
 
     suspend fun inspectOutputs() = withContext(Dispatchers.IO) {
@@ -93,7 +125,9 @@ internal class VirtualCameraSettings(private val context: Context, private val s
 
     private suspend fun edit(change: suspend () -> Unit) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            check(store.configuration.value.virtualCamera == null) { "Stop the virtual camera before editing it" }
+            check(store.configuration.value.virtualCamera == null && root.status.value == null) {
+                "Stop the virtual camera before editing it"
+            }
             change()
         }
     }

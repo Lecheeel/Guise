@@ -229,7 +229,9 @@ internal object DebugApi {
             put("targetPackage", source.packageName?.let(::JsonPrimitive) ?: JsonNull)
             put("mediaName", source.mediaName?.let(::JsonPrimitive) ?: JsonNull)
             put("mediaType", source.mediaType.name)
-            put("session", Json.encodeToJsonElement(store.configuration.value.virtualCamera))
+            val system = settings.systemStatus.value
+            put("session", Json.encodeToJsonElement(system?.session ?: store.configuration.value.virtualCamera))
+            system?.let { put("cameraServicePid", it.pid) }
             apply?.let { put("applyStatus", it.name) }
         }
     }

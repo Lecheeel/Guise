@@ -49,7 +49,8 @@ object SharedPreferenceModuleStore {
             get() = state.value.overrides.keys
 
         override val cameraPreviewTarget: String?
-            get() = cameraPrefs.getString(VirtualCameraSession.SELECTION_TARGET, null)
+            get() = if (cameraPrefs.getBoolean(VirtualCameraSession.SYSTEM_BACKEND, false)) null
+                else cameraPrefs.getString(VirtualCameraSession.SELECTION_TARGET, null)
 
         override fun set(profiles: HookProfiles) = updateConfiguration { configuration ->
             val packageName = requireNotNull(profiles.packageName)

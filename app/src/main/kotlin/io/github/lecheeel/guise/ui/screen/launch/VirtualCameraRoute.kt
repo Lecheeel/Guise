@@ -57,7 +57,9 @@ internal fun VirtualCameraRoute() {
     val configuration by store.configuration.collectAsStateWithLifecycle()
     val approved by FrameworkClient.approvedPackages.collectAsStateWithLifecycle()
     val service by ModuleStatus.serviceState.collectAsStateWithLifecycle()
-    val session = configuration.virtualCamera
+    val system by settings.systemStatus.collectAsStateWithLifecycle()
+    val session = system?.session ?: configuration.virtualCamera
+    val systemBackend = settings.systemBackendAvailable && configuration.virtualCamera == null
     val target = selection.packageName
     val scope = rememberCoroutineScope()
     val showMessage = LocalShowMessage.current
@@ -151,9 +153,16 @@ internal fun VirtualCameraRoute() {
                 }
             }
             when {
-                session != null -> Button(enabled = !busy, onClick = { runAction { showMessage(settings.stop().message) } }) {
+                session != null -> Button(enabled = !busy, onClick = { runAction {
+                    val result = settings.stop()
+                    showMessage(if (system != null) R.string.virtual_camera_stopped else result.message)
+                } }) {
                     Text(stringResource(R.string.virtual_camera_stop))
                 }
+                systemBackend -> Button(enabled = !busy && target != null, onClick = { runAction {
+                    settings.start()
+                    showMessage(R.string.virtual_camera_running)
+                } }) { Text(stringResource(R.string.virtual_camera_start)) }
                 service != null && target != null && approved != null && target !in approved.orEmpty() -> Button(
                     enabled = !busy, onClick = { FrameworkClient.requestScope(setOf(target)) },
                 ) { Text(stringResource(R.string.virtual_camera_approve_target)) }
@@ -162,14 +171,18 @@ internal fun VirtualCameraRoute() {
                     onClick = { runAction { showMessage(settings.start().message) } },
                 ) { Text(stringResource(R.string.virtual_camera_start)) }
             }
-            if (service == null) Text(stringResource(R.string.framework_unavailable), style = MaterialTheme.typography.bodyMedium)
-            if (service != null && (session?.packageName ?: target) in approved.orEmpty()) {
+            if (systemBackend) {
+                Text(stringResource(R.string.virtual_camera_system), style = MaterialTheme.typography.bodyMedium)
+            } else if (service == null) {
+                Text(stringResource(R.string.framework_unavailable), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (!systemBackend && service != null && (session?.packageName ?: target) in approved.orEmpty()) {
                 OutlinedButton(enabled = !busy, onClick = { runAction { outputs = settings.inspectOutputs() } }) {
                     Text(stringResource(R.string.virtual_camera_inspect))
                 }
                 outputs?.let { CameraOutputStatus(it) }
             }
-            Text(stringResource(R.string.virtual_camera_outputs), style = MaterialTheme.typography.bodyMedium)
+            if (!systemBackend) Text(stringResource(R.string.virtual_camera_outputs), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

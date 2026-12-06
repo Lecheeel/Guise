@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="virtual_camera_system">系统相机后端（root）</string>
     <string name="virtual_camera_title">虚拟相机</string>
     <string name="virtual_camera_running">已启动</string>
     <string name="virtual_camera_stopped">已停止</string>

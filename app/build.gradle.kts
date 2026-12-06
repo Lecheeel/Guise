@@ -1,5 +1,6 @@
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.api.tasks.Exec
 
 plugins {
     alias(libs.plugins.android.application)
@@ -21,6 +22,7 @@ require(releaseAbis == null || (releaseAbis.isNotEmpty() && releaseAbis.all {
 })) { "releaseAbis must contain only x86, arm64-v8a, or armeabi-v7a" }
 val releaseCertificate = rootProject.file(".github/release-signing-certificate.sha256").readText().trim()
 require(releaseCertificate.matches(Regex("[0-9a-f]{64}"))) { "Invalid release certificate fingerprint" }
+val cameraNdkVersion = "30.0.16248370"
 
 android {
     namespace = "io.github.lecheeel.guise"
@@ -100,6 +102,33 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+abstract class BuildSystemCameraAssets : Exec() {
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+}
+
+val cameraSdk = androidComponents.sdkComponents.sdkDirectory
+val cameraBuild = layout.buildDirectory.dir("intermediates/guise-system-camera")
+val cameraSources = rootProject.layout.projectDirectory.dir("root-camera/probe")
+val buildSystemCameraAssets = tasks.register<BuildSystemCameraAssets>("buildSystemCameraAssets") {
+    assets.set(cameraBuild.map { it.dir("app-assets") })
+    inputs.files(fileTree(cameraSources) {
+        include("*.c", "*.cpp", "*.h", "build_k50.py", "run-session.sh", "run-k50.sh")
+    })
+    inputs.property("ndkVersion", cameraNdkVersion)
+    val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
+    argumentProviders.add(org.gradle.process.CommandLineArgumentProvider {
+        listOf(cameraSources.file("build_k50.py").asFile.path, "--sdk", cameraSdk.get().asFile.path,
+            "--ndk", cameraNdkVersion, "--out", cameraBuild.get().asFile.path)
+    })
+    executable = python
+}
+androidComponents.onVariants { variant ->
+    if (releaseAbis == null || "arm64-v8a" in releaseAbis) {
+        variant.sources.assets?.addGeneratedSourceDirectory(buildSystemCameraAssets, BuildSystemCameraAssets::assets)
     }
 }
 

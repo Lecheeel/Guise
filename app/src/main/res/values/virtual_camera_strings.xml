@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="virtual_camera_system">System camera (root)</string>
     <string name="virtual_camera_title">Virtual camera</string>
     <string name="virtual_camera_running">Started</string>
     <string name="virtual_camera_stopped">Stopped</string>

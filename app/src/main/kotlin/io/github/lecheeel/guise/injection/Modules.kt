@@ -9,6 +9,7 @@ import io.github.lecheeel.guise.client.FrameworkDiagnosticsReader
 import io.github.lecheeel.guise.client.PendingScopeRequests
 import io.github.lecheeel.guise.client.deviceScopePackages
 import io.github.lecheeel.guise.data.AppsStore
+import io.github.lecheeel.guise.data.camera.RootCameraBackend
 import io.github.lecheeel.guise.data.camera.VirtualCameraSettings
 import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
 import io.github.lecheeel.guise.data.environment.EnvironmentStore
@@ -50,7 +51,8 @@ val storeModule = module {
     single { AppearancePreferences(androidContext()) }
     single { EnvironmentStore(androidContext()) }
     single { EnvironmentPlayback(get(), get(), androidContext().packageManager, get()) }
-    single { VirtualCameraSettings(androidContext(), get()) }
+    single { RootCameraBackend(androidContext()) }
+    single { VirtualCameraSettings(androidContext(), get(), get()) }
     single { ProfileTemplateStore(androidContext()) }
     single { BuiltInTemplateVisibility(androidContext()) }
     single {
