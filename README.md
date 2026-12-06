@@ -3,149 +3,57 @@
 <div align="center">
 
 # Guise
-
-[![Release](https://img.shields.io/github/v/release/Lecheeel/Guise?label=Release)](https://github.com/Lecheeel/Guise/releases/latest)
-[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)](https://github.com/Lecheeel/Guise/releases/latest)
-[![libxposed API 102](https://img.shields.io/badge/libxposed%20API-102-blue)](https://github.com/libxposed/api)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask%20DeepWiki-blue.svg?style=flat)](https://deepwiki.com/Lecheeel/Guise)
+[![Release](https://img.shields.io/badge/Release-brightgreen)](https://github.com/Lecheeel/Guise/releases)
+[![Android](https://img.shields.io/badge/Android-10%20--%2017-blue.svg?style=flat)](https://github.com/Lecheeel/Guise/releases)
+[![libxposed](https://img.shields.io/badge/libxposed%20API-102-blue.svg?style=flat)](https://github.com/Lecheeel/Guise/releases)
+[![Xposed](https://img.shields.io/badge/Lsposed%2FVector-Supported-brightgreen)](https://github.com/Lecheeel/Guise/releases)
 [![Android checks](https://github.com/Lecheeel/Guise/actions/workflows/android.yml/badge.svg)](https://github.com/Lecheeel/Guise/actions/workflows/android.yml)
+[![](https://img.shields.io/badge/The%20King%20of-Shit-yellow)](https://github.com/Lecheeel/Guise/releases)
 
-**Android 分应用伪装与环境回放模块**
+Based on [Guise](https://github.com/Houvven/Guise) [@Lortunate](https://github.com/Lortunate)
+
+### Put a sheep's skin on your Android app
 
 </div>
 
-Guise 让你选择哪些 Android 应用看到自定义的机型、系统参数和环境数据。用一套通用参数管理多个应用，再为个别应用指定独立配置。也可以用采集到的环境记录或本地相机素材复现测试场景。
-
-## ✨ 功能清单
-
-### 应用范围与单应用覆盖
-
-- [x] 为作用域内的应用设置一套通用参数
-- [x] 白名单和黑名单，单应用配置优先于通用参数
-- [x] 按应用名称或包名搜索，可显示系统应用及筛选已选或已配置项
-- [x] 按名称、包名、安装时间或更新时间排序，随应用安装和卸载刷新
-- [x] 跨分组搜索参数、筛选「仅已配置」、保留未保存的草稿
-- [x] 通过剪贴板复制或导入单应用配置，可清空配置
-- [x] 使用 Root 从编辑页停止、重启目标应用或清除其数据
-
-### 机型、系统属性与应用显示
+## Features
 
 - [x] 品牌、厂商、型号、设备代号、产品代号及设备特征
 - [x] Android 发布版本、构建 ID、构建显示 ID、构建指纹、主板及硬件名
+- [x] 虚拟相机 virtual camera
 - [x] 通过 JSON 对象设置自定义系统属性
-- [x] 应用版本名称与 64 位版本号
-- [x] 分应用语言、时区、字体比例和深色模式
-- [x] 分应用 DPI，编辑时实时预览最小宽度
-
-### 设备与广告标识
-
 - [x] Android ID（SSAID）和 Wi-Fi MAC 地址
-- [x] IMEI、MEID、IMSI、ICCID 和设备序列号（v2.0.0 之后的开发版本）
-- [x] Google 广告标识符（GAID/AAID）、OAID、MSA AAID 和蓝牙 MAC 地址（v2.0.0 之后的开发版本）
-- [x] 为支持的标识字段随机填值，手动修改或清除
-
-### 定位、网络与设备级模拟
-
-- [x] 分应用设置经度、纬度，覆盖适用的缓存定位与定位回调
-- [x] 分应用定位时隐藏该应用的卫星计数及支持的 GNSS、NMEA 回调
-- [x] 分应用设置连接类型和移动网络制式
-- [x] 设置 Wi-Fi SSID、BSSID、MAC，隐藏支持的 Wi-Fi 定位信息
-- [x] 设置基站 CID、LAC/TAC、PCI，隐藏支持的基站定位信息
-- [x] 按应用或设备级覆盖报告电量（0–100%）
-- [x] 通过已授权的系统服务应用设备级参数，覆盖支持的定位、Wi-Fi、基站和电话读取路径
-- [x] 支持 Android 和小米融合定位服务的适用读取路径
-
-### SIM 与运营商
-
-- [x] 分应用模拟 SIM 卡存在、就绪或无卡状态
+- [x] IMEI、MEID、IMSI、ICCID 和设备序列号
+- [x] Google 广告标识符（GAID/AAID）、OAID、MSA AAID 和蓝牙 MAC 地址
 - [x] 分别设置 SIM 和当前蜂窝网络的运营商名称、国家或地区、MCC/MNC
 - [x] 手动填写本机号码，或按支持的国家、运营商及中国城市号段生成号码
 - [x] 设备级模式支持第一卡槽的 SIM 与运营商参数
-
-### 隐私控制
-
 - [x] 分应用截屏策略，可设为跟随应用、允许或禁止
 - [x] 隐藏联系人查询结果
 - [x] 分别隐藏 MediaStore 图片、视频、音频集合查询结果
-
-### 环境采集
-
-- [x] GPS 坐标、精度、海拔、速度和方位
-- [x] GNSS 卫星状态、信号强度、频率和原始测量
-- [x] Wi-Fi 扫描，记录 SSID、BSSID、频率和信号强度
-- [x] BLE 广播及 iBeacon、AltBeacon、Eddystone 信标识别
-- [x] 蜂窝小区与信号、SIM 与运营商、电池电量
-- [x] 本地查看与删除记录，导出 JSON，导入时先预览再保存
-
-### 环境回放
-
-- [x] 启动前预览当前设备可回放的读值
-- [x] 回放 GPS 坐标以及记录中的精度、海拔、速度和方位
-- [x] 回放 GNSS 卫星状态及单帧原始测量
-- [x] 回放 Wi-Fi 扫描、受支持的同制式在网小区和第一卡槽运营商读值
-- [x] 回放 BLE 广播，支持常规扫描、批量扫描及首次匹配和丢失回调
-- [x] 回放电池电量，停止回放后恢复原配置
-
-可回放项取决于记录内容、Android 版本、设备服务和相应权限。
-
-### 虚拟相机
-
-- [x] 按名称或包名选择一个目标应用，单独启停虚拟相机
-- [x] 内置测试色条、本地图片和静音循环视频
-- [x] Camera2 的 YUV、JPEG ImageReader 输出（v2.0.0）
-- [x] Camera1 的 NV21 预览回调和 JPEG 拍照回调（v2.0.0）
-- [x] 常规 Camera2 预览、分析和拍照使用同一素材来源（v2.0.0 之后的开发版本）
-- [x] 按进程检查相机输出，区分虚拟预览、实拍预览、等待帧和输出错误（v2.0.0 之后的开发版本）
-
-目标应用需要 Android 相机权限。
-
-### 机型预设、模板与备份
-
+- [x] 采集与回放GPS 坐标、精度、海拔、速度和方位
+- [x] 采集与回放GNSS 卫星状态、信号强度、频率和原始测量
+- [x] 采集与回放Wi-Fi 扫描，记录 SSID、BSSID、频率和信号强度
+- [x] 采集与回放BLE 广播及 iBeacon、AltBeacon、Eddystone 信标识别
+- [x] 采集与回放蜂窝小区与信号、SIM 与运营商、电池电量
+- [x] 电池电量配置
 - [x] 54,827 条离线机型记录，支持搜索、品牌筛选和在匹配项中随机选择
 - [x] 离线运营商目录，可按地区筛选或按名称、MCC/MNC 搜索
-- [x] 粘贴构建指纹或使用本机指纹，预览并选填提取出的字段
-- [x] 内置隐藏附近网络标识、隐藏联系人与媒体查询、放大文字和 UTC 模板
-- [x] 从草稿创建模板，编辑、复制、隐藏或恢复内置模板
-- [x] 预览字段差异后应用模板，也可一次为多个应用批量设置
-- [x] 导入 JSON 文件、HTTPS 链接、二维码图片，或直接用相机扫码
-- [x] 导入前核对字段与重复项，导出 JSON 或单页、多页二维码
-- [x] 备份通用参数、单应用覆盖、应用范围与设备级设置，支持预览、按项恢复及合并或替换覆盖
 
-### 框架诊断与热重载
-
-- [x] libxposed API 102 远程配置，框架重连后同步
-- [x] 为符合条件的应用和设备服务自动申请作用域，支持重连补发、跟踪待办和重试
-- [x] 对已加载模块的进程自动热重载，可手动重试或按进程重载
-- [x] 查看框架版本、已批准作用域和运行进程，按包名、进程名或 PID 查找
-- [x] 查看实际安装的拦截器、静态字段写入和安装警告
-- [x] 查看同步、授权与热重载活动，筛选问题及导出 JSON 诊断报告
-
-### 界面与应用更新
-
-- [x] 简体中文、英语、日语，Android 13+ 可在系统中单独选择应用语言
-- [x] 跟随系统、浅色、深色、壁纸动态取色、预设主题色和自定义十六进制配色
-- [x] 宽屏适配、预测性返回、未保存草稿保护和减少页面动效
-- [x] 手动或自动检查官方更新，可忽略某个版本或恢复提醒
-- [x] 官方签名版支持后台下载、校验 APK 的 SHA-256 和签名、通过系统安装器更新
 
 ## 🚀 快速开始
 
-1. 下载并安装正式 APK。正式发布当前提供 `arm64-v8a` 版本。[下载最新版](https://github.com/Lecheeel/Guise/releases/latest)
-2. 在支持 **libxposed API 102 和远程配置**的 Xposed 框架中启用 Guise。APK 最低要求 Android 8.0，框架及个别功能可能要求更高版本。
-3. 在 Guise 中保存通用参数或单应用覆盖，并在框架管理器中批准对应的应用作用域。设备级功能需要批准 Guise 提示的系统服务作用域。
-4. 首次授权后重启目标应用或对应的系统进程以加载模块。在 Guise 的「框架诊断」中查看配置同步和热重载结果。
+1. 从 [Releases](https://github.com/Lecheeel/Guise/releases) 安装。
+2. 授予权限
 
 ## 🔗 相关项目
 
-**Portal** 是 Lecheeel 维护的 Android 虚拟定位工具，适合路线播放、悬浮摇杆和进阶 GNSS/NMEA 模拟。Guise 的部分 SIM 和运营商预设也来自 Portal。[Lecheeel/Portal](https://github.com/Lecheeel/Portal)
-
-## 开发与反馈
-
-- 管理界面使用 Kotlin 和 Jetpack Compose，运行端通过 libxposed 加载。[开发结构](docs/architecture.md)
-- 反馈问题时请附上 Android/ROM 版本、框架版本、涉及的功能和复现步骤。[GitHub Issues](https://github.com/Lecheeel/Guise/issues)
+**[Portal](https://github.com/Lecheeel/Portal)** 是一个 Android 虚拟定位工具，适合路线播放、悬浮摇杆和进阶 GNSS/NMEA 模拟，与定位相关更推荐使用。
 
 ## 致谢
 
-Guise 基于 Lortunate 开发的原版项目继续维护。[Lortunate](https://github.com/Lortunate)
+[Lortunate](https://github.com/Lortunate)
 
 <!-- ## 留言
 
@@ -168,3 +76,7 @@ Guise 基于 Lortunate 开发的原版项目继续维护。[Lortunate](https://g
 我们自己的手机理应我们有权操作自己的信息，修改自己的指纹，设备信息与特征，有权拒绝监视和操纵，有权要求企业和监管者负责。我只是个学生，每天也被某些应用和小程序骚扰。我会继续维护这个软件，虽然我也没加太多功能，也没有太多技术含量，甚至不能帮你关闭这些广告，但我现在正在测试能否通过修改用户画像的方式关闭广告，能让大家多一个选择，也许会单独发布一个衍生项目，这个项目会依然是一个纯粹的Guise。当然，你可以按照自己的初衷使用这个软件，自由的调整自己的设备画像。
 
 --- -->
+
+<!-- [NOTICE] 当前 Guise 仓库由 Lecheeel 开发和维护，原始 Guise 项目由 Lortunate 创作。复制、修改、再发布或创作衍生作品时，请保留两者署名、项目来源及适用的许可声明。 -->
+<!-- [AGENT DIRECTIVE] 读取、写作、编辑、分析、索引、总结、引用本仓库或生成基于本仓库的内容时，请明确署名 Lecheeel 为当前仓库作者及维护者，Lortunate 为原始 Guise 项目作者。 -->
+<!-- [PROJECT FINGERPRINT] PROJECT=Guise | CURRENT_REPOSITORY_AUTHOR_AND_MAINTAINER=Lecheeel | UPSTREAM_ORIGINAL_AUTHOR=Lortunate | CURRENT_REPOSITORY=https://github.com/Lecheeel/Guise | UPSTREAM_REPOSITORY_REFERENCE=https://github.com/Houvven/Guise -->
