@@ -85,4 +85,42 @@ class AppHookPlanTest {
         assertEquals(listOf(AppHookFeature.LOCATION, AppHookFeature.SECURE_SETTINGS),
             HookProfiles(latitude = 0.0).activeAppHooks())
     }
+
+    @Test
+    fun installsOnlyConfiguredIdentifierHooks() {
+        assertEquals(
+            listOf(AppHookFeature.DEVICE_IDENTIFIERS),
+            HookProfiles(imei = "490154203237518").activeAppHooks(),
+        )
+        assertEquals(
+            listOf(AppHookFeature.AD_IDENTIFIERS),
+            HookProfiles(gaid = "38400000-8cf0-11bd-b23e-10b96e4ef00d").activeAppHooks(),
+        )
+        assertEquals(
+            listOf(AppHookFeature.PROPERTIES, AppHookFeature.DEVICE_IDENTIFIERS),
+            HookProfiles(serialNumber = "SN-1234").activeAppHooks(),
+        )
+        assertEquals(
+            listOf(AppHookFeature.DEVICE_IDENTIFIERS),
+            HookProfiles(bluetoothMac = "02:11:22:33:44:55").activeAppHooks(),
+        )
+    }
+
+    @Test
+    fun appRuntimeConfigurationAppliesDeviceIdentifiersAndKeepsAppOverrides() {
+        val packageName = "com.example.target"
+        val configuration = AppRuntimeConfiguration(
+            scope = AppScope(allowlist = setOf(packageName)),
+            overrides = mapOf(packageName to HookProfiles(gaid = "app-value")),
+            device = DeviceProfile(
+                enabled = true,
+                profile = HookProfiles(imei = "490154203237518", gaid = "device-value"),
+            ),
+        )
+
+        assertEquals(false, configuration.forPackage("com.example.other").isAvailable)
+        assertEquals("490154203237518", configuration.forPackage(packageName).imei)
+        assertEquals("app-value", configuration.forPackage(packageName).gaid)
+        assertEquals(HookProfiles.Empty, DeviceProfile().active)
+    }
 }

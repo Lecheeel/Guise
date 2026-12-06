@@ -29,6 +29,17 @@
     <string name="network_info">网络信息</string>
     <string name="network_type">网络类型</string>
     <string name="identity">标识符</string>
+    <string name="device_profile_identifiers">设备标识符</string>
+    <string name="device_identifiers_detail">Android ID 和广告标识符在已获授权的应用作用域内生效。电话标识、序列号和 MAC 另有系统服务覆盖。</string>
+    <string name="identifier_imei">IMEI</string>
+    <string name="identifier_meid">MEID</string>
+    <string name="identifier_imsi">IMSI</string>
+    <string name="identifier_iccid">ICCID</string>
+    <string name="identifier_gaid">Google 广告标识符（GAID/AAID）</string>
+    <string name="identifier_oaid">OAID</string>
+    <string name="identifier_msa_aaid">MSA 应用匿名标识符（AAID）</string>
+    <string name="identifier_serial_number">序列号</string>
+    <string name="identifier_bluetooth_mac">蓝牙 MAC 地址</string>
     <string name="profile_privacy">隐私</string>
     <string name="profile_allow_screenshots">允许截屏</string>
     <string name="profile_hide_contact_queries">隐藏联系人查询结果</string>

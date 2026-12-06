@@ -9,10 +9,12 @@ import io.github.lecheeel.guise.hook.diagnostics.HookInstallationReply
 import io.github.lecheeel.guise.hook.hooker.*
 import io.github.lecheeel.guise.hook.hooker.camera.VirtualCameraHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceBatteryHooker
+import io.github.lecheeel.guise.hook.hooker.device.DeviceBluetoothAddressHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceBluetoothHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceCellHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceGnssMeasurementsHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceProfileSource
+import io.github.lecheeel.guise.hook.hooker.device.DeviceSerialHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceLocationHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceTelephonyHooker
 import io.github.lecheeel.guise.hook.hooker.device.DeviceWifiHooker
@@ -70,18 +72,22 @@ class HookEntry : XposedModule() {
     }
 
     private fun installSystem(loader: ClassLoader) {
-        if (Build.VERSION.SDK_INT < 31) return
         val runtime = runtime(loader, DeviceServiceScope.SYSTEM)
+        val source = deviceProfile(runtime)
         try {
-            installSystem(runtime)
+            runCatching { DeviceSerialHooker(runtime, source).install() }
+                .onFailure { runtime.warn("Device serial hook installation failed", it) }
+            runCatching { DeviceBluetoothAddressHooker(runtime, source).install(systemServer = true) }
+                .onFailure { runtime.warn("System Bluetooth address hook installation failed", it) }
+            if (Build.VERSION.SDK_INT >= 31) installSystem(runtime, source)
         } finally {
             runtime.finishMethodLookup()
         }
+        source.start()
     }
 
     @androidx.annotation.RequiresApi(31)
-    private fun installSystem(runtime: HookRuntime) {
-        val source = deviceProfile(runtime)
+    private fun installSystem(runtime: HookRuntime, source: DeviceProfileSource) {
         runCatching { DeviceBatteryHooker(runtime, source, moduleApplicationInfo.packageName).install() }
             .onFailure { runtime.warn("Device battery hook installation failed", it) }
         runCatching { DeviceLocationHooker(runtime, source).installSystem() }
@@ -94,7 +100,6 @@ class HookEntry : XposedModule() {
             .onFailure { runtime.warn("Device Wi-Fi hook installation failed", it) }
         runCatching { DeviceCellHooker(runtime, source).installSystem() }
             .onFailure { runtime.warn("Device cell callback hook installation failed", it) }
-        source.start()
     }
 
     override fun onPackageReady(param: PackageReadyParam) {
@@ -125,7 +130,12 @@ class HookEntry : XposedModule() {
         try {
             when (packageName) {
                 DeviceServiceScope.PHONE -> installPhone(runtime)
-                in DeviceServiceScope.bluetoothPackages -> if (Build.VERSION.SDK_INT >= 34) installBluetooth(runtime)
+                in DeviceServiceScope.bluetoothPackages -> {
+                    val source = deviceProfile(runtime)
+                    runCatching { DeviceBluetoothAddressHooker(runtime, source).install() }
+                        .onFailure { runtime.warn("Device Bluetooth address hook installation failed", it) }
+                    if (Build.VERSION.SDK_INT >= 34) installBluetooth(runtime)
+                }
                 in DeviceServiceScope.fusedPackages -> if (Build.VERSION.SDK_INT >= 31) installFusedLocation(runtime)
                 else -> installApp(runtime, previousTimezone)
             }
@@ -140,6 +150,7 @@ class HookEntry : XposedModule() {
         runCatching { hooker.install() }
             .onSuccess { bluetoothHookers[runtime.packageName] = hooker }
             .onFailure { runtime.warn("Device Bluetooth scan hook installation failed", it) }
+        deviceProfile(runtime).start()
     }
 
     private fun installPhone(runtime: HookRuntime) {
@@ -177,7 +188,9 @@ class HookEntry : XposedModule() {
         profiles.activeAppHooks().forEach { feature ->
             runCatching {
                 when (feature) {
-                    AppHookFeature.PROPERTIES -> PropertiesHooker(runtime, profiles.properties).install()
+                    AppHookFeature.PROPERTIES -> PropertiesHooker(runtime, profiles.properties, profiles.serialNumber).install()
+                    AppHookFeature.DEVICE_IDENTIFIERS -> DeviceIdentifierHooker(runtime, profiles).install()
+                    AppHookFeature.AD_IDENTIFIERS -> AdIdentifierHooker(runtime, profiles).install()
                     AppHookFeature.PACKAGE_VERSION -> PackageHooker(runtime, profiles).install()
                     AppHookFeature.LOCALE -> {
                         val hooker = LocaleHooker(runtime, inheritedLocaleState)

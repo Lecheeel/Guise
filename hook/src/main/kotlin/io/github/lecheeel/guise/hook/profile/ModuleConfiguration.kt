@@ -45,11 +45,13 @@ data class ModuleConfiguration(
     private fun profileInScope(packageName: String): HookProfiles = scope.profileInScope(packageName, profile, overrides)
 
     fun effectiveProfile(packageName: String): HookProfiles =
-        (if (environmentReplay == null) profileInScope(packageName) else HookProfiles.Empty).copy(packageName = packageName)
+        (if (environmentReplay == null) scope.effectiveAppProfile(packageName, profile, overrides, device.active)
+        else HookProfiles.Empty).copy(packageName = packageName)
 
     fun hasEffectiveProfile(packageName: String): Boolean = environmentReplay == null && hasConfiguredProfile(packageName)
 
-    fun hasConfiguredProfile(packageName: String): Boolean = profileInScope(packageName).isAvailable
+    fun hasConfiguredProfile(packageName: String): Boolean = matches(packageName) &&
+        (profileInScope(packageName).isAvailable || device.active.hasIdentifierOverrides)
 
     fun cameraFor(packageName: String): VirtualCameraSession? = virtualCamera?.takeIf { it.packageName == packageName }
 }
@@ -62,6 +64,45 @@ private fun AppScope.matches(packageName: String, overridePackages: Set<String>)
 
 internal fun AppScope.profileInScope(packageName: String, shared: HookProfiles, overrides: Map<String, HookProfiles>): HookProfiles =
     if (matches(packageName, overrides.keys)) overrides[packageName] ?: shared else HookProfiles.Empty
+
+internal fun AppScope.effectiveAppProfile(
+    packageName: String,
+    shared: HookProfiles,
+    overrides: Map<String, HookProfiles>,
+    device: HookProfiles,
+): HookProfiles {
+    if (!matches(packageName, overrides.keys)) return HookProfiles.Empty
+    val profile = overrides[packageName] ?: shared
+    return if (device.hasIdentifierOverrides) profile.withDeviceIdentifierFallbacks(device) else profile
+}
+
+private fun HookProfiles.withDeviceIdentifierFallbacks(device: HookProfiles): HookProfiles = copy(
+    imei = imei ?: device.imei,
+    meid = meid ?: device.meid,
+    imsi = imsi ?: device.imsi,
+    iccid = iccid ?: device.iccid,
+    ssaid = ssaid ?: device.ssaid,
+    gaid = gaid ?: device.gaid,
+    oaid = oaid ?: device.oaid,
+    msaAaid = msaAaid ?: device.msaAaid,
+    serialNumber = serialNumber ?: device.serialNumber,
+    wifiMac = wifiMac ?: device.wifiMac,
+    bluetoothMac = bluetoothMac ?: device.bluetoothMac,
+)
+
+internal fun HookProfiles.identifierProfile(): HookProfiles = HookProfiles(
+    imei = imei,
+    meid = meid,
+    imsi = imsi,
+    iccid = iccid,
+    ssaid = ssaid,
+    gaid = gaid,
+    oaid = oaid,
+    msaAaid = msaAaid,
+    serialNumber = serialNumber,
+    wifiMac = wifiMac,
+    bluetoothMac = bluetoothMac,
+)
 
 @Serializable
 data class DeviceProfile(

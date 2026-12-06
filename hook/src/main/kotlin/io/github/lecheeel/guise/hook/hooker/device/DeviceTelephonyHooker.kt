@@ -14,6 +14,9 @@ import android.provider.Telephony
 import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.IdentifierFormats
+import io.github.lecheeel.guise.hook.profile.telephonyIdentifierFor
+import io.github.lecheeel.guise.hook.profile.telephonyIdentifierMethods
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import java.util.Locale
 
@@ -43,6 +46,7 @@ internal class DeviceTelephonyHooker(
         installNumber(phone, true, "getLine1NumberForDisplay")
         installNumber("com.android.internal.telephony.PhoneSubInfoController", true,
             "getLine1Number", "getLine1NumberForSubscriber")
+        installDeviceIdentifiers()
         for (host in listOf("com.android.internal.telephony.SubscriptionController",
             "com.android.internal.telephony.subscription.SubscriptionManagerService")) {
             installNumber(host, false, "getPhoneNumber", "getPhoneNumberFromFirstAvailableSource")
@@ -94,6 +98,18 @@ internal class DeviceTelephonyHooker(
         }
     }
 
+    private fun installDeviceIdentifiers() {
+        for (host in listOf(
+            "com.android.internal.telephony.PhoneSubInfoController",
+            "com.android.phone.PhoneInterfaceManager",
+        )) {
+            runtime.after(host, *telephonyIdentifierMethods) { original, chain ->
+                if (!externalCaller() || original !is String || original.isBlank()) return@after original
+                source.profile.telephonyIdentifierFor(chain.executable.name, original) ?: original
+            }
+        }
+    }
+
     private fun installSubscriptions(host: String) {
         val builder = runtime.findClass("android.telephony.SubscriptionInfo\$Builder") ?: return
         val copy = builder.getConstructor(SubscriptionInfo::class.java)
@@ -102,24 +118,41 @@ internal class DeviceTelephonyHooker(
         val mcc = builder.getMethod("setMcc", String::class.java)
         val mnc = builder.getMethod("setMnc", String::class.java)
         val number = builder.getMethod("setNumber", String::class.java)
+        val setIccId = builder.declaredMethods.firstOrNull {
+            it.name == "setIccId" && it.parameterTypes.contentEquals(arrayOf(String::class.java))
+        }?.apply { isAccessible = true }
+        val getIccId = SubscriptionInfo::class.java.declaredMethods.firstOrNull {
+            it.name == "getIccId" && it.parameterTypes.isEmpty()
+        }?.apply { isAccessible = true }
         val build = builder.getMethod("build")
         runtime.after(host, "getActiveSubscriptionInfo", "getActiveSubscriptionInfoForSimSlotIndex",
             "getActiveSubscriptionInfoList", "getCompleteActiveSubscriptionInfoList", "getAllSubInfoList") { original, chain ->
             val profile = source.profile
             val configuredNumber = profile.simPhoneNumber?.takeUnless(String::isBlank)
+            val configuredIccId = profile.iccid?.takeIf { IdentifierFormats.isIccid(it) }
             val overlaysCarrier = profile.simOperatorName != null || profile.simCountryIso != null || profile.mcc != null
-            if ((!overlaysCarrier && configuredNumber == null) || !externalCaller()) return@after original
+            if ((!overlaysCarrier && configuredNumber == null && configuredIccId == null) || !externalCaller()) {
+                return@after original
+            }
             fun update(info: SubscriptionInfo): SubscriptionInfo {
-                if (info.simSlotIndex != 0) return info
                 @Suppress("DEPRECATION")
-                val allowedNumber = configuredNumber?.takeIf { info.number.isNotEmpty() || canReadNumber(chain.args, true) }
-                if (!overlaysCarrier && allowedNumber == null) return info
+                val allowedNumber = configuredNumber?.takeIf {
+                    info.simSlotIndex == 0 && (info.number.isNotEmpty() || canReadNumber(chain.args, true))
+                }
+                val allowedIccId = configuredIccId?.takeIf {
+                    setIccId != null && !(getIccId?.invoke(info) as? String).isNullOrBlank()
+                }
+                val overlaysThisCarrier = overlaysCarrier && info.simSlotIndex == 0
+                if (!overlaysThisCarrier && allowedNumber == null && allowedIccId == null) return info
                 val result = copy.newInstance(info)
-                profile.simOperatorName?.let { carrier.invoke(result, it) }
-                profile.simCountryIso?.let { country.invoke(result, it.lowercase(Locale.ROOT)) }
-                profile.mcc?.let { mcc.invoke(result, it) }
-                profile.mnc?.let { mnc.invoke(result, it) }
+                if (overlaysThisCarrier) {
+                    profile.simOperatorName?.let { carrier.invoke(result, it) }
+                    profile.simCountryIso?.let { country.invoke(result, it.lowercase(Locale.ROOT)) }
+                    profile.mcc?.let { mcc.invoke(result, it) }
+                    profile.mnc?.let { mnc.invoke(result, it) }
+                }
                 allowedNumber?.let { number.invoke(result, it) }
+                allowedIccId?.let { setIccId?.invoke(result, it) }
                 return build.invoke(result) as SubscriptionInfo
             }
             when (original) {

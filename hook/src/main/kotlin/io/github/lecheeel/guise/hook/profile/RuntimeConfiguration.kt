@@ -11,9 +11,10 @@ internal data class AppRuntimeConfiguration(
     val profile: HookProfiles = HookProfiles.Empty,
     val scope: AppScope = AppScope(),
     val overrides: Map<String, HookProfiles> = emptyMap(),
+    val device: DeviceProfile = DeviceProfile(),
 ) {
     fun forPackage(packageName: String): HookProfiles =
-        scope.profileInScope(packageName, profile, overrides).copy(packageName = packageName)
+        scope.effectiveAppProfile(packageName, profile, overrides, device.active).copy(packageName = packageName)
 }
 
 @Serializable

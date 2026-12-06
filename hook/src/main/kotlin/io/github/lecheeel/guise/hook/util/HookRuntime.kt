@@ -40,6 +40,8 @@ internal class HookRuntime(
 
     fun finishMethodLookup() = methodLookup.finish()
 
+    fun previousHookOwners(): Set<Class<*>> = previousHooks.keys.mapTo(mutableSetOf()) { it.declaringClass }
+
     fun replace(type: String, name: String, value: (XposedInterface.Chain) -> Any?) {
         methods(type, name).forEach { method ->
             install(method) { chain -> value(chain) }

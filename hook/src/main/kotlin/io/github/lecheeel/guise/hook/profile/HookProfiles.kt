@@ -46,8 +46,16 @@ data class HookProfiles(
     /** 返回空的基站信息 */
     val disableCellLocation: Boolean = false,
 
-
+    val imei: String? = null,
+    val meid: String? = null,
+    val imsi: String? = null,
+    val iccid: String? = null,
     val ssaid: String? = null,
+    val gaid: String? = null,
+    val oaid: String? = null,
+    val msaAaid: String? = null,
+    val serialNumber: String? = null,
+    val bluetoothMac: String? = null,
 
     val timezone: String? = null,
     val simOperatorName: String? = null,
@@ -73,6 +81,11 @@ data class HookProfiles(
     internal val reportedBatteryLevel get() = batteryLevel?.takeIf { it in 0..100 }
     internal val hidesPersonalQueries get() = hideContactQueries == true || hideImageQueries == true ||
         hideVideoQueries == true || hideAudioQueries == true
+    internal val hasAdvertisingIdentifiers get() = !gaid.isNullOrBlank() || !oaid.isNullOrBlank() || !msaAaid.isNullOrBlank()
+    internal val hasTelephonyIdentifiers get() = !imei.isNullOrBlank() || !meid.isNullOrBlank() ||
+        !imsi.isNullOrBlank() || !iccid.isNullOrBlank()
+    internal val hasIdentifierOverrides get() = hasAdvertisingIdentifiers || hasTelephonyIdentifiers ||
+        !ssaid.isNullOrBlank() || !serialNumber.isNullOrBlank() || wifiMac != null || !bluetoothMac.isNullOrBlank()
 
     override val isAvailable: Boolean
         get() = this != if (packageName == null) Empty else Empty.copy(packageName = packageName)

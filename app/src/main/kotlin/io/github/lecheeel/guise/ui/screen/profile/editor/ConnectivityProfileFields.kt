@@ -6,6 +6,7 @@ import io.github.lecheeel.guise.data.repository.profile.MobileNetworkTypeRepo
 import io.github.lecheeel.guise.data.repository.profile.NetworkType
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo
 import io.github.lecheeel.guise.data.repository.profile.WiFiNameRandomRepo
+import io.github.lecheeel.guise.hook.profile.IdentifierFormats
 import org.koin.java.KoinJavaComponent.get as koinGet
 
 internal val locationCoordinateItems = listOf(
@@ -91,7 +92,8 @@ internal val wifiEditors = listOf(
         title = R.string.profile_wifi_mac,
         value = { wifiMac },
         onValueChange = { copy(wifiMac = it) },
-        suggestRepo = MacAddressRandomRepo
+        suggestRepo = MacAddressRandomRepo,
+        validator = { it.isNullOrBlank() || IdentifierFormats.isMacAddress(it) },
     )
 )
 

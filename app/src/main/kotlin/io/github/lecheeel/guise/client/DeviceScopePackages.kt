@@ -17,12 +17,18 @@ private val HookProfiles.hasCarrierSettings: Boolean
             networkOperator != null || networkOperatorName != null || networkCountryIso != null ||
             mobileNetType != null || !simPhoneNumber.isNullOrBlank()
 
+private val HookProfiles.hasDeviceIdentifiers: Boolean
+    get() = !imei.isNullOrBlank() || !meid.isNullOrBlank() || !imsi.isNullOrBlank() || !iccid.isNullOrBlank()
+
 internal fun DeviceProfile.requiredDeviceScopes(sdk: Int = Build.VERSION.SDK_INT): Set<String> = with(active) {
     val cellFields = disableCellLocation || cid != null || lac != null || pci != null
     val wifi = disableWifiLocation || wifiSsid != null || wifiBssid != null || wifiMac != null
+    val bluetooth = !bluetoothMac.isNullOrBlank()
     val location = latitude?.let { it in -90.0..90.0 } == true || longitude?.let { it in -180.0..180.0 } == true
     buildSet {
-        if (hasCarrierSettings || sdk >= 30 && cellFields) add(DeviceServiceScope.PHONE)
+        if (hasCarrierSettings || hasDeviceIdentifiers || sdk >= 30 && cellFields) add(DeviceServiceScope.PHONE)
+        if (!serialNumber.isNullOrBlank() || (bluetooth && sdk < 34)) add(DeviceServiceScope.SYSTEM)
+        if (bluetooth && sdk >= 34) addAll(DeviceServiceScope.bluetoothPackages)
         if (sdk >= 31) {
             if (cellFields || simOperator != null || networkOperator != null || wifi || location ||
                 batteryLevel?.let { it in 0..100 } == true
@@ -50,8 +56,8 @@ internal fun PackageManager.deviceScopePackages(required: Set<String>): Set<Stri
     if (DeviceServiceScope.PHONE in required && hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
         add(DeviceServiceScope.PHONE)
     }
+    if (DeviceServiceScope.SYSTEM in required) add(DeviceServiceScope.SYSTEM)
     if (Build.VERSION.SDK_INT >= 31) {
-        if (DeviceServiceScope.SYSTEM in required) add(DeviceServiceScope.SYSTEM)
         val fused = required.intersect(DeviceServiceScope.fusedPackages)
         if (fused.isNotEmpty()) {
             queryIntentServices(Intent("com.android.location.service.FusedLocationProvider"), PackageManager.MATCH_SYSTEM_ONLY)
@@ -67,7 +73,7 @@ internal fun PackageManager.deviceScopePackages(required: Set<String>): Set<Stri
 
 @Suppress("DEPRECATION")
 internal fun PackageManager.bluetoothScopePackages(): Set<String> {
-    if (Build.VERSION.SDK_INT < 34 || !hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) return emptySet()
+    if (Build.VERSION.SDK_INT < 34 || !hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)) return emptySet()
     // A migration package may share the Bluetooth UID with the active stack.
     return queryIntentServices(Intent("android.bluetooth.IBluetooth"), PackageManager.MATCH_SYSTEM_ONLY)
         .mapNotNullTo(mutableSetOf()) { result ->

@@ -6,7 +6,9 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceCellProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceIdentityProfileItems
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceSystemProfileItems
+import io.github.lecheeel.guise.ui.screen.profile.editor.IdentityReviseItems
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileEditorSection
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseEditor
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseHeader
@@ -23,7 +25,7 @@ class ProfileFieldIndexTest {
     fun supportedSectionsHaveUniqueRestorableEditorsAndSearchWorksOffline() {
         val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
         val appGroups = ProfilesReviseItemsDef
-        val deviceGroups = DeviceProfileItems + DeviceCellProfileItems + DeviceSystemProfileItems
+        val deviceGroups = DeviceProfileItems + DeviceIdentityProfileItems + DeviceCellProfileItems + DeviceSystemProfileItems
         val appEditors = appGroups.flatten().filterIsInstance<ProfileReviseEditor>()
         val deviceEditors = deviceGroups.flatten().filterIsInstance<ProfileReviseEditor>()
         assertEquals(appEditors.size, appEditors.distinctBy { it.title }.size)
@@ -38,6 +40,34 @@ class ProfileFieldIndexTest {
         val privacyEditors = appEditors.filterIsInstance<ProfileReviseEditor.Editor<*>>().filter { it.title in privacyTitles }
         assertEquals(privacyTitles, privacyEditors.map { it.title }.toSet())
         assertTrue(deviceEditors.none { it.title in privacyTitles })
+        val identityTitles = setOf(
+            R.string.identifier_imei,
+            R.string.identifier_meid,
+            R.string.identifier_imsi,
+            R.string.identifier_iccid,
+            R.string.ssaid,
+            R.string.identifier_gaid,
+            R.string.identifier_oaid,
+            R.string.identifier_msa_aaid,
+            R.string.identifier_serial_number,
+            R.string.identifier_bluetooth_mac,
+        )
+        assertTrue(identityTitles.all { title -> appEditors.any { it.title == title } })
+        assertTrue(identityTitles.all { title -> deviceEditors.any { it.title == title } })
+
+        val invalidIdentifiers = HookProfiles(
+            imei = "bad-imei",
+            meid = "bad-meid",
+            imsi = "imsi",
+            iccid = "iccid",
+            gaid = "ad id",
+            oaid = "oaid with whitespace",
+            msaAaid = "aaid with whitespace",
+            serialNumber = "serial\nnumber",
+            bluetoothMac = "invalid-mac",
+        )
+        assertEquals(HookProfiles.Empty, IdentityReviseItems.drop(1).filterIsInstance<ProfileReviseEditor.Editor<*>>()
+            .applyTemplate(HookProfiles.Empty, invalidIdentifiers))
         val template = BuiltInProfileTemplate.PERSONAL_QUERY_PRIVACY.profile
         assertEquals(template, privacyEditors.applyTemplate(HookProfiles.Empty, template))
 

@@ -10,6 +10,7 @@ import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.lecheeel.guise.hook.profile.changedApprovedAppProfiles
+import io.github.lecheeel.guise.hook.profile.identifierProfile
 import io.github.lecheeel.guise.hook.profile.runtimeConfigurationJson
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.PendingAppReloads
@@ -103,6 +104,7 @@ object SharedPreferenceModuleStore {
             if (previous == null || previous.profile != current.profile ||
                 previous.scope != current.scope || previous.overrides != current.overrides ||
                 previous.virtualCamera != camera ||
+                previous.device.active.identifierProfile() != current.device.active.identifierProfile() ||
                 (previous.environmentReplay == null) != (current.environmentReplay == null)
             ) {
                 val changed = changedApprovedAppProfiles(service.scope.toSet(), previous, current)

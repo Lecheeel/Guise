@@ -30,6 +30,17 @@
     <string name="network_info">ネットワーク情報</string>
     <string name="network_type">ネットワークの種類</string>
     <string name="identity">識別情報</string>
+    <string name="device_profile_identifiers">デバイス識別子</string>
+    <string name="device_identifiers_detail">Android ID と広告 ID は承認済みのアプリスコープで適用されます。電話識別子、シリアル番号、MAC アドレスはシステムサービスにも適用できます。</string>
+    <string name="identifier_imei">IMEI</string>
+    <string name="identifier_meid">MEID</string>
+    <string name="identifier_imsi">IMSI</string>
+    <string name="identifier_iccid">ICCID</string>
+    <string name="identifier_gaid">Google 広告 ID（GAID/AAID）</string>
+    <string name="identifier_oaid">OAID</string>
+    <string name="identifier_msa_aaid">MSA アプリ ID（AAID）</string>
+    <string name="identifier_serial_number">シリアル番号</string>
+    <string name="identifier_bluetooth_mac">Bluetooth MAC アドレス</string>
     <string name="profile_privacy">プライバシー</string>
     <string name="profile_allow_screenshots">スクリーンショットを許可</string>
     <string name="profile_hide_contact_queries">連絡先の検索結果を非表示</string>

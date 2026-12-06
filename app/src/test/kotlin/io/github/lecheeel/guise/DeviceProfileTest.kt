@@ -9,6 +9,7 @@ import io.github.lecheeel.guise.hook.profile.ModuleConfiguration
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeviceProfileTest {
@@ -24,6 +25,35 @@ class DeviceProfileTest {
         val restored = Json.decodeFromString<ModuleConfiguration>(Json.encodeToString(configuration))
         assertEquals(device, restored.device)
         assertEquals(HookProfiles.Empty, restored.device.copy(enabled = false).active)
+    }
+
+    @Test
+    fun deviceIdentityDefaultsFollowAppScopeAndAppOverridesWin() {
+        val packageName = "com.example.target"
+        val sharedTarget = "com.example.shared"
+        val deviceIdentifiers = HookProfiles(
+            imei = "490154203237518",
+            gaid = "38400000-8cf0-11bd-b23e-10b96e4ef00d",
+            serialNumber = "DEVICE-1234",
+        )
+        val appOverride = HookProfiles(gaid = "app-override")
+        val configuration = ModuleConfiguration(
+            scope = AppScope(allowlist = setOf(packageName, sharedTarget)),
+            overrides = mapOf(packageName to appOverride),
+            device = DeviceProfile(enabled = true, profile = deviceIdentifiers),
+        )
+
+        assertFalse(configuration.effectiveProfile("com.example.other").isAvailable)
+        assertFalse(configuration.hasConfiguredProfile("com.example.other"))
+        val shared = configuration.effectiveProfile(sharedTarget)
+        assertEquals(deviceIdentifiers.imei, shared.imei)
+        assertEquals(deviceIdentifiers.gaid, shared.gaid)
+        assertTrue(configuration.hasEffectiveProfile(sharedTarget))
+
+        val overridden = configuration.effectiveProfile(packageName)
+        assertEquals(deviceIdentifiers.imei, overridden.imei)
+        assertEquals("app-override", overridden.gaid)
+        assertEquals(deviceIdentifiers.serialNumber, overridden.serialNumber)
     }
 
     @Test

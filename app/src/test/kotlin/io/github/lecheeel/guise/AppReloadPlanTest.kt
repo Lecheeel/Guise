@@ -54,6 +54,23 @@ class AppReloadPlanTest {
     }
 
     @Test
+    fun deviceIdentifiersReloadEveryApprovedApplicationProfile() {
+        val after = before.copy(
+            device = DeviceProfile(
+                enabled = true,
+                profile = HookProfiles(gaid = "38400000-8cf0-11bd-b23e-10b96e4ef00d"),
+            ),
+        )
+        assertEquals(
+            setOf("com.example.app", "com.example.override"),
+            changedApprovedAppProfiles(approved, before, after),
+        )
+        val empty = ModuleConfiguration(scope = AppScope(allowlist = setOf("com.example.new")))
+        val added = empty.copy(device = DeviceProfile(enabled = true, profile = HookProfiles(oaid = "device-oaid")))
+        assertEquals(setOf("com.example.new"), newlyEffectiveAllowlistedApps(empty, added))
+    }
+
+    @Test
     fun virtualCameraReloadsOnlyTheApprovedTargetOnStartAndStop() {
         val target = "com.example.app"
         val stopped = before.copy(scope = AppScope(allowlist = emptySet()))

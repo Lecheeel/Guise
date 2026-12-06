@@ -3,12 +3,17 @@ package io.github.lecheeel.guise.hook.profile
 import android.net.NetworkCapabilities
 
 internal enum class AppHookFeature {
-    PROPERTIES, PACKAGE_VERSION, RESOURCES, LOCATION, CELLS, SECURE_SETTINGS, TIMEZONE, NETWORK, CARRIER, WIFI, BATTERY,
+    PROPERTIES, DEVICE_IDENTIFIERS, AD_IDENTIFIERS, PACKAGE_VERSION, RESOURCES, LOCATION, CELLS, SECURE_SETTINGS,
+    TIMEZONE, NETWORK, CARRIER, WIFI, BATTERY,
     SCREENSHOTS, LOCALE, PERSONAL_QUERIES,
 }
 
 internal fun HookProfiles.activeAppHooks(): List<AppHookFeature> = buildList {
-    if (properties.isAvailable) add(AppHookFeature.PROPERTIES)
+    if (properties.isAvailable || !serialNumber.isNullOrBlank()) add(AppHookFeature.PROPERTIES)
+    if (hasTelephonyIdentifiers || !serialNumber.isNullOrBlank() || !bluetoothMac.isNullOrBlank()) {
+        add(AppHookFeature.DEVICE_IDENTIFIERS)
+    }
+    if (hasAdvertisingIdentifiers) add(AppHookFeature.AD_IDENTIFIERS)
     if (versionName != null || versionCode != null) add(AppHookFeature.PACKAGE_VERSION)
     if (language != null) add(AppHookFeature.LOCALE)
     if (language != null || densityDpi != null || fontScale != null || nightMode != null) add(AppHookFeature.RESOURCES)

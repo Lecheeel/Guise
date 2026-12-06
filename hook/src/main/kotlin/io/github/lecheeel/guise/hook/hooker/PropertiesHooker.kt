@@ -1,10 +1,15 @@
 package io.github.lecheeel.guise.hook.hooker
 
 import android.os.Build
+import io.github.lecheeel.guise.hook.profile.IdentifierFormats
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.hook.util.HookRuntime
 
-internal class PropertiesHooker(private val runtime: HookRuntime, private val profile: PropertiesProfile) {
+internal class PropertiesHooker(
+    private val runtime: HookRuntime,
+    private val profile: PropertiesProfile,
+    private val serialNumber: String?,
+) {
     fun install() {
         val values = listOf(
             Triple("BRAND", "ro.product.brand", profile.brand),
@@ -27,6 +32,10 @@ internal class PropertiesHooker(private val runtime: HookRuntime, private val pr
             profile.androidRelease?.let { put("ro.build.version.release", it) }
             profile.characteristics?.let { put("ro.build.characteristics", it) }
             putAll(profile.customProperties)
+            serialNumber?.takeIf { IdentifierFormats.isSerialNumber(it) }?.let {
+                put("ro.serialno", it)
+                put("ro.boot.serialno", it)
+            }
         }
         if (properties.isEmpty()) return
         runtime.after("android.os.SystemProperties", "get", "getInt", "getLong", "getBoolean") { original, chain ->

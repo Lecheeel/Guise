@@ -15,7 +15,14 @@ import io.github.lecheeel.guise.data.camera.VirtualCameraSettings
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import io.github.lecheeel.guise.data.environment.EnvironmentPlayback
 import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
+import io.github.lecheeel.guise.data.repository.profile.AdvertisingIdRandomRepo
+import io.github.lecheeel.guise.data.repository.profile.IccidRandomRepo
+import io.github.lecheeel.guise.data.repository.profile.ImeiRandomRepo
+import io.github.lecheeel.guise.data.repository.profile.ImsiRandomRepo
+import io.github.lecheeel.guise.data.repository.profile.MacAddressRandomRepo
+import io.github.lecheeel.guise.data.repository.profile.MeidRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.MobileNetworkTypeRepo
+import io.github.lecheeel.guise.data.repository.profile.SerialNumberRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.NetworkType
 import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
 import io.github.lecheeel.guise.hook.ModuleStatus
@@ -322,6 +329,13 @@ internal object DebugApi {
             "network" -> GlobalContext.get().get<NetworkType>().get()
             "mobile-network" -> MobileNetworkTypeRepo.get()
             "android-id" -> AndroidIdRandomRepo.generate(6).toList()
+            "imei" -> ImeiRandomRepo.generate(6).toList()
+            "meid" -> MeidRandomRepo.generate(6).toList()
+            "imsi" -> ImsiRandomRepo.generate(6).toList()
+            "iccid" -> IccidRandomRepo.generate(6).toList()
+            "gaid", "oaid", "msa-aaid" -> AdvertisingIdRandomRepo.generate(6).toList()
+            "serial" -> SerialNumberRandomRepo.generate(6).toList()
+            "mac" -> MacAddressRandomRepo.generate(6).toList()
             "timezone" -> choices.timezones
             else -> throw IllegalArgumentException("Unknown editor option kind")
         }

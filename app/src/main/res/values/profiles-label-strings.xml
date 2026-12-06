@@ -34,6 +34,17 @@
     <string name="network_info">Net Info</string>
     <string name="network_type">Network Type</string>
     <string name="identity">Identity</string>
+    <string name="device_profile_identifiers">Device identifiers</string>
+    <string name="device_identifiers_detail">Android ID and advertising IDs use the approved app scope. Phone, serial and MAC addresses also have system service coverage.</string>
+    <string name="identifier_imei">IMEI</string>
+    <string name="identifier_meid">MEID</string>
+    <string name="identifier_imsi">IMSI</string>
+    <string name="identifier_iccid">ICCID</string>
+    <string name="identifier_gaid">Google advertising ID (GAID/AAID)</string>
+    <string name="identifier_oaid">OAID</string>
+    <string name="identifier_msa_aaid">MSA app ID (AAID)</string>
+    <string name="identifier_serial_number">Serial number</string>
+    <string name="identifier_bluetooth_mac">Bluetooth MAC address</string>
     <string name="profile_privacy">Privacy</string>
     <string name="profile_allow_screenshots">Allow screenshots</string>
     <string name="profile_hide_contact_queries">Hide contact query results</string>
@@ -42,6 +53,6 @@
     <string name="profile_hide_audio_queries">Hide audio query results</string>
     <string name="profile_battery">Battery</string>
     <string name="profile_battery_level">Reported battery level (0–100%)</string>
-    <string name="ssaid" translatable="false">SSAID</string>
+    <string name="ssaid" translatable="false">Android ID (SSAID)</string>
     <string name="mobile_network_type">Mobile Net Type</string>
 </resources>
