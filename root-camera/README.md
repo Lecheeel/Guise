@@ -2,11 +2,11 @@
 
 在支持的 K50 固件上，打开 Guise 的「虚拟相机」，选择目标应用和素材，从系统后端启动。Guise App 需要在设备的 root 管理器中获得超级用户授权。启动时 CameraService 必须空闲。停用后 Guise 恢复由 init 管理的 CameraService，目标应用可重新打开相机获取实拍画面。
 
-APK 构建用 NDK `30.0.16248370` 从固定的 Android 14 平台快照编译系统后端。相机服务保留系统 UID 和 SELinux 域，按 CameraService 实际收到的包名和 UID 匹配目标。图片和循环视频沿用 Guise 的解码器，由独立的媒体进程流式送入相机服务。按捕获时间戳共享帧，实拍的厂商 ISP 调参流继续交给原厂 ISP。
+APK 构建用 NDK `30.0.16248370` 从固定的 Android 14 平台快照编译系统后端。相机服务保留系统 UID 和 SELinux 域，按 CameraService 认证的包名和 UID 关联合格的 Camera1 或 Camera2 客户端与其相机设备。异步创建的输出流沿用该设备的作用域。图片和循环视频由独立的媒体进程流式送入相机服务，按捕获时间戳共享帧。
 
 ## 命令行验证
 
-原厂相机仍使用原厂 HAL。测试库在 CameraService 将输出缓冲区交给消费者前，写入预览、分析、录像和 RAW16 色条。MIUI 普通拍照的 YV12 调参流和原厂捕获元数据原样交付 ISP。当前验证覆盖 K50 `OS2.0.10.0.ULNCNXM` 的主摄和 `com.android.camera`。
+原厂相机仍使用原厂 HAL。测试库在 CameraService 将输出缓冲区交给消费者前写入预览、分析、录像、标准 JPEG 和 RAW16。RAW16 的 Bayer 排列和黑白电平取自流对应的物理或逻辑相机元数据。MIUI 普通拍照的 YV12 调参流和原厂捕获元数据原样交付 ISP。当前验证覆盖 K50 `OS2.0.10.0.ULNCNXM` 上 `com.android.camera` 的主摄、前摄和超广角取景及镜头切换。主摄验证了录像快照的标准 JPEG BLOB 和普通拍照，前摄及超广角的普通拍照仍有厂商重处理失真。Camera1 与 NDK 仍需端到端验证。
 
 ### 本机编译
 

@@ -2,35 +2,38 @@
 #include "LiveFrames.h"
 
 #include <android/log.h>
-#include <binder/Status.h>
+#include <system/camera_metadata.h>
 #include <system/graphics.h>
 #include <sys/system_properties.h>
 #include <utils/String16.h>
+#include <utils/String8.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
+#include <map>
 #include <mutex>
+#include <optional>
 #include <poll.h>
 #include <string_view>
-#include <map>
 #include <unistd.h>
 
-#define CLIENT_CREATE "_ZN7android18CameraDeviceClient12createStreamERKNS_8hardware7camera26params19OutputConfigurationEPi"
+#define CAMERA1_INIT "_ZN7android13Camera2Client10initializeENS_2spINS_21CameraProviderManagerEEERKNS_7String8E"
+#define CAMERA2_INIT "_ZN7android18CameraDeviceClient10initializeENS_2spINS_21CameraProviderManagerEEERKNS_7String8E"
+#define DEVICE_INIT "_ZN7android13Camera3Device22initializeCommonLockedEv"
+#define DEVICE_DTOR "_ZN7android13Camera3DeviceD2Ev"
+#define DEVICE_CREATE "_ZN7android13Camera3Device12createStreamERKNSt3__16vectorINS_2spINS_7SurfaceEEENS1_9allocatorIS5_EEEEbjji19android_dataspace_tNS_7camera322camera_stream_rotationEPiRKNS_7String8ERKNS1_13unordered_setIiNS1_4hashIiEENS1_8equal_toIiEENS6_IiEEEEPNS2_IiSN_EEibbmlliiib"
 #define STREAM_CTOR "_ZN7android7camera313Camera3StreamC2EiNS0_18camera_stream_typeEjjmi19android_dataspace_tNS0_22camera_stream_rotationERKNS_7String8ERKNSt3__113unordered_setIiNS8_4hashIiEENS8_8equal_toIiEENS8_9allocatorIiEEEEibllbii"
 #define STREAM_DTOR "_ZN7android7camera313Camera3StreamD2Ev"
 #define RETURN_OUTPUT "_ZN7android7camera319Camera3OutputStream25returnBufferCheckedLockedERKNS0_20camera_stream_bufferEllbiRKNSt3__16vectorImNS5_9allocatorImEEEEPNS_2spINS_5FenceEEE"
 
-namespace android::hardware::camera2::params {
-class OutputConfiguration;
-}
-
 namespace {
 using android::String16;
-using android::binder::Status;
-using android::hardware::camera2::params::OutputConfiguration;
+using android::String8;
+using guise::camera::probe::RawCalibration;
 using guise::camera::probe::drawJpeg;
 using guise::camera::probe::drawRaw;
 using guise::camera::probe::drawYuv;
@@ -42,7 +45,13 @@ constexpr const char* kEnable = "debug.guise.camera.root_probe";
 constexpr char kFingerprint[] = "Redmi/rubens/rubens:14/UP1A.231005.007/OS2.0.10.0.ULNCNXM:user/release-keys";
 constexpr const char* kGetPackage = "_ZNK7android13CameraService11BasicClient14getPackageNameEv";
 constexpr const char* kGetUid = "_ZNK7android13CameraService11BasicClient12getClientUidEv";
+constexpr const char* kGetId = "_ZNK7android13Camera3Device5getIdEv";
+constexpr const char* kDeviceInfo = "_ZNK7android13Camera3Device4infoEv";
+constexpr const char* kPhysicalInfo = "_ZNK7android13Camera3Device12infoPhysicalERKNS_7String8E";
+constexpr const char* kFindMetadata = "_ZNK7android14CameraMetadata4findEj";
 constexpr const char* kStreamCast = "_ZN7android7camera313Camera3Stream4castEPNS0_13camera_streamE";
+
+enum class ClientApi { None, Camera1, Camera2 };
 
 struct StreamBuffer {
     void* stream;
@@ -59,11 +68,20 @@ struct StreamInfo {
     int32_t dataSpace;
     size_t maxSize;
     uint32_t completed;
+    ClientApi api;
+    std::optional<RawCalibration> raw;
 };
 
-std::mutex streamsLock;
+std::mutex trackingLock;
+std::map<const void*, ClientApi> devices;
 std::map<void*, StreamInfo> streams;
-thread_local bool creatingTargetStream = false;
+thread_local ClientApi connectingTarget = ClientApi::None;
+
+struct StreamContext {
+    const void* device;
+    ClientApi api;
+};
+thread_local StreamContext creatingStream{nullptr, ClientApi::None};
 
 template <typename Function>
 Function next(const char* name) {
@@ -124,19 +142,46 @@ bool matchesTarget(const String16& package, const void* client) {
     return getUid(client) == target.uid;
 }
 
+ClientApi targetApi(const void* client, ClientApi api) {
+    static const auto getPackage = next<String16 (*)(const void*)>(kGetPackage);
+    return matchesTarget(getPackage(client), client) ? api : ClientApi::None;
+}
+
+std::optional<RawCalibration> rawCalibration(const void* device, const String8& physicalId) {
+    static const auto getId = next<const String8& (*)(const void*)>(kGetId);
+    static const auto getInfo = next<const void* (*)(const void*)>(kDeviceInfo);
+    static const auto getPhysicalInfo = next<const void* (*)(const void*, const String8&)>(kPhysicalInfo);
+    static const auto find = next<camera_metadata_ro_entry_t (*)(const void*, uint32_t)>(kFindMetadata);
+    const void* logical = getInfo(device);
+    const void* metadata = logical;
+    if (!physicalId.empty() && physicalId != getId(device)) {
+        metadata = getPhysicalInfo(device, physicalId);
+        // The platform returns logical metadata when an explicit physical ID is unknown.
+        if (metadata == logical) return std::nullopt;
+    }
+    const auto cfa = find(metadata, ANDROID_SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
+    const auto white = find(metadata, ANDROID_SENSOR_INFO_WHITE_LEVEL);
+    const auto black = find(metadata, ANDROID_SENSOR_BLACK_LEVEL_PATTERN);
+    if (cfa.count != 1 || cfa.type != TYPE_BYTE ||
+            cfa.data.u8[0] > ANDROID_SENSOR_INFO_COLOR_FILTER_ARRANGEMENT_BGGR ||
+            white.count != 1 || white.type != TYPE_INT32 || white.data.i32[0] > UINT16_MAX ||
+            black.count != 4 || black.type != TYPE_INT32) {
+        return std::nullopt;
+    }
+    RawCalibration value{cfa.data.u8[0], white.data.i32[0], {}};
+    std::copy_n(black.data.i32, value.black.size(), value.black.begin());
+    for (const int32_t level : value.black) {
+        if (level < 0 || level >= value.white) return std::nullopt;
+    }
+    return value;
+}
+
 bool waitReleaseFence(int fd) {
     if (fd < 0) return true;
     pollfd ready{fd, POLLIN, 0};
     return poll(&ready, 1, 40) == 1 && (ready.revents & POLLIN) != 0;
 }
 
-struct Scope {
-    explicit Scope(bool active) : previous(creatingTargetStream) {
-        creatingTargetStream = active;
-    }
-    ~Scope() { creatingTargetStream = previous; }
-    bool previous;
-};
 }  // namespace
 
 __attribute__((constructor))
@@ -144,43 +189,109 @@ static void recordLoad() {
     __android_log_print(ANDROID_LOG_INFO, kTag, "CameraService output diagnostic (uid=%u)", getuid());
 }
 
-Status createStream(void* client, const OutputConfiguration& config, int32_t* id)
-    asm(CLIENT_CREATE);
-Status createStream(void* client, const OutputConfiguration& config, int32_t* id) {
-    static const auto original = next<decltype(&createStream)>(CLIENT_CREATE);
-    static const auto getPackage = next<String16 (*)(const void*)>(kGetPackage);
-    const auto package = getPackage(client);
-    const Scope target(matchesTarget(package, client));
-    return original(client, config, id);
+// On this arm64 ABI the by-value, non-trivial sp<CameraProviderManager> is passed
+// indirectly. Forward its caller-owned storage without acquiring another reference.
+using ClientInit = int (*)(void*, void*, const String8&);
+static int initializeClient(ClientInit original, ClientApi api, void* client,
+                            void* provider, const String8& tags) {
+    const auto previous = connectingTarget;
+    connectingTarget = targetApi(client, api);
+    const int result = original(client, provider, tags);
+    connectingTarget = previous;
+    return result;
+}
+
+extern "C" int initializeCamera1(void* client, void* provider, const String8& tags) asm(CAMERA1_INIT);
+int initializeCamera1(void* client, void* provider, const String8& tags) {
+    static const auto original = next<ClientInit>(CAMERA1_INIT);
+    return initializeClient(original, ClientApi::Camera1, client, provider, tags);
+}
+
+extern "C" int initializeCamera2(void* client, void* provider, const String8& tags) asm(CAMERA2_INIT);
+int initializeCamera2(void* client, void* provider, const String8& tags) {
+    static const auto original = next<ClientInit>(CAMERA2_INIT);
+    return initializeClient(original, ClientApi::Camera2, client, provider, tags);
+}
+
+extern "C" int initializeDevice(void* device) asm(DEVICE_INIT);
+int initializeDevice(void* device) {
+    static const auto original = next<decltype(&initializeDevice)>(DEVICE_INIT);
+    const int result = original(device);
+    if (result == 0 && connectingTarget != ClientApi::None) {
+        std::lock_guard lock(trackingLock);
+        devices.insert_or_assign(device, connectingTarget);
+    }
+    return result;
+}
+
+extern "C" void destroyDevice(void* device, const void* vtt) asm(DEVICE_DTOR);
+void destroyDevice(void* device, const void* vtt) {
+    static const auto original = next<decltype(&destroyDevice)>(DEVICE_DTOR);
+    {
+        std::lock_guard lock(trackingLock);
+        devices.erase(device);
+    }
+    // The base destructor uses the caller's virtual table table for virtual bases.
+    original(device, vtt);
+}
+
+extern "C" int createOutputStreams(void* device, const void* surfaces, bool deferred,
+        uint32_t width, uint32_t height, int format, int dataSpace, int rotation, int* id,
+        const String8& physicalId, const void* pixelModes, void* surfaceIds, int setId,
+        bool shared, bool multiResolution, uint64_t usage, int64_t dynamicRange, int64_t useCase,
+        int timestampBase, int mirrorMode, int colorSpace, bool readoutTimestamp) asm(DEVICE_CREATE);
+int createOutputStreams(void* device, const void* surfaces, bool deferred,
+        uint32_t width, uint32_t height, int format, int dataSpace, int rotation, int* id,
+        const String8& physicalId, const void* pixelModes, void* surfaceIds, int setId,
+        bool shared, bool multiResolution, uint64_t usage, int64_t dynamicRange, int64_t useCase,
+        int timestampBase, int mirrorMode, int colorSpace, bool readoutTimestamp) {
+    static const auto original = next<decltype(&createOutputStreams)>(DEVICE_CREATE);
+    ClientApi api = ClientApi::None;
+    {
+        std::lock_guard lock(trackingLock);
+        const auto owner = devices.find(device);
+        if (owner != devices.end()) api = owner->second;
+    }
+    const auto previous = creatingStream;
+    creatingStream = {device, api};
+    const int result = original(device, surfaces, deferred, width, height, format, dataSpace, rotation,
+            id, physicalId, pixelModes, surfaceIds, setId, shared, multiResolution, usage,
+            dynamicRange, useCase, timestampBase, mirrorMode, colorSpace, readoutTimestamp);
+    creatingStream = previous;
+    return result;
 }
 
 extern "C" void constructStream(void* self, const void* vtt, int id, int type, uint32_t width,
         uint32_t height, size_t maxSize, int format, int dataSpace, int rotation,
-        const void* physicalId, const void* pixelModes, int setId, bool multiResolution,
+        const String8& physicalId, const void* pixelModes, int setId, bool multiResolution,
         long dynamicRange, long useCase, bool monitor, int timestampBase, int mirrorMode)
     asm(STREAM_CTOR);
 void constructStream(void* self, const void* vtt, int id, int type, uint32_t width,
         uint32_t height, size_t maxSize, int format, int dataSpace, int rotation,
-        const void* physicalId, const void* pixelModes, int setId, bool multiResolution,
+        const String8& physicalId, const void* pixelModes, int setId, bool multiResolution,
         long dynamicRange, long useCase, bool monitor, int timestampBase, int mirrorMode) {
     static const auto original = next<decltype(&constructStream)>(STREAM_CTOR);
     original(self, vtt, id, type, width, height, maxSize, format, dataSpace, rotation, physicalId,
              pixelModes, setId, multiResolution, dynamicRange, useCase, monitor,
              timestampBase, mirrorMode);
-    std::lock_guard lock(streamsLock);
-    streams.erase(self);
-    if (creatingTargetStream && type == 0) {
-        streams.emplace(self, StreamInfo{id, width, height, format, dataSpace, maxSize, 0});
-        __android_log_print(ANDROID_LOG_INFO, kTag, "Track camera stream id=%d %ux%u fmt=%d",
-                            id, width, height, format);
-    }
+    const auto [device, api] = creatingStream;
+    if (api == ClientApi::None || type != 0) return;
+    std::optional<RawCalibration> raw;
+    static const auto getId = next<const String8& (*)(const void*)>(kGetId);
+    const auto& cameraId = physicalId.empty() ? getId(device) : physicalId;
+    if (format == HAL_PIXEL_FORMAT_RAW16) raw = rawCalibration(device, physicalId);
+    std::lock_guard lock(trackingLock);
+    streams.insert_or_assign(self, StreamInfo{id, width, height, format, dataSpace, maxSize, 0, api, raw});
+    __android_log_print(ANDROID_LOG_INFO, kTag, "Track API%d camera=%s stream=%d %ux%u fmt=%d cfa=%d",
+                        static_cast<int>(api), cameraId.c_str(), id, width, height, format,
+                        raw ? raw->cfa : -1);
 }
 
 extern "C" void destroyStream(void* self, const void* vtt) asm(STREAM_DTOR);
 void destroyStream(void* self, const void* vtt) {
     static const auto original = next<decltype(&destroyStream)>(STREAM_DTOR);
     {
-        std::lock_guard lock(streamsLock);
+        std::lock_guard lock(trackingLock);
         streams.erase(self);
     }
     original(self, vtt);
@@ -199,7 +310,7 @@ int returnOutput(void* self, const StreamBuffer& buffer, int64_t timestamp,
     if (output && buffer.stream != nullptr && buffer.handle != nullptr && *buffer.handle != nullptr &&
             buffer.status == 0 && timestamp > 0) {
         {
-            std::lock_guard lock(streamsLock);
+            std::lock_guard lock(trackingLock);
             const auto stream = streams.find(findStream(buffer.stream));
             if (stream != streams.end()) {
                 info = stream->second;
@@ -208,17 +319,19 @@ int returnOutput(void* self, const StreamBuffer& buffer, int64_t timestamp,
             }
         }
         if (known) {
-            // K50 declares private ISP tuning buffers as YV12. Leave this format and
-            // any unrecognized formats on the original output path.
+            // Camera1's callback processor can create explicit YV12/NV21 streams.
+            // Camera2 on K50 also labels proprietary ISP tuning as YV12.
             const bool probeActive = enabled();
             bool rendered = false;
             if (probeActive && waitReleaseFence(buffer.releaseFence)) {
                 if (info.format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED ||
-                        info.format == HAL_PIXEL_FORMAT_YCbCr_420_888) {
+                        info.format == HAL_PIXEL_FORMAT_YCbCr_420_888 ||
+                        (info.api == ClientApi::Camera1 && (info.format == HAL_PIXEL_FORMAT_YV12 ||
+                        info.format == HAL_PIXEL_FORMAT_YCrCb_420_SP))) {
                     rendered = drawYuv(*buffer.handle, frameAt(timestamp));
                 }
-                if (info.format == HAL_PIXEL_FORMAT_RAW16) {
-                    rendered = drawRaw(*buffer.handle, info.width, info.height, frameAt(timestamp));
+                if (info.raw) {
+                    rendered = drawRaw(*buffer.handle, info.width, info.height, *info.raw, frameAt(timestamp));
                 }
                 if (info.format == HAL_PIXEL_FORMAT_BLOB &&
                         (info.dataSpace == HAL_DATASPACE_JFIF || info.dataSpace == HAL_DATASPACE_V0_JFIF)) {

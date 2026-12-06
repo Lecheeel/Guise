@@ -24,12 +24,6 @@ constexpr std::array<std::array<uint8_t, 3>, 8> kRgbBars{{
     {255, 0, 255}, {255, 0, 0}, {0, 0, 255}, {0, 0, 0},
 }};
 
-struct RawCalibration {
-    uint8_t cfa = 3;
-    int32_t white = 1023;
-    std::array<int32_t, 4> black{64, 64, 64, 64};
-};
-
 class FrameSampler {
 public:
     FrameSampler(FrameView frame, uint32_t width, uint32_t height)
@@ -154,9 +148,9 @@ bool drawYuv(buffer_handle_t handle, FrameView frame) {
     return mapper.unlock(handle) == 0;
 }
 
-bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height, FrameView frame) {
+bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height,
+             const RawCalibration& calibration, FrameView frame) {
     if (width == 0 || height == 0 || width > 8192 || height > 8192) return false;
-    const RawCalibration calibration;
     auto& mapper = GraphicBufferMapper::get();
     void* pixels = nullptr;
     int32_t pixelBytes = -1;
