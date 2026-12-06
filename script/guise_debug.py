@@ -15,14 +15,15 @@ from pathlib import Path
 AUTHORITY = "io.github.lecheeel.guise.debug.api"
 APP_ACTIONS = ("apps.launch", "apps.restart", "apps.stop", "apps.details", "apps.clear-data")
 PACKAGE_METHODS = ("apps.get", "profiles.get", "profiles.put", "profiles.clear", "profiles.retry", "settings.effective",
-                   "scope.request", "camera.target", *APP_ACTIONS)
+                   "scope.request", "camera.target", "camera.request-scope", "camera.release-scope", *APP_ACTIONS)
 LIST_METHODS = ("apps.list", "profiles.list", "profiles.options", "scope.list")
 SETTINGS_METHODS = ("settings.get", "settings.profile.put", "settings.scope.put", "device.get", "device.put", "device.scopes")
 RELOAD_PID_METHODS = ("reload.request", "reload.inspect")
 RELOAD_METHODS = ("reload.targets", *RELOAD_PID_METHODS)
 REPLAY_METHODS = ("replay.get", "replay.start", "replay.stop")
 CAMERA_MEDIA_METHODS = ("camera.image", "camera.video")
-CAMERA_METHODS = ("camera.get", "camera.start", "camera.stop", "camera.pattern", "camera.clear-target", *CAMERA_MEDIA_METHODS)
+CAMERA_METHODS = ("camera.get", "camera.start", "camera.stop", "camera.pattern", "camera.clear-target", "camera.outputs",
+                  *CAMERA_MEDIA_METHODS)
 
 
 def find_adb():

@@ -79,7 +79,7 @@ object FrameworkClient {
             !after.matches(packageName) &&
             before.effectiveProfile(packageName).isAvailable &&
             (result == ProfileApplyStatus.SAVED || result == ProfileApplyStatus.HOT_RELOADED) &&
-            after.cameraFor(packageName) == null
+            after.cameraFor(packageName) == null && store.cameraPreviewTarget != packageName
         ) {
             // A process already in memory needs to retire its hooks before scope is removed.
             runCatching { service.removeScope(listOf(packageName)) }
@@ -106,6 +106,13 @@ object FrameworkClient {
         if (service == null || pending == null) return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
         applyRunningProfiles(store, service, packageManager, pending)
     }
+
+    internal suspend fun syncCameraSelection(store: ModuleStore.Hooker, packageManager: PackageManager) =
+        profileMutation.withLock {
+            val service = ModuleStatus.service ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+            val pending = synchronize(store, service) ?: return@withLock ProfileApplyStatus.WAITING_FOR_FRAMEWORK
+            applyRunningProfiles(store, service, packageManager, pending)
+        }
 
     internal suspend fun setVirtualCamera(
         store: ModuleStore.Hooker,
@@ -279,6 +286,21 @@ object FrameworkClient {
         activityLog.recordReloads(listOf(result.detail()), appsAwaitingRetry = 0)
         return result
     }
+
+    internal suspend fun inspectCameraOutputs(packageName: String, packageManager: PackageManager): List<FrameworkReloadDetail> =
+        profileMutation.withLock {
+            val service = ModuleStatus.service ?: return@withLock emptyList()
+            if (packageName !in service.scope) return@withLock emptyList()
+            val uid = packageManager.getPackageUid(packageName, 0)
+            val targets = service.runningTargets.filter {
+                shouldReloadApp(it.processName, it.uid, setOf(packageName)) { uid }
+            }
+            coroutineScope {
+                targets.map { target ->
+                    async { requestFrameworkReload(service, target, timeoutMillis = 7_000, inspectInstallation = true).detail() }
+                }.awaitAll()
+            }
+        }
 
     fun refreshScope() {
         val service = ModuleStatus.service ?: return

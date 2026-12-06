@@ -3,8 +3,10 @@ package io.github.lecheeel.guise
 import android.os.IBinder
 import android.os.Parcel
 import android.os.Process
+import io.github.lecheeel.guise.hook.diagnostics.CameraOutputReport
 import io.github.lecheeel.guise.hook.diagnostics.HookInstallationReply
 import io.github.lecheeel.guise.hook.diagnostics.HookInstallationReport
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -33,11 +35,22 @@ class HookInstallationReplyTest {
         assertEquals(HookInstallationReport(4, 2, 1), reply.report)
     }
 
-    private fun send(receiver: IBinder, parts: IntArray): Boolean {
+    @Test
+    fun receivesOutputReportFromExpectedProcess() {
+        val output = CameraOutputReport(1, 0, 10, null, 17, 600, null, null, false, false)
+        val report = HookInstallationReply(Process.myUid(), Process.myPid())
+        val header = intArrayOf(2, 10, 0, 0)
+        assertFalse(send(report, header, "{"))
+        assertTrue(send(report, header, Json.encodeToString(output)))
+        assertEquals(HookInstallationReport(10, 0, 0, output), report.report)
+    }
+
+    private fun send(receiver: IBinder, parts: IntArray, additional: String? = null): Boolean {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         return try {
             parts.forEach(data::writeInt)
+            additional?.let(data::writeString)
             receiver.transact(IBinder.FIRST_CALL_TRANSACTION, data, reply, 0)
         } finally {
             reply.recycle()

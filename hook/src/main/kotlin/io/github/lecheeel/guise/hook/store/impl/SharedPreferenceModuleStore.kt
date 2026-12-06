@@ -28,6 +28,7 @@ object SharedPreferenceModuleStore {
     private const val DEVICE_REVISION = "@device_revision"
     private const val APP_REPLAY = "@app_replay"
     private const val APP_CAMERA = "@app_camera"
+    private const val APP_CAMERA_PREVIEW = "@app_camera_preview"
     private const val RELOAD_GENERATION = "app_reload_generation"
     private const val RELOAD_PACKAGES = "app_reload_packages"
     private const val VIRTUAL_CAMERA = "virtual_camera"
@@ -37,12 +38,18 @@ object SharedPreferenceModuleStore {
     class Hooker(context: Context) : ModuleStore.Hooker() {
         private val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
         private val frameworkPrefs by lazy { context.getSharedPreferences(FRAMEWORK_STATE, Context.MODE_PRIVATE) }
+        private val cameraPrefs by lazy {
+            context.getSharedPreferences(VirtualCameraSession.SELECTION_PREFERENCES, Context.MODE_PRIVATE)
+        }
         private val state = MutableStateFlow(read(prefs).copy(virtualCamera = frameworkPrefs.getString(VIRTUAL_CAMERA, null)
             ?.let { Json.decodeFromString<VirtualCameraSession>(it) }))
         override val configuration = state.asStateFlow()
 
         override val configuredPackages: Set<String>
             get() = state.value.overrides.keys
+
+        override val cameraPreviewTarget: String?
+            get() = cameraPrefs.getString(VirtualCameraSession.SELECTION_TARGET, null)
 
         override fun set(profiles: HookProfiles) = updateConfiguration { configuration ->
             val packageName = requireNotNull(profiles.packageName)
@@ -94,8 +101,10 @@ object SharedPreferenceModuleStore {
             }
             var pending = pendingAppReloads()
             val previousDeviceRevision = values[DEVICE_REVISION] as? String
+            val previewTarget = cameraPreviewTarget
+            val previousPreviewTarget = values[APP_CAMERA_PREVIEW] as? String
             if (previous == current && CONFIGURATION_KEY in values && previousDeviceRevision != null &&
-                values[APP_REPLAY] is Boolean
+                values[APP_REPLAY] is Boolean && previousPreviewTarget == previewTarget
             ) {
                 return@synchronized pending
             }
@@ -103,11 +112,15 @@ object SharedPreferenceModuleStore {
             val camera = current.virtualCamera
             if (previous == null || previous.profile != current.profile ||
                 previous.scope != current.scope || previous.overrides != current.overrides ||
-                previous.virtualCamera != camera ||
+                previous.virtualCamera != camera || previousPreviewTarget != previewTarget ||
                 previous.device.active.identifierProfile() != current.device.active.identifierProfile() ||
                 (previous.environmentReplay == null) != (current.environmentReplay == null)
             ) {
-                val changed = changedApprovedAppProfiles(service.scope.toSet(), previous, current)
+                val approved = service.scope.toSet()
+                val changed = changedApprovedAppProfiles(approved, previous, current) +
+                    if (previousPreviewTarget != previewTarget) {
+                        listOfNotNull(previousPreviewTarget, previewTarget).filter { it in approved }
+                    } else emptyList()
                 if (changed.isNotEmpty()) {
                     // Journal before publishing. A process may observe this mirror even if a reload later fails.
                     pending = PendingAppReloads(pending.generation + 1, pending.packages + changed)
@@ -122,6 +135,7 @@ object SharedPreferenceModuleStore {
                 .putString(DEVICE_REVISION, deviceRevision)
                 .putBoolean(APP_REPLAY, current.environmentReplay != null)
             if (camera != null) editor.putString(APP_CAMERA, Json.encodeToString(camera))
+            if (previewTarget != null) editor.putString(APP_CAMERA_PREVIEW, previewTarget)
             check(editor.commit()) { "Could not synchronize configuration to Xposed" }
             previous?.virtualCamera?.remoteFile?.takeUnless { it == camera?.remoteFile }?.let { file ->
                 runCatching { service.deleteRemoteFile(file) }
@@ -155,7 +169,11 @@ object SharedPreferenceModuleStore {
         override fun isEnabled(packageName: String) = state.value.effectiveProfile(packageName).isAvailable
     }
 
-    internal data class AppProcessProfile(val profile: HookProfiles, val camera: VirtualCameraSession?)
+    internal data class AppProcessProfile(
+        val profile: HookProfiles,
+        val camera: VirtualCameraSession?,
+        val prepareCameraPreview: Boolean = camera != null,
+    )
 
     class Hooked(private val prefs: SharedPreferences) : ModuleStore.Hooked() {
         internal fun forPackage(packageName: String): AppProcessProfile {
@@ -169,7 +187,8 @@ object SharedPreferenceModuleStore {
             val profile = if (replayActive) HookProfiles.Empty.copy(packageName = packageName)
             else runtimeConfigurationJson.decodeFromString<AppRuntimeConfiguration>(configuration).forPackage(packageName)
             val camera = (values[APP_CAMERA] as? String)?.let { Json.decodeFromString<VirtualCameraSession>(it) }
-            return AppProcessProfile(profile, camera?.takeIf { it.packageName == packageName })
+            val activeCamera = camera?.takeIf { it.packageName == packageName }
+            return AppProcessProfile(profile, activeCamera, activeCamera != null || values[APP_CAMERA_PREVIEW] == packageName)
         }
 
         override fun get(packageName: String) = forPackage(packageName).profile
@@ -178,6 +197,9 @@ object SharedPreferenceModuleStore {
 
     internal fun configurationJson(prefs: SharedPreferences): String? =
         prefs.getString(CONFIGURATION_KEY, null)
+
+    internal fun cameraSession(prefs: SharedPreferences): VirtualCameraSession? =
+        prefs.getString(APP_CAMERA, null)?.let { Json.decodeFromString<VirtualCameraSession>(it) }
 
     internal fun deviceRevision(prefs: SharedPreferences): String? = prefs.getString(DEVICE_REVISION, null)
 

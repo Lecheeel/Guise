@@ -31,10 +31,10 @@ internal data class CameraSelection(
 )
 
 internal class VirtualCameraSettings(private val context: Context, private val store: ModuleStore.Hooker) {
-    private val prefs = context.getSharedPreferences("guise.virtual-camera", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(VirtualCameraSession.SELECTION_PREFERENCES, Context.MODE_PRIVATE)
     private val mutex = Mutex()
     private val state = MutableStateFlow(CameraSelection(
-        prefs.getString(TARGET, null), prefs.getString(MEDIA_ID, null), prefs.getString(MEDIA_NAME, null),
+        prefs.getString(VirtualCameraSession.SELECTION_TARGET, null), prefs.getString(MEDIA_ID, null), prefs.getString(MEDIA_NAME, null),
         if (prefs.getBoolean(VIDEO, false)) CameraMediaType.VIDEO else CameraMediaType.IMAGE,
     ))
     val selection = state.asStateFlow()
@@ -45,6 +45,7 @@ internal class VirtualCameraSettings(private val context: Context, private val s
             context.packageManager.getPackageUid(packageName, 0)
         }
         save(state.value.copy(packageName = packageName))
+        FrameworkClient.syncCameraSelection(store, context.packageManager)
     }
 
     suspend fun selectMedia(uri: Uri, type: CameraMediaType) = edit {
@@ -83,7 +84,14 @@ internal class VirtualCameraSettings(private val context: Context, private val s
         mutex.withLock { FrameworkClient.setVirtualCamera(store, context.packageManager, null) }
     }
 
-    private suspend fun edit(change: () -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun inspectOutputs() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val packageName = store.configuration.value.virtualCamera?.packageName ?: state.value.packageName
+            if (packageName == null) emptyList() else FrameworkClient.inspectCameraOutputs(packageName, context.packageManager)
+        }
+    }
+
+    private suspend fun edit(change: suspend () -> Unit) = withContext(Dispatchers.IO) {
         mutex.withLock {
             check(store.configuration.value.virtualCamera == null) { "Stop the virtual camera before editing it" }
             change()
@@ -97,7 +105,7 @@ internal class VirtualCameraSettings(private val context: Context, private val s
     }
 
     private fun save(next: CameraSelection) {
-        check(prefs.edit().putString(TARGET, next.packageName).putString(MEDIA_ID, next.mediaId)
+        check(prefs.edit().putString(VirtualCameraSession.SELECTION_TARGET, next.packageName).putString(MEDIA_ID, next.mediaId)
             .putString(MEDIA_NAME, next.mediaName).putBoolean(VIDEO, next.mediaType == CameraMediaType.VIDEO)
             .commit()) { "Could not save camera selection" }
         state.value = next
@@ -175,7 +183,6 @@ internal class VirtualCameraSettings(private val context: Context, private val s
     }
 
     private companion object {
-        const val TARGET = "target"
         const val MEDIA_ID = "media_id"
         const val MEDIA_NAME = "media_name"
         const val VIDEO = "video"

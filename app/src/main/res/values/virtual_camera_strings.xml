@@ -16,5 +16,21 @@
     <string name="virtual_camera_error">Could not update the virtual camera.</string>
     <string name="virtual_camera_video">Local video</string>
     <string name="virtual_camera_choose_video">Choose video</string>
-    <string name="virtual_camera_outputs">Local video loops silently. The target app still needs Android camera permission. Supports Camera2 YUV and JPEG images and Camera1 NV21 and JPEG callbacks. Direct Surface previews and recording use the device camera.</string>
+    <string name="virtual_camera_outputs">Supports standard Camera2 preview, YUV and JPEG outputs, and Camera1 NV21 and JPEG callbacks. Video loops silently. Android camera permission still applies. Recording and specialized camera streams may use the physical camera.</string>
+    <string name="virtual_camera_inspect">Check outputs (hot reload)</string>
+    <string name="virtual_camera_no_process">Open the target app and start its camera.</string>
+    <string name="virtual_camera_no_report">No output report received.</string>
+    <string name="virtual_camera_process">%1$s · PID %2$d</string>
+    <string name="virtual_camera_synthetic_preview">Virtual preview delivered</string>
+    <string name="virtual_camera_real_preview">Physical camera preview delivered</string>
+    <string name="virtual_camera_preview_waiting">Waiting for a preview frame</string>
+    <string name="virtual_camera_reopen_preview">A preview stream uses the physical camera. Reopen the camera to prepare its preview for switching.</string>
+    <string name="virtual_camera_preview_error">Preview routing encountered an error.</string>
+    <string name="virtual_camera_source_error">A virtual camera frame could not be delivered.</string>
+    <string name="virtual_camera_other_delivered">Virtual frames delivered to %1$s</string>
+    <string name="virtual_camera_analysis_output">Camera2 analysis</string>
+    <string name="virtual_camera_jpeg_output">Camera2 JPEG</string>
+    <string name="virtual_camera_legacy_preview_output">Camera1 NV21</string>
+    <string name="virtual_camera_legacy_jpeg_output">Camera1 JPEG</string>
+    <string name="virtual_camera_output_separator">", "</string>
 </resources>

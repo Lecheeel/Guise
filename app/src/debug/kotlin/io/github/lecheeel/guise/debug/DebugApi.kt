@@ -165,7 +165,7 @@ internal object DebugApi {
         "settings.effective" -> effective(request.targetPackage())
         "replay.get" -> replayState()
         "camera.get", "camera.target", "camera.image", "camera.video", "camera.pattern", "camera.start", "camera.stop",
-        "camera.clear-target" ->
+        "camera.clear-target", "camera.outputs" ->
             camera(request)
         "replay.start", "replay.stop" -> {
             val id = requireNotNull(request.recordId) { "A record ID is required" }
@@ -181,6 +181,21 @@ internal object DebugApi {
             FrameworkClient.requestScope(setOf(packageName))
             effective(packageName)
         }
+        "camera.request-scope" -> {
+            val packageName = request.targetPackage()
+            require(AppScope.supports(packageName))
+            packageManager.getPackageUid(packageName, 0)
+            FrameworkClient.requestScope(setOf(packageName))
+            effective(packageName)
+        }
+        "camera.release-scope" -> {
+            val packageName = request.targetPackage()
+            require(AppScope.supports(packageName) && store.cameraPreviewTarget != packageName &&
+                store.configuration.value.cameraFor(packageName) == null)
+            checkNotNull(ModuleStatus.service).removeScope(listOf(packageName))
+            FrameworkClient.refreshScope()
+            effective(packageName)
+        }
         "scope.list" -> ModuleStatus.service?.let { request.page(it.scope.sorted(), ::JsonPrimitive) } ?: JsonNull
         "reload.targets" -> ModuleStatus.service?.let { service ->
             buildJsonArray { service.runningTargets.sortedBy { it.pid }.forEach { add(it.toJson()) } }
@@ -192,6 +207,7 @@ internal object DebugApi {
 
     private fun camera(request: DebugRequest): JsonElement = runBlocking {
         val settings = GlobalContext.get().get<VirtualCameraSettings>()
+        if (request.method == "camera.outputs") return@runBlocking Json.encodeToJsonElement(settings.inspectOutputs())
         val apply = when (request.method) {
             "camera.target" -> { settings.selectTarget(request.targetPackage()); null }
             "camera.clear-target" -> { settings.selectTarget(null); null }

@@ -16,5 +16,21 @@
     <string name="virtual_camera_error">无法更新虚拟相机。</string>
     <string name="virtual_camera_video">本地视频</string>
     <string name="virtual_camera_choose_video">选择视频</string>
-    <string name="virtual_camera_outputs">本地视频会静音循环播放。目标应用仍需 Android 相机权限。支持 Camera2 的 YUV 和 JPEG 图像，以及 Camera1 的 NV21 和 JPEG 回调。直接输出到 Surface 的预览和录像仍使用设备相机。</string>
+    <string name="virtual_camera_outputs">支持常规 Camera2 预览、YUV 和 JPEG 输出，以及 Camera1 的 NV21 和 JPEG 回调。视频静音循环播放。目标应用仍需 Android 相机权限，录像和特殊相机流可能使用实拍。</string>
+    <string name="virtual_camera_inspect">检查输出（热重载）</string>
+    <string name="virtual_camera_no_process">请打开目标应用并启动相机。</string>
+    <string name="virtual_camera_no_report">未收到目标进程的输出报告。</string>
+    <string name="virtual_camera_process">%1$s · PID %2$d</string>
+    <string name="virtual_camera_synthetic_preview">已交付虚拟预览</string>
+    <string name="virtual_camera_real_preview">已交付实拍预览</string>
+    <string name="virtual_camera_preview_waiting">等待预览帧</string>
+    <string name="virtual_camera_reopen_preview">有预览流正在使用实拍。重新打开相机后可接入预览切换。</string>
+    <string name="virtual_camera_preview_error">预览接入出现错误。</string>
+    <string name="virtual_camera_source_error">有虚拟相机帧未能交付。</string>
+    <string name="virtual_camera_other_delivered">已交付虚拟帧：%1$s</string>
+    <string name="virtual_camera_analysis_output">Camera2 分析帧</string>
+    <string name="virtual_camera_jpeg_output">Camera2 JPEG</string>
+    <string name="virtual_camera_legacy_preview_output">Camera1 NV21</string>
+    <string name="virtual_camera_legacy_jpeg_output">Camera1 JPEG</string>
+    <string name="virtual_camera_output_separator">、</string>
 </resources>

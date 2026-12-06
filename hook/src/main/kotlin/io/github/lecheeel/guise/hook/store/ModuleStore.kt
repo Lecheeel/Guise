@@ -21,6 +21,7 @@ abstract class ModuleStore {
 
         abstract val configuration: StateFlow<ModuleConfiguration>
         abstract val configuredPackages: Set<String>
+        open val cameraPreviewTarget: String? get() = null
         abstract fun set(profiles: HookProfiles)
         abstract fun setDefaultProfile(profile: HookProfiles)
         abstract fun setAppScope(scope: AppScope)

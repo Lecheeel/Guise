@@ -21,6 +21,8 @@ data class VirtualCameraSession(
     val remoteFile: String? get() = mediaId?.let { mediaFileName(it, mediaType) }
 
     companion object {
+        const val SELECTION_PREFERENCES = "guise.virtual-camera"
+        const val SELECTION_TARGET = "target"
         private val PACKAGE_NAME = Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)*")
         private val MEDIA_ID = Regex("[a-f0-9]{32}")
         private const val DIRECTORY = "virtual-camera"

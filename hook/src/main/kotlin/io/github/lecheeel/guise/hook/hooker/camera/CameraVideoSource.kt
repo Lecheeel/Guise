@@ -1,9 +1,5 @@
 package io.github.lecheeel.guise.hook.hooker.camera
 
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.ImageFormat
-import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
@@ -11,7 +7,6 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import kotlin.math.roundToInt
 
 fun findCameraVideoTrack(extractor: MediaExtractor): Int {
     for (index in 0 until extractor.trackCount) {
@@ -33,16 +28,28 @@ private fun cameraVideoDecoder(format: MediaFormat): String? {
 internal class CameraVideoSource(
     private val open: () -> ParcelFileDescriptor,
     private val reportFailure: (Exception) -> Unit,
+    private val cache: CameraFrames.Cache,
+    inherited: Array<*>?,
 ) {
+    private class Decoded(val frame: CameraVideoFrame, val ptsUs: Long, cache: CameraFrames.Cache) {
+        val output = CameraFrames(video = frame, cache = cache)
+    }
+
     private val lock = Any()
-    @Volatile private var latest: CameraFrames? = null
+    @Volatile private var latest: Decoded? = inherited?.let {
+        val width = it[0] as Int
+        val height = it[1] as Int
+        Decoded(CameraVideoFrame(width, height, it[2] as ByteArray), it[3] as Long, cache)
+    }
     @Volatile private var lastReadMs = 0L
     @Volatile private var closed = false
     private var worker: Thread? = null
-    private var failed = false
+    @Volatile var failed = false
+        private set
 
     fun currentFrame(): CameraFrames? = synchronized(lock) {
-        if (closed || failed) return null
+        if (failed) return null
+        if (closed) return latest?.output
         lastReadMs = SystemClock.elapsedRealtime()
         if (worker == null) {
             worker = Thread(::decode, "Guise camera video").apply {
@@ -50,8 +57,10 @@ internal class CameraVideoSource(
                 start()
             }
         }
-        latest
+        latest?.output
     }
+
+    fun snapshot(): Array<Any>? = latest?.let { it.frame.snapshot(it.ptsUs) }
 
     fun close() {
         val thread = synchronized(lock) {
@@ -74,7 +83,9 @@ internal class CameraVideoSource(
                 try {
                     codec.configure(format, null, null, 0)
                     codec.start()
-                    play(extractor, codec, rotation)
+                    val resumeUs = latest?.ptsUs
+                    if (resumeUs != null) extractor.seekTo(resumeUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    play(extractor, codec, format, rotation, resumeUs)
                 } finally {
                     codec.release()
                 }
@@ -90,18 +101,21 @@ internal class CameraVideoSource(
             }
         } finally {
             synchronized(lock) {
-                latest = null
+                if (!closed) latest = null
                 worker = null
             }
         }
     }
 
-    private fun play(extractor: MediaExtractor, codec: MediaCodec, rotation: Int) {
+    private fun play(extractor: MediaExtractor, codec: MediaCodec, format: MediaFormat, rotation: Int, resumeUs: Long?) {
         val info = MediaCodec.BufferInfo()
         var inputEnded = false
         var firstPtsUs = Long.MIN_VALUE
         var startMs = 0L
         var nextFrameMs = 0L
+        var minimumPtsUs = resumeUs ?: Long.MIN_VALUE
+        var colorStandard = format.getIntegerOrDefault(MediaFormat.KEY_COLOR_STANDARD, 0)
+        var fullRange = format.getIntegerOrDefault(MediaFormat.KEY_COLOR_RANGE, 0) == MediaFormat.COLOR_RANGE_FULL
         while (inUse()) {
             if (!inputEnded) {
                 val input = codec.dequeueInputBuffer(TIMEOUT_US)
@@ -118,9 +132,16 @@ internal class CameraVideoSource(
                 }
             }
             val output = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+            if (output == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                val outputFormat = codec.outputFormat
+                colorStandard = outputFormat.getIntegerOrDefault(MediaFormat.KEY_COLOR_STANDARD, colorStandard)
+                fullRange = outputFormat.getIntegerOrDefault(
+                    MediaFormat.KEY_COLOR_RANGE, if (fullRange) MediaFormat.COLOR_RANGE_FULL else MediaFormat.COLOR_RANGE_LIMITED,
+                ) == MediaFormat.COLOR_RANGE_FULL
+            }
             if (output < 0) continue
             try {
-                if (info.size > 0) {
+                if (info.size > 0 && info.presentationTimeUs >= minimumPtsUs) {
                     if (firstPtsUs == Long.MIN_VALUE) {
                         firstPtsUs = info.presentationTimeUs
                         startMs = SystemClock.elapsedRealtime()
@@ -132,10 +153,10 @@ internal class CameraVideoSource(
                         Thread.sleep(minOf(remaining, 50))
                     }
                     if (inUse() && timeMs >= nextFrameMs) {
-                        val bitmap = checkNotNull(codec.getOutputImage(output)) { "Video decoder returned no image" }.use {
-                            cameraBitmap(it, rotation)
+                        val frame = checkNotNull(codec.getOutputImage(output)) { "Video decoder returned no image" }.use {
+                            CameraVideoFrame.from(it, rotation, colorStandard, fullRange)
                         }
-                        latest = CameraFrames(bitmap)
+                        latest = Decoded(frame, info.presentationTimeUs, cache)
                         nextFrameMs = timeMs + FRAME_INTERVAL_MS
                     }
                 }
@@ -143,7 +164,7 @@ internal class CameraVideoSource(
                 codec.releaseOutputBuffer(output, false)
             }
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
-                check(firstPtsUs != Long.MIN_VALUE) { "Camera video has no decodable frames" }
+                check(firstPtsUs != Long.MIN_VALUE || resumeUs != null) { "Camera video has no decodable frames" }
                 val delay = startMs + nextFrameMs - SystemClock.elapsedRealtime()
                 if (delay in 1..FRAME_INTERVAL_MS) Thread.sleep(delay)
                 extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
@@ -151,59 +172,19 @@ internal class CameraVideoSource(
                 inputEnded = false
                 firstPtsUs = Long.MIN_VALUE
                 nextFrameMs = 0L
+                minimumPtsUs = Long.MIN_VALUE
             }
         }
     }
 
     private fun inUse() = !closed && SystemClock.elapsedRealtime() - lastReadMs < IDLE_MS
 
-    private fun cameraBitmap(image: Image, rotation: Int): Bitmap {
-        check(image.format == ImageFormat.YUV_420_888)
-        val planes = image.planes.map(::VideoPlane)
-        val crop = image.cropRect
-        val scale = minOf(1.0, DECODED_SIDE.toDouble() / maxOf(crop.width(), crop.height()))
-        val width = (crop.width() * scale).roundToInt().coerceAtLeast(1)
-        val height = (crop.height() * scale).roundToInt().coerceAtLeast(1)
-        val swapSides = rotation == 90 || rotation == 270
-        val outputWidth = if (swapSides) height else width
-        val outputHeight = if (swapSides) width else height
-        val pixels = IntArray(width * height)
-        for (row in 0 until height) {
-            val y = crop.top + row * crop.height() / height
-            for (column in 0 until width) {
-                val x = crop.left + column * crop.width() / width
-                val luma = (planes[0].sample(x, y) - 16).coerceAtLeast(0) * 298
-                val u = planes[1].sample(x / 2, y / 2) - 128
-                val v = planes[2].sample(x / 2, y / 2) - 128
-                val outputIndex = when (rotation) {
-                    90 -> column * outputWidth + height - row - 1
-                    180 -> pixels.lastIndex - row * width - column
-                    270 -> (width - column - 1) * outputWidth + row
-                    else -> row * width + column
-                }
-                pixels[outputIndex] = Color.rgb(
-                    rgbComponent(luma + 409 * v), rgbComponent(luma - 100 * u - 208 * v), rgbComponent(luma + 516 * u),
-                )
-            }
-        }
-        return Bitmap.createBitmap(pixels, outputWidth, outputHeight, Bitmap.Config.ARGB_8888)
-    }
-
-    private fun rgbComponent(value: Int) = ((value + 128) shr 8).coerceIn(0, 255)
-
-    private class VideoPlane(plane: Image.Plane) {
-        private val buffer = plane.buffer
-        private val start = buffer.position()
-        private val rowStride = plane.rowStride
-        private val pixelStride = plane.pixelStride
-
-        fun sample(x: Int, y: Int) = buffer.get(start + y * rowStride + x * pixelStride).toInt() and 255
-    }
+    private fun MediaFormat.getIntegerOrDefault(key: String, fallback: Int): Int =
+        if (containsKey(key)) getInteger(key) else fallback
 
     private companion object {
         const val TIMEOUT_US = 5_000L
         const val FRAME_INTERVAL_MS = 60L
         const val IDLE_MS = 4_000L
-        const val DECODED_SIDE = 640
     }
 }

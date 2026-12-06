@@ -3,6 +3,7 @@ package io.github.lecheeel.guise.hook.hooker.camera
 import android.Manifest
 import android.app.AppOpsManager
 import android.content.pm.PackageManager
+import android.app.Application
 import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
 import android.hardware.Camera
@@ -13,12 +14,16 @@ import android.media.ImageReader
 import android.os.Message
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.os.SystemClock
+import android.util.LruCache
 import android.view.Surface
+import io.github.lecheeel.guise.hook.diagnostics.CameraOutputReport
 import io.github.lecheeel.guise.hook.profile.CameraMediaType
 import io.github.lecheeel.guise.hook.profile.VirtualCameraSession
 import io.github.lecheeel.guise.hook.util.HookRuntime
 import java.nio.ByteBuffer
 import java.util.WeakHashMap
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Suppress("DEPRECATION")
@@ -27,21 +32,38 @@ internal class VirtualCameraHooker(
     private val session: VirtualCameraSession?,
     private val openFile: (String) -> ParcelFileDescriptor,
     inherited: Any?,
+    private val preparePreview: Boolean,
 ) {
     private val reportedFailure = AtomicBoolean()
-    private val testPattern by lazy { CameraFrames(null) }
+    private val acceptsFrames = AtomicBoolean()
+    private val cache = CameraFrames.Cache()
+    private val testPattern by lazy { CameraFrames(cache = cache) }
     private val still by lazy {
         protect {
             val media = session?.remoteFile ?: return@protect testPattern
             openFile(media).use { fd ->
-                CameraFrames(checkNotNull(BitmapFactory.decodeFileDescriptor(fd.fileDescriptor)) { "Invalid camera image" })
+                CameraFrames(
+                    checkNotNull(BitmapFactory.decodeFileDescriptor(fd.fileDescriptor)) { "Invalid camera image" }, cache = cache,
+                )
             }
         }
     }
+    private val sourceId = session?.let { it.remoteFile ?: "pattern" }
+    private val sameSource = (inherited as? Array<*>)?.getOrNull(4) == sourceId
     private val video = session?.takeIf { it.mediaType == CameraMediaType.VIDEO }?.remoteFile?.let { media ->
-        CameraVideoSource({ openFile(media) }, ::reportFailure)
+        val previous = (inherited as? Array<*>)?.getOrNull(5) as? Array<*>
+        CameraVideoSource({ openFile(media) }, ::reportFailure, cache, previous.takeIf { sameSource })
     }
     private val acquiring = ThreadLocal<Boolean>()
+    @Volatile private var application: Application? = null
+    private val timeline = LruCache<Long, CameraFrames>(32)
+    @Suppress("UNCHECKED_CAST")
+    private val observed = (inherited as? Array<*>)?.getOrNull(3)?.takeIf { sameSource } as? ConcurrentHashMap<String, Long>
+        ?: ConcurrentHashMap()
+    private fun record(path: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - (observed[path] ?: -150L) >= 150) observed[path] = now
+    }
 
     // Only platform objects cross the API 102 module classloader boundary.
     @Suppress("UNCHECKED_CAST")
@@ -51,31 +73,69 @@ internal class VirtualCameraHooker(
     private val replacementBuffers = (inherited as? Array<*>)?.getOrNull(1) as? WeakHashMap<Image.Plane, ByteBuffer>
         ?: WeakHashMap()
     private val previewSize = WeakHashMap<Camera, IntArray>()
+    private val inheritedRoutes = (inherited as? Array<*>)?.getOrNull(2)
+    private val previewRouter = if (!preparePreview && inheritedRoutes == null) null else runCatching {
+        Camera2PreviewRouter(runtime, preparePreview, ::record, { timestamp ->
+            replacementFrame(timestamp)?.preview()
+        }, inheritedRoutes)
+    }.onFailure {
+        if (preparePreview) runtime.warn("Camera preview routing unavailable", it)
+    }.getOrNull()
 
-    val reloadState: Array<Any> get() = arrayOf(outputs, replacementBuffers)
+    val reloadState: Array<Any?> get() =
+        arrayOf(outputs, replacementBuffers, previewRouter?.reloadState, observed, sourceId, video?.snapshot())
 
-    fun stopVideo() {
+    fun outputReport(): CameraOutputReport? {
+        if (!preparePreview && session == null && previewRouter?.hasRoutes() != true) return null
+        val now = SystemClock.elapsedRealtime()
+        val previews = synchronized(outputs) { outputs.values.flatten().distinct() }
+            .filter { previewRouter?.hasRoute(it) == true || previewRouter?.isDirectPreview(it) == true }
+        val routed = previews.count { previewRouter?.hasRoute(it) == true }
+        fun age(path: String) = observed[path]?.let { (now - it).coerceAtLeast(0L) }
+        return CameraOutputReport(
+            routed, previews.size - routed, age("preview_synthetic"), age("preview_live"), age("yuv_synthetic"),
+            age("jpeg_synthetic"), age("nv21_synthetic"), age("camera1_jpeg_synthetic"),
+            age("source_error") != null, previewRouter == null || age("preview_error") != null,
+        )
+    }
+
+    fun prepareForReload(next: VirtualCameraSession?) {
+        if (next != session) {
+            acceptsFrames.set(false)
+            previewRouter?.clearCallbacks()
+        }
         video?.close()
     }
 
     fun install() {
-        runtime.after(CAMERA_DEVICE, "configureStreamsChecked") { configured, chain ->
-            val device = chain.thisObject as? CameraDevice
-            if (configured == true && device != null) {
-                val surfaces = (chain.args.getOrNull(1) as? List<*>).orEmpty()
-                    .filterIsInstance<OutputConfiguration>().flatMap { it.surfaces }.toSet()
-                synchronized(outputs) { outputs[device] = surfaces }
+        if (previewRouter != null) {
+            previewRouter.install { device, surfaces ->
+                synchronized(outputs) {
+                    if (surfaces == null) outputs.remove(device) else outputs[device] = surfaces
+                }
             }
-            configured
-        }
-        runtime.after(CAMERA_DEVICE, "close") { result, chain ->
-            synchronized(outputs) { outputs.remove(chain.thisObject as? CameraDevice) }
-            result
+        } else {
+            runtime.after(CAMERA_DEVICE, "configureStreamsChecked") { configured, chain ->
+                val device = chain.thisObject as? CameraDevice
+                if (configured == true && device != null) {
+                    val surfaces = (chain.args.getOrNull(1) as? List<*>).orEmpty()
+                        .filterIsInstance<OutputConfiguration>().flatMap { it.surfaces }.toSet()
+                    synchronized(outputs) { outputs[device] = surfaces }
+                }
+                configured
+            }
+            runtime.after(CAMERA_DEVICE, "close") { result, chain ->
+                synchronized(outputs) { outputs.remove(chain.thisObject as? CameraDevice) }
+                result
+            }
         }
         runtime.after(SURFACE_PLANE, "getBuffer") { original, chain ->
             synchronized(replacementBuffers) { replacementBuffers[chain.thisObject as? Image.Plane] } ?: original
         }
-        if (session == null) return
+        if (session == null) {
+            previewRouter?.attachCallbacks()
+            return
+        }
 
         runtime.methods(ImageReader::class.java.name, "acquireNextImage", "acquireLatestImage").forEach { method ->
             runtime.around(method) { chain ->
@@ -92,24 +152,33 @@ internal class VirtualCameraHooker(
                 }
             }
         }
-        installCamera1()
+        try {
+            installCamera1()
+        } finally {
+            acceptsFrames.set(true)
+            previewRouter?.attachCallbacks()
+        }
     }
 
     private fun replaceImage(reader: ImageReader, image: Image) {
         if (image.format != ImageFormat.YUV_420_888 && image.format != ImageFormat.JPEG) return
         val surface = reader.surface
-        if (!synchronized(outputs) { outputs.values.any { surface in it } } || !cameraAllowed()) return
-        val frames = frames() ?: return
+        if (!synchronized(outputs) { outputs.values.any { surface in it } }) return
+        val frames = replacementFrame(image.timestamp) ?: return
         val planes = image.planes
         val replacements = when (image.format) {
             ImageFormat.YUV_420_888 -> frames.yuvPlanes(image.width, image.height, planes)
             ImageFormat.JPEG -> frames.jpeg(image.width, image.height)?.let(::listOf)
             else -> null
-        } ?: return
-        if (planes.size != replacements.size) return
+        }
+        if (replacements == null || planes.size != replacements.size) {
+            record("source_error")
+            return
+        }
         synchronized(replacementBuffers) {
             planes.forEachIndexed { index, plane -> replacementBuffers[plane] = replacements[index] }
         }
+        record(if (image.format == ImageFormat.JPEG) "jpeg_synthetic" else "yuv_synthetic")
     }
 
     private fun installCamera1() {
@@ -130,8 +199,7 @@ internal class VirtualCameraHooker(
     private fun replaceCallback(camera: Camera, message: Message) {
         if (message.what != CAMERA_MSG_PREVIEW_FRAME && message.what != CAMERA_MSG_COMPRESSED_IMAGE) return
         val data = message.obj as? ByteArray ?: return
-        if (!cameraAllowed()) return
-        val frames = frames() ?: return
+        val frames = replacementFrame() ?: return
         if (message.what == CAMERA_MSG_PREVIEW_FRAME) {
             val size = synchronized(previewSize) {
                 previewSize.getOrPut(camera) {
@@ -142,24 +210,36 @@ internal class VirtualCameraHooker(
             }
             if (size[2] != ImageFormat.NV21) return
             val replacement = frames.nv21(size[0], size[1]) ?: return
-            if (data.size >= replacement.size) replacement.copyInto(data)
+            if (data.size >= replacement.size) {
+                replacement.copyInto(data)
+                record("nv21_synthetic")
+            }
         } else {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
             val jpeg = frames.jpeg(bounds.outWidth, bounds.outHeight) ?: return
             message.obj = ByteArray(jpeg.remaining()).also { jpeg.get(it) }
+            record("camera1_jpeg_synthetic")
         }
     }
 
     private fun cameraAllowed(): Boolean {
-        val application = runtime.currentApplication() ?: return false
+        val application = application ?: runtime.currentApplication()?.also { application = it } ?: return false
         if (application.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return false
         val appOps = application.getSystemService(AppOpsManager::class.java) ?: return false
         val mode = appOps.checkOpNoThrow(AppOpsManager.OPSTR_CAMERA, Process.myUid(), application.packageName)
         return mode == AppOpsManager.MODE_ALLOWED || mode == AppOpsManager.MODE_DEFAULT
     }
 
-    private fun frames() = video?.let { it.currentFrame() ?: testPattern } ?: still
+    private fun replacementFrame(timestamp: Long = 0): CameraFrames? {
+        if (!acceptsFrames.get() || !cameraAllowed()) return null
+        val video = video ?: return still
+        if (video.failed) return null
+        if (timestamp <= 0L) return video.currentFrame() ?: testPattern
+        return synchronized(timeline) {
+            timeline[timestamp] ?: (video.currentFrame() ?: testPattern).also { timeline.put(timestamp, it) }
+        }
+    }
 
     private inline fun <T> protect(operation: () -> T): T? = runCatching(operation).getOrElse { error ->
         reportFailure(error)
@@ -167,6 +247,7 @@ internal class VirtualCameraHooker(
     }
 
     private fun reportFailure(error: Throwable) {
+        record("source_error")
         if (reportedFailure.compareAndSet(false, true)) runtime.warn("Virtual camera output was unavailable", error)
     }
 

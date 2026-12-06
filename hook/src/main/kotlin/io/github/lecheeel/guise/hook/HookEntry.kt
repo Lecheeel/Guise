@@ -180,7 +180,9 @@ class HookEntry : XposedModule() {
             return
         }
         runCatching {
-            VirtualCameraHooker(runtime, configuration.camera, ::openRemoteFile, inheritedCameraState)
+            VirtualCameraHooker(
+                runtime, configuration.camera, ::openRemoteFile, inheritedCameraState, configuration.prepareCameraPreview,
+            )
                 .also { virtualCamera = it }.install()
         }.onFailure { runtime.warn("Cannot install virtual camera hooks", it) }
         val profiles = configuration.profile
@@ -227,7 +229,12 @@ class HookEntry : XposedModule() {
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
         if (profileSource?.stopForReload() == false) return false
-        virtualCamera?.stopVideo()
+        virtualCamera?.let { camera ->
+            val nextSession = runCatching {
+                SharedPreferenceModuleStore.cameraSession(getRemotePreferences(SharedPreferenceModuleStore.NAME))
+            }.getOrNull()
+            camera.prepareForReload(nextSession)
+        }
         val bluetoothStates = HashMap<String, String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             bluetoothHookers.forEach { (packageName, hooker) ->
@@ -253,7 +260,7 @@ class HookEntry : XposedModule() {
         } finally {
             installationAudit = null
             if (receiver != null && audit != null) {
-                val report = audit.finish()
+                val report = audit.finish().copy(camera = runCatching { virtualCamera?.outputReport() }.getOrNull())
                 runCatching { HookInstallationReply.send(receiver, report) }
                     .onFailure { log(Log.WARN, "GuiseHook", "Cannot send the Hook installation report", it) }
             }

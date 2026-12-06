@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
+import io.github.lecheeel.guise.client.FrameworkReloadDetail
 import io.github.lecheeel.guise.data.camera.VirtualCameraSettings
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
@@ -62,6 +63,7 @@ internal fun VirtualCameraRoute() {
     val showMessage = LocalShowMessage.current
     var busy by remember { mutableStateOf(false) }
     var choosingTarget by rememberSaveable { mutableStateOf(false) }
+    var outputs by remember(session, target) { mutableStateOf<List<FrameworkReloadDetail>?>(null) }
 
     fun runAction(action: suspend () -> Unit) {
         if (busy) return
@@ -161,7 +163,57 @@ internal fun VirtualCameraRoute() {
                 ) { Text(stringResource(R.string.virtual_camera_start)) }
             }
             if (service == null) Text(stringResource(R.string.framework_unavailable), style = MaterialTheme.typography.bodyMedium)
+            if (service != null && (session?.packageName ?: target) in approved.orEmpty()) {
+                OutlinedButton(enabled = !busy, onClick = { runAction { outputs = settings.inspectOutputs() } }) {
+                    Text(stringResource(R.string.virtual_camera_inspect))
+                }
+                outputs?.let { CameraOutputStatus(it) }
+            }
             Text(stringResource(R.string.virtual_camera_outputs), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun CameraOutputStatus(outputs: List<FrameworkReloadDetail>) {
+    if (outputs.isEmpty()) {
+        Text(stringResource(R.string.virtual_camera_no_process), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    SettingGroup {
+        outputs.forEachIndexed { index, output ->
+            if (index > 0) SettingDivider()
+            val report = output.installation?.camera
+            ListItem(
+                supportingContent = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (report == null) {
+                            Text(stringResource(R.string.virtual_camera_no_report))
+                        } else {
+                            val previewStatus = when {
+                                report.routedPreview > 0 && report.previewAgeMs != null -> R.string.virtual_camera_synthetic_preview
+                                report.routedPreview > 0 && report.realPreviewAgeMs != null -> R.string.virtual_camera_real_preview
+                                else -> R.string.virtual_camera_preview_waiting
+                            }
+                            Text(stringResource(previewStatus))
+                            if (report.unroutedPreview > 0) Text(stringResource(R.string.virtual_camera_reopen_preview))
+                            if (report.previewError) Text(stringResource(R.string.virtual_camera_preview_error))
+                            if (report.sourceError) Text(stringResource(R.string.virtual_camera_source_error))
+                            val delivered = listOf(
+                                report.analysisAgeMs to R.string.virtual_camera_analysis_output,
+                                report.jpegAgeMs to R.string.virtual_camera_jpeg_output,
+                                report.camera1PreviewAgeMs to R.string.virtual_camera_legacy_preview_output,
+                                report.camera1JpegAgeMs to R.string.virtual_camera_legacy_jpeg_output,
+                            ).filter { it.first != null }.map { (_, label) -> stringResource(label) }
+                            if (delivered.isNotEmpty()) {
+                                Text(stringResource(R.string.virtual_camera_other_delivered, delivered.joinToString(
+                                    separator = stringResource(R.string.virtual_camera_output_separator),
+                                )))
+                            }
+                        }
+                    }
+                },
+            ) { Text(stringResource(R.string.virtual_camera_process, output.processName, output.pid)) }
         }
     }
 }

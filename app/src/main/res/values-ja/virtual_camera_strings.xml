@@ -16,5 +16,21 @@
     <string name="virtual_camera_error">仮想カメラを更新できませんでした。</string>
     <string name="virtual_camera_video">ローカル動画</string>
     <string name="virtual_camera_choose_video">動画を選択</string>
-    <string name="virtual_camera_outputs">ローカル動画は音声なしで繰り返し再生されます。対象アプリには Android のカメラ権限が必要です。Camera2 の YUV と JPEG 画像、Camera1 の NV21 と JPEG コールバックに対応します。Surface に直接出力するプレビューと動画撮影ではデバイスのカメラを使用します。</string>
+    <string name="virtual_camera_outputs">標準的な Camera2 のプレビュー、YUV、JPEG 出力と、Camera1 の NV21、JPEG コールバックに対応します。動画は無音で繰り返し再生されます。対象アプリにはカメラ権限が必要です。動画撮影や特殊なストリームには実機カメラが使われることがあります。</string>
+    <string name="virtual_camera_inspect">出力を確認（ホットリロード）</string>
+    <string name="virtual_camera_no_process">対象アプリを開き、カメラを起動してください。</string>
+    <string name="virtual_camera_no_report">出力レポートを受信できませんでした。</string>
+    <string name="virtual_camera_process">%1$s · PID %2$d</string>
+    <string name="virtual_camera_synthetic_preview">仮想プレビューを出力済み</string>
+    <string name="virtual_camera_real_preview">実機カメラのプレビューを出力済み</string>
+    <string name="virtual_camera_preview_waiting">プレビューフレームを待機中</string>
+    <string name="virtual_camera_reopen_preview">実機カメラを使用するプレビューがあります。カメラを開き直すとプレビューの切り替えを準備できます。</string>
+    <string name="virtual_camera_preview_error">プレビューの接続中にエラーが発生しました。</string>
+    <string name="virtual_camera_source_error">出力できなかった仮想カメラフレームがあります。</string>
+    <string name="virtual_camera_other_delivered">仮想フレームの出力先：%1$s</string>
+    <string name="virtual_camera_analysis_output">Camera2 解析フレーム</string>
+    <string name="virtual_camera_jpeg_output">Camera2 JPEG</string>
+    <string name="virtual_camera_legacy_preview_output">Camera1 NV21</string>
+    <string name="virtual_camera_legacy_jpeg_output">Camera1 JPEG</string>
+    <string name="virtual_camera_output_separator">、</string>
 </resources>
