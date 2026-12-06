@@ -22,7 +22,7 @@ internal class Camera2PreviewRouter(
     private val frame: (Long) -> Pair<Bitmap, Boolean>?,
     inherited: Any?,
 ) {
-    private class StreamConfiguration(val device: CameraDevice, val canRoute: Boolean) {
+    private class StreamConfiguration(val device: CameraDevice, val mode: Int, val canRoute: Boolean) {
         val added = HashMap<Surface, Array<Any>>()
     }
 
@@ -40,6 +40,9 @@ internal class Camera2PreviewRouter(
     private val utils = checkNotNull(runtime.findClass("android.hardware.camera2.utils.SurfaceUtils"))
     private val isPreview = utils.getDeclaredMethod("isSurfaceForPreview", Surface::class.java)
     private val getFormat = utils.getDeclaredMethod("getSurfaceFormat", Surface::class.java)
+    private val getUsage = utils.getDeclaredMethod("getSurfaceUsage", Surface::class.java)
+    private val getSize = utils.getDeclaredMethod("getSurfaceSize", Surface::class.java)
+    private val isEncoder = utils.getDeclaredMethod("isSurfaceForHwVideoEncoder", Surface::class.java)
 
     val reloadState: Any get() = routes
 
@@ -47,7 +50,8 @@ internal class Camera2PreviewRouter(
         runtime.methods(CAMERA_DEVICE, "configureStreamsChecked").forEach { method ->
             runtime.around(method) { chain ->
                 val device = chain.thisObject as? CameraDevice ?: return@around chain.proceed()
-                val session = StreamConfiguration(device, enabled && chain.args[0] == null && chain.args[2] == 0)
+                val mode = chain.args.getOrNull(2) as? Int ?: -1
+                val session = StreamConfiguration(device, mode, enabled && chain.args[0] == null)
                 val previous = configuring.get()
                 configuring.set(session)
                 try {
@@ -93,7 +97,7 @@ internal class Camera2PreviewRouter(
             runtime.around(method) { chain ->
                 val device = chain.thisObject as? CameraDevice ?: return@around chain.proceed()
                 val previous = configuring.get()
-                configuring.set(StreamConfiguration(device, false))
+                configuring.set(StreamConfiguration(device, -1, false))
                 try {
                     chain.proceed()
                 } finally {
@@ -157,10 +161,32 @@ internal class Camera2PreviewRouter(
         val surface = config.surface ?: return null
         val existing = session.added[surface] ?: synchronized(routes) { routes[session.device]?.get(surface) }
         if (existing != null) return substitute(config, surface, existing[0] as Surface)
-        if (!session.canRoute || !isDirectPreview(surface) || config.surfaces.size != 1 ||
-            config.surfaceGroupId != OutputConfiguration.SURFACE_GROUP_ID_NONE ||
+        val preview = isDirectPreview(surface)
+        runtime.debug(
+            "Camera output mode=${session.mode} format=${runCatching { getFormat.invoke(null, surface) }.getOrNull()} " +
+                "usage=0x${runCatching { getUsage.invoke(null, surface) }.getOrNull()?.let { (it as Number).toLong().toString(16) }} " +
+                "size=${runCatching { getSize.invoke(null, surface) }.getOrNull()} preview=$preview " +
+                "encoder=${runCatching { isEncoder.invoke(null, surface) }.getOrNull()} " +
+                "shared=${isShared.getBoolean(config)} profile=${if (Build.VERSION.SDK_INT >= 33) config.dynamicRangeProfile else -1L}",
+        )
+        if (!session.canRoute || session.mode == CONSTRAINED_HIGH_SPEED_MODE) {
+            runtime.debug("Camera preview skipped because the session operating mode is ${session.mode}")
+            return null
+        }
+        if (!preview) {
+            runtime.debug("Camera preview skipped because the Surface is not a direct preview")
+            return null
+        }
+        if (config.surfaces.size != 1 || config.surfaceGroupId != OutputConfiguration.SURFACE_GROUP_ID_NONE ||
             isShared.getBoolean(config) || (Build.VERSION.SDK_INT >= 33 && config.dynamicRangeProfile != 1L)
-        ) return null
+        ) {
+            runtime.debug(
+                "Camera preview skipped because the output configuration is shared or has a non-default profile " +
+                    "surfaces=${config.surfaces.size} group=${config.surfaceGroupId} shared=${isShared.getBoolean(config)} " +
+                    "dynamic=${if (Build.VERSION.SDK_INT >= 33) config.dynamicRangeProfile else -1L}",
+            )
+            return null
+        }
         val size = configuredSize.get(config) as Size
         val source = AtomicReference<Function<Long, Pair<Bitmap, Boolean>?>?>()
         val output = AtomicReference<Consumer<String>?>()
@@ -207,5 +233,6 @@ internal class Camera2PreviewRouter(
     private companion object {
         const val CAMERA_DEVICE = "android.hardware.camera2.impl.CameraDeviceImpl"
         const val DEVICE_USER = "android.hardware.camera2.impl.ICameraDeviceUserWrapper"
+        const val CONSTRAINED_HIGH_SPEED_MODE = 1
     }
 }

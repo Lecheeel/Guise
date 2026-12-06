@@ -55,25 +55,25 @@ Based on [Guise](https://github.com/Houvven/Guise) by [@Lortunate](https://githu
 
 [Lortunate](https://github.com/Lortunate)
 
-<!-- ## A note
+<!-- ## 留言
 
 > Lortunate:
 >>
->> It's probably been over a year since the first version of this app came out. I forget the exact date and can't be bothered to look it up.
+>> 这个软件从第一个版本发布到现在应该有一年多了，具体哪天发布的我已经忘记了，也懒得去看。
 >>
->> I remember downloading Honor of Kings one night and finding out there was no 120 FPS toggle for the device I was using. I wanted to change the model it saw, but the last free versions of App Variables and App Spoofing no longer worked on my device. I looked into Project Origin, but I was still a college student and 50 yuan for a lifetime membership felt steep. So I built a similar app myself over winter break. Once classes started again, I stopped updating it. Why did I update it recently? It's a little hard to explain… I'm about to graduate. I focused on Java back-end development at school, and I still haven't been able to find a job. I had planned to add some paid features in this update. As you can see, the latest alpha removed the built-in device catalog. I was thinking of charging for that while keeping the basics free and open source. I've thought a lot about it over the past few days. I made this app to be free, and I want to stay true to that. It's a simple app with very little technical complexity. Any first-year computer science student could make something like it.
+>> 只记得在某天晚上下载了王者荣耀发现其并没有开发我当时使用的设备的120帧开关，于是我想要去改机型，当时应用变量和应用伪装最后一个免费版本在我的设备上已经无法使用。我去了解了源计划，但是那个时候我还是大学生，50块钱的永久会员对于那时候的我有点肉疼，于是我便趁着寒假自己开发了一个类似的软件，后面开学后就一直没有更新。至于为什么最近更新了，有点难评…… 我马上毕业了，我在学校主修的方向是Java后端开发，但是无奈一直找不到工作。其实这次更新是想加入一些付费内容，可以看到最新的alpha版本移除了内置的机型库，我其实是想从这方面收费的，基础功能免费且继续开源。这几天也想了很多，这个APP诞生的初衷就是为了免费，我并不想违背我的初衷，而且这个APP并没有什么技术含量，属于非常简单的，任何一个计算机专业的大一学生可以做出来一个类似的。
 >>
->> I've said a lot and I'm still not sure what I've said. Here's the point. I've decided to stop updating this app. Anyone who's interested can take over development. Thanks for your support all this time.
+>> 说了这么多也不知道说了说什么，还是说说重点吧，这个APP我已经决定停更,感兴趣的可以接手继续开发。感谢这段时间大家的支持。
 
 ---
 
-That got me thinking, and I'd like to say a few words about where things stand.
+有感而发，我也想说几句现状。
 
-I won't name particular shopping apps, Quick Apps, or mini programs. Today's apps try every way they can to use nearby network devices, how long you touch the screen, and your phone model to fingerprint you. They rank people by region and even by how much they think your phone is worth. Has there ever been a day without ads on older people's phones? They open an app and the screen fills with pop-ups pushing downloads and fake buttons. At the scene of a crash, ads and redirects can get in the way of an emergency call and cost precious rescue time. Why are there shake-to-trigger actions on our phones that we can't turn off? Why are intrusive ads turned off by default in Beijing?
+我不点名某些购物软件、快应用、小程序，现在的软件想方设法通过附近网络设备，触摸时长，手机型号，当作一个人的指纹。通过地区甚至通过给你的手机估价，区分三六九等，大爷大妈手机里的广告，有一天停过吗 老人打开软件，满屏弹窗诱导下载，虚假按钮。车祸现场打急救电话被广告和跳转挡住，耽误黄金抢救时间。为什么我们的手机就没有关不掉的摇一摇，为什么北京地区默认关闭了流氓广告？
 
-Don't the Chinese Communist Party authorities say every day that they put people first? Older people are hounded by ads, we're ranked by our profiles, and when lives are on the line nobody knows what to do. Everyone passes the buck and nobody takes responsibility? How many backroom deals are there? Who approves these things, who regulates them, and who is accountable? If you can't even see the problem, you're blind to it. Who watches the regulators? Where can people go to hold them accountable? They say they stand with the people while making people suffer for capital. Isn't that revisionism that betrays the people's interests?
+中共当局不是天天说以人民为中心吗？老人被广告围猎，我们被画像分等，人命当头不知所措，推来推去最后竟然也没一人担责？有多少py交易？到底是谁审批谁监管谁担责？连问题都看不见 就是失明。谁来监督监管者？人民该去哪里追责？嘴上讲人民，实际上让人民替资本受罪，这难道不是背离人民立场的修正主义？
 
-On our own phones, we should have the right to control our own information and change our fingerprints, device information, and characteristics. We should have the right to reject surveillance and manipulation and to hold companies and regulators accountable. I'm just a student, and some apps and mini programs bother me every day too. I'll keep maintaining this app. I've added few features, it isn't especially technical, and it may not even help you turn off those ads. I'm now testing whether changing the user profile can turn off ads and give people another option. I might release a separate project based on that work. It would still be Guise at heart. Of course, you can use this software for whatever you originally wanted to do and adjust your device profile as you like.
+我们自己的手机理应我们有权操作自己的信息，修改自己的指纹，设备信息与特征，有权拒绝监视和操纵，有权要求企业和监管者负责。我只是个学生，每天也被某些应用和小程序骚扰。我会继续维护这个软件，虽然我也没加太多功能，也没有太多技术含量，甚至不能帮你关闭这些广告，但我现在正在测试能否通过修改用户画像的方式关闭广告，能让大家多一个选择，也许会单独发布一个衍生项目，这个项目会依然是一个纯粹的Guise。当然，你可以按照自己的初衷使用这个软件，自由的调整自己的设备画像。
 
 --- -->
 
