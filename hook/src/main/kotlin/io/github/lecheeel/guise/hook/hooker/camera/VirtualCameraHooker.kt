@@ -109,11 +109,16 @@ internal class VirtualCameraHooker(
 
     fun install() {
         if (previewRouter != null) {
-            previewRouter.install { device, surfaces ->
-                synchronized(outputs) {
-                    if (surfaces == null) outputs.remove(device) else outputs[device] = surfaces
-                }
-            }
+            previewRouter.install(
+                onConfigured = { device, surfaces ->
+                    synchronized(outputs) {
+                        if (surfaces == null) outputs.remove(device) else outputs[device] = surfaces
+                    }
+                },
+                onFinalized = { device, surfaces ->
+                    synchronized(outputs) { outputs[device] = outputs[device].orEmpty() + surfaces }
+                },
+            )
         } else {
             runtime.after(CAMERA_DEVICE, "configureStreamsChecked") { configured, chain ->
                 val device = chain.thisObject as? CameraDevice
@@ -154,6 +159,7 @@ internal class VirtualCameraHooker(
         }
         try {
             installCamera1()
+            installVendorJpeg()
         } finally {
             acceptsFrames.set(true)
             previewRouter?.attachCallbacks()
@@ -179,6 +185,28 @@ internal class VirtualCameraHooker(
             planes.forEachIndexed { index, plane -> replacementBuffers[plane] = replacements[index] }
         }
         record(if (image.format == ImageFormat.JPEG) "jpeg_synthetic" else "yuv_synthetic")
+    }
+
+    private fun installVendorJpeg() {
+        if (runtime.packageName != "com.android.camera") return
+        val type = runtime.findClass("com.xiaomi.camera.core.ParallelTaskData") ?: return
+        val timestamp = type.methods.firstOrNull { it.name == "getTimestamp" && it.parameterCount == 0 } ?: return
+        val fillJpeg = runtime.methods(type.name, "fillJpegData").firstOrNull {
+            it.parameterTypes.contentEquals(arrayOf(ByteArray::class.java, Int::class.javaPrimitiveType))
+        } ?: return
+        runtime.before(fillJpeg) { chain ->
+            val bytes = chain.args.firstOrNull() as? ByteArray ?: return@before null
+            // MIUI's primary JPEG arrives here after its ISP reprocessor.
+            if (chain.args.getOrNull(1) != 0) return@before null
+            val replacement = protect {
+                val captureTimestamp = timestamp.invoke(chain.thisObject) as? Long ?: return@protect null
+                if (captureTimestamp <= 0) return@protect null
+                val frames = replacementFrame(captureTimestamp) ?: return@protect null
+                replaceJpeg(bytes, frames)
+            } ?: return@before null
+            record("jpeg_synthetic")
+            arrayOf(replacement, 0)
+        }
     }
 
     private fun installCamera1() {
@@ -215,12 +243,17 @@ internal class VirtualCameraHooker(
                 record("nv21_synthetic")
             }
         } else {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
-            val jpeg = frames.jpeg(bounds.outWidth, bounds.outHeight) ?: return
-            message.obj = ByteArray(jpeg.remaining()).also { jpeg.get(it) }
+            message.obj = replaceJpeg(data, frames) ?: return
             record("camera1_jpeg_synthetic")
         }
+    }
+
+    private fun replaceJpeg(data: ByteArray, frames: CameraFrames): ByteArray? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+        if (bounds.outMimeType != "image/jpeg") return null
+        val jpeg = frames.jpeg(bounds.outWidth, bounds.outHeight) ?: return null
+        return ByteArray(jpeg.remaining()).also { jpeg.get(it) }
     }
 
     private fun cameraAllowed(): Boolean {

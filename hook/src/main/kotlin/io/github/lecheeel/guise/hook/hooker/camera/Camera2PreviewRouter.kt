@@ -22,14 +22,18 @@ internal class Camera2PreviewRouter(
     private val frame: (Long) -> Pair<Bitmap, Boolean>?,
     inherited: Any?,
 ) {
-    private class StreamConfiguration(val device: CameraDevice, val mode: Int, val canRoute: Boolean) {
+    private class StreamConfiguration(val device: CameraDevice, val routeMode: Int?) {
         val added = HashMap<Surface, Array<Any>>()
     }
 
     // A live stream keeps its EGL worker until the stream closes. Each worker reads only
     // platform-typed callback slots, which are replaced on module reload.
     @Suppress("UNCHECKED_CAST")
-    private val routes = inherited as? WeakHashMap<CameraDevice, Map<Surface, Array<Any>>> ?: WeakHashMap()
+    private val routes = ((inherited as? Array<*>)?.getOrNull(0) ?: inherited)
+        as? WeakHashMap<CameraDevice, Map<Surface, Array<Any>>> ?: WeakHashMap()
+    @Suppress("UNCHECKED_CAST")
+    private val previewSessions = (inherited as? Array<*>)?.getOrNull(1) as? WeakHashMap<CameraDevice, Int>
+        ?: WeakHashMap()
     private val configuring = ThreadLocal<StreamConfiguration>()
     private val wrapper = runtime.findClass(DEVICE_USER)
     private val configType = OutputConfiguration::class.java
@@ -40,25 +44,33 @@ internal class Camera2PreviewRouter(
     private val utils = checkNotNull(runtime.findClass("android.hardware.camera2.utils.SurfaceUtils"))
     private val isPreview = utils.getDeclaredMethod("isSurfaceForPreview", Surface::class.java)
     private val getFormat = utils.getDeclaredMethod("getSurfaceFormat", Surface::class.java)
-    private val getUsage = utils.getDeclaredMethod("getSurfaceUsage", Surface::class.java)
-    private val getSize = utils.getDeclaredMethod("getSurfaceSize", Surface::class.java)
-    private val isEncoder = utils.getDeclaredMethod("isSurfaceForHwVideoEncoder", Surface::class.java)
+    private val surfaceType = configType.getDeclaredField("mSurfaceType").apply { isAccessible = true }
 
-    val reloadState: Any get() = routes
+    val reloadState: Any get() = arrayOf(routes, previewSessions)
 
-    fun install(onConfigured: (CameraDevice, Set<Surface>?) -> Unit) {
+    fun install(onConfigured: (CameraDevice, Set<Surface>?) -> Unit, onFinalized: (CameraDevice, Set<Surface>) -> Unit) {
         runtime.methods(CAMERA_DEVICE, "configureStreamsChecked").forEach { method ->
             runtime.around(method) { chain ->
                 val device = chain.thisObject as? CameraDevice ?: return@around chain.proceed()
-                val mode = chain.args.getOrNull(2) as? Int ?: -1
-                val session = StreamConfiguration(device, mode, enabled && chain.args[0] == null)
+                val mode = chain.args.getOrNull(2) as? Int
+                val routeMode = mode?.takeIf {
+                    chain.args[0] == null && (it == NORMAL_MODE || it >= VENDOR_MODE_START)
+                }
+                val session = StreamConfiguration(device, routeMode.takeIf { enabled })
                 val previous = configuring.get()
                 configuring.set(session)
                 try {
                     val result = chain.proceed()
                     if (result == true) {
-                        val surfaces = (chain.args[1] as? List<*>).orEmpty()
-                            .filterIsInstance<OutputConfiguration>().flatMap { it.surfaces }.toSet()
+                        val configs = (chain.args[1] as? List<*>).orEmpty().filterIsInstance<OutputConfiguration>()
+                        val surfaces = configs.flatMap { it.surfaces }.toSet()
+                        synchronized(previewSessions) {
+                            if (routeMode == null || configs.isEmpty()) {
+                                previewSessions.remove(device)
+                            } else {
+                                previewSessions[device] = routeMode
+                            }
+                        }
                         val retired = synchronized(routes) {
                             val old = routes[device].orEmpty()
                             val current = old.filterKeys { it in surfaces } + session.added
@@ -79,6 +91,7 @@ internal class Camera2PreviewRouter(
         runtime.after(CAMERA_DEVICE, "close") { result, chain ->
             val device = chain.thisObject as? CameraDevice
             if (device != null) {
+                synchronized(previewSessions) { previewSessions.remove(device) }
                 synchronized(routes) { routes.remove(device) }?.values?.forEach(::close)
                 onConfigured(device, null)
             }
@@ -92,12 +105,46 @@ internal class Camera2PreviewRouter(
                 redirect(session, config)?.let { arrayOf(it) }
             }
         }
+        runtime.methods(CAMERA_DEVICE, "finalizeOutputConfigs").forEach { method ->
+            runtime.around(method) { chain ->
+                val device = chain.thisObject as? CameraDevice ?: return@around chain.proceed()
+                val routeMode = synchronized(previewSessions) { previewSessions[device] }
+                val session = StreamConfiguration(device, routeMode.takeIf { enabled })
+                val previous = configuring.get()
+                configuring.set(session)
+                try {
+                    val result = chain.proceed()
+                    val configs = (chain.args.firstOrNull() as? List<*>).orEmpty().filterIsInstance<OutputConfiguration>()
+                    onFinalized(device, configs.flatMap { it.surfaces }.toSet())
+                    result
+                } finally {
+                    if (previous != null) configuring.set(previous) else configuring.remove()
+                }
+            }
+        }
+        runtime.methods(DEVICE_USER, "finalizeOutputConfigurations").forEach { method ->
+            runtime.around(method) { chain ->
+                val session = configuring.get() ?: return@around chain.proceed()
+                val config = chain.args.getOrNull(1) as? OutputConfiguration ?: return@around chain.proceed()
+                val surface = config.surface ?: return@around chain.proceed()
+                val replacement = redirect(session, config) ?: return@around chain.proceed()
+                try {
+                    val result = chain.proceed(arrayOf(chain.args[0], replacement))
+                    session.added.remove(surface)?.let { route ->
+                        synchronized(routes) { routes[session.device] = routes[session.device].orEmpty() + (surface to route) }
+                    }
+                    result
+                } finally {
+                    session.added.remove(surface)?.let(::close)
+                }
+            }
+        }
         installBatchConfiguration()
         runtime.methods(CAMERA_DEVICE, "updateOutputConfiguration", "updateOutputConfigurations").forEach { method ->
             runtime.around(method) { chain ->
                 val device = chain.thisObject as? CameraDevice ?: return@around chain.proceed()
                 val previous = configuring.get()
-                configuring.set(StreamConfiguration(device, -1, false))
+                configuring.set(StreamConfiguration(device, null))
                 try {
                     chain.proceed()
                 } finally {
@@ -161,32 +208,14 @@ internal class Camera2PreviewRouter(
         val surface = config.surface ?: return null
         val existing = session.added[surface] ?: synchronized(routes) { routes[session.device]?.get(surface) }
         if (existing != null) return substitute(config, surface, existing[0] as Surface)
-        val preview = isDirectPreview(surface)
-        runtime.debug(
-            "Camera output mode=${session.mode} format=${runCatching { getFormat.invoke(null, surface) }.getOrNull()} " +
-                "usage=0x${runCatching { getUsage.invoke(null, surface) }.getOrNull()?.let { (it as Number).toLong().toString(16) }} " +
-                "size=${runCatching { getSize.invoke(null, surface) }.getOrNull()} preview=$preview " +
-                "encoder=${runCatching { isEncoder.invoke(null, surface) }.getOrNull()} " +
-                "shared=${isShared.getBoolean(config)} profile=${if (Build.VERSION.SDK_INT >= 33) config.dynamicRangeProfile else -1L}",
-        )
-        if (!session.canRoute || session.mode == CONSTRAINED_HIGH_SPEED_MODE) {
-            runtime.debug("Camera preview skipped because the session operating mode is ${session.mode}")
-            return null
-        }
-        if (!preview) {
-            runtime.debug("Camera preview skipped because the Surface is not a direct preview")
-            return null
-        }
-        if (config.surfaces.size != 1 || config.surfaceGroupId != OutputConfiguration.SURFACE_GROUP_ID_NONE ||
+        // A deferred stream carries the declared consumer type even if the vendor
+        // rewrites the bound Surface's format or usage during configuration.
+        val mode = session.routeMode ?: return null
+        val deferredPreview = surfaceType.getInt(config) in SURFACE_VIEW..SURFACE_TEXTURE
+        if ((!deferredPreview && (mode != NORMAL_MODE || !isDirectPreview(surface))) ||
+            config.surfaces.size != 1 || config.surfaceGroupId != OutputConfiguration.SURFACE_GROUP_ID_NONE ||
             isShared.getBoolean(config) || (Build.VERSION.SDK_INT >= 33 && config.dynamicRangeProfile != 1L)
-        ) {
-            runtime.debug(
-                "Camera preview skipped because the output configuration is shared or has a non-default profile " +
-                    "surfaces=${config.surfaces.size} group=${config.surfaceGroupId} shared=${isShared.getBoolean(config)} " +
-                    "dynamic=${if (Build.VERSION.SDK_INT >= 33) config.dynamicRangeProfile else -1L}",
-            )
-            return null
-        }
+        ) return null
         val size = configuredSize.get(config) as Size
         val source = AtomicReference<Function<Long, Pair<Bitmap, Boolean>?>?>()
         val output = AtomicReference<Consumer<String>?>()
@@ -233,6 +262,9 @@ internal class Camera2PreviewRouter(
     private companion object {
         const val CAMERA_DEVICE = "android.hardware.camera2.impl.CameraDeviceImpl"
         const val DEVICE_USER = "android.hardware.camera2.impl.ICameraDeviceUserWrapper"
-        const val CONSTRAINED_HIGH_SPEED_MODE = 1
+        const val NORMAL_MODE = 0
+        const val VENDOR_MODE_START = 0x8000
+        const val SURFACE_VIEW = 0
+        const val SURFACE_TEXTURE = 1
     }
 }
