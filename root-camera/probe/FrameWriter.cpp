@@ -25,7 +25,55 @@ struct RawCalibration {
     std::array<int32_t, 4> black{64, 64, 64, 64};
 };
 
-bool drawBars(buffer_handle_t handle) {
+class FrameSampler {
+public:
+    FrameSampler(FrameView frame, uint32_t width, uint32_t height)
+        : frame_(frame), columns_(width, -1), rows_(height, -1) {
+        const bool useWidth = width * frame.height <= height * frame.width;
+        const uint32_t fittedWidth = useWidth ? width : height * frame.width / frame.height;
+        const uint32_t fittedHeight = useWidth ? width * frame.height / frame.width : height;
+        if (fittedWidth == 0 || fittedHeight == 0) return;
+        const uint32_t left = (width - fittedWidth) / 2;
+        const uint32_t top = (height - fittedHeight) / 2;
+        for (uint32_t i = 0; i < fittedWidth; ++i) columns_[left + i] = i * frame.width / fittedWidth;
+        for (uint32_t i = 0; i < fittedHeight; ++i) rows_[top + i] = i * frame.height / fittedHeight;
+    }
+
+    const uint8_t* at(size_t column, size_t row) const {
+        static constexpr uint8_t black[4]{};
+        const int32_t x = columns_[column];
+        const int32_t y = rows_[row];
+        if (x < 0 || y < 0) return black;
+        return frame_.rgba + 4 * (static_cast<size_t>(y) * frame_.width + x);
+    }
+
+private:
+    FrameView frame_;
+    std::vector<int32_t> columns_;
+    std::vector<int32_t> rows_;
+};
+
+void writeSourceYuv(const FrameSampler& source, size_t width, size_t height,
+                    const android_ycbcr& planes) {
+    for (size_t row = 0; row < height; ++row) {
+        auto* y = static_cast<uint8_t*>(planes.y) + row * planes.ystride;
+        for (size_t col = 0; col < width; ++col) {
+            const uint8_t* rgb = source.at(col, row);
+            y[col] = ((66 * rgb[0] + 129 * rgb[1] + 25 * rgb[2] + 128) >> 8) + 16;
+        }
+    }
+    for (size_t row = 0; row < height / 2; ++row) {
+        auto* cb = static_cast<uint8_t*>(planes.cb) + row * planes.cstride;
+        auto* cr = static_cast<uint8_t*>(planes.cr) + row * planes.cstride;
+        for (size_t col = 0; col < width / 2; ++col) {
+            const uint8_t* rgb = source.at(col * 2, row * 2);
+            cb[col * planes.chroma_step] = ((-38 * rgb[0] - 74 * rgb[1] + 112 * rgb[2] + 128) >> 8) + 128;
+            cr[col * planes.chroma_step] = ((112 * rgb[0] - 94 * rgb[1] - 18 * rgb[2] + 128) >> 8) + 128;
+        }
+    }
+}
+
+bool drawYuv(buffer_handle_t handle, FrameView frame) {
     auto& mapper = GraphicBufferMapper::get();
     uint64_t width = 0;
     uint64_t height = 0;
@@ -46,6 +94,10 @@ bool drawBars(buffer_handle_t handle) {
             planes.cstride < (width / 2) * planes.chroma_step) {
         mapper.unlock(handle);
         return false;
+    }
+    if (frame.rgba != nullptr) {
+        writeSourceYuv(FrameSampler(frame, width, height), width, height, planes);
+        return mapper.unlock(handle) == 0;
     }
     constexpr std::array<uint8_t, 8> y{235, 210, 170, 145, 106, 81, 41, 16};
     constexpr std::array<uint8_t, 8> cb{128, 16, 166, 54, 202, 90, 240, 128};
@@ -70,7 +122,7 @@ bool drawBars(buffer_handle_t handle) {
     return mapper.unlock(handle) == 0;
 }
 
-bool drawRawBars(buffer_handle_t handle, uint32_t width, uint32_t height) {
+bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height, FrameView frame) {
     if (width == 0 || height == 0 || width > 8192 || height > 8192) return false;
     const RawCalibration calibration;
     auto& mapper = GraphicBufferMapper::get();
@@ -98,6 +150,19 @@ bool drawRawBars(buffer_handle_t handle, uint32_t width, uint32_t height) {
         return false;
     }
     const auto& pattern = order[calibration.cfa];
+    if (frame.rgba != nullptr) {
+        const FrameSampler source(frame, width, height);
+        for (uint32_t row = 0; row < height; ++row) {
+            auto* out = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(pixels) + row * rowBytes);
+            for (uint32_t col = 0; col < width; ++col) {
+                const size_t position = ((row & 1) << 1) | (col & 1);
+                const int color = source.at(col, row)[pattern[position]];
+                const int black = calibration.black[position];
+                out[col] = static_cast<uint16_t>(black + color * (calibration.white - black) / 255);
+            }
+        }
+        return mapper.unlock(handle) == 0;
+    }
     std::array<std::vector<uint16_t>, 2> rows{std::vector<uint16_t>(width),
                                                std::vector<uint16_t>(width)};
     for (uint32_t row = 0; row < rows.size(); ++row) {

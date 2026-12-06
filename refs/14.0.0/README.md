@@ -13,3 +13,5 @@ AOSP 基线为 `android-14.0.0_r1`。核验日期为 2026-12-06。
 K50 的 MediaTek ROM 使用 HIDL Camera Provider 2.6 `internal/0`，枚举的相机设备为 HAL 3.6。MIUI 相机的拍照模式以厂商模式 36869 创建延迟预览，再绑定一个 SurfaceTexture。拍照时该模式同时请求 RAW16 和一条标为 YV12 的厂商 ISP 调参流。常规分析读帧和厂商 ISP 重处理 JPEG 走各自的输出路径。
 
 K50 已实测通过 VINTF 注册独立 HIDL Provider，并在关闭 Guise 的应用侧相机会话后，通过 HAL 3.7 `ICameraInjectionSession.configureInjectionStreams` 向原厂相机交付合成色条。MIUI 的 ISP 重处理还需要原厂调参缓冲区。若在 CameraService 交付输出时替换图像，必须保留调参流和原厂捕获元数据。[HidlCamera3Device.cpp](https://android.googlesource.com/platform/frameworks/av/+/refs/tags/android-14.0.0_r1/services/camera/libcameraservice/device3/hidl/HidlCamera3Device.cpp)
+
+K50 的 CameraService 输出验证保留原厂 HAL、调参流和捕获元数据，在 `returnBufferCheckedLocked` 写入目标应用的图像缓冲区。已验证实际保存的 JPEG、1080p 录像及同进程内的实拍恢复。[验证程序](../../root-camera/README.md)

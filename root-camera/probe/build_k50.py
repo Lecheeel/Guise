@@ -128,6 +128,7 @@ def main():
         tool(bins / "clang++"), *target, "-std=c++17", "-shared", "-fPIC",
         "-fno-rtti", "-fno-exceptions", "-nostdlib++", "-include", str(abi_header),
         *includes, str(SOURCE / "CameraOutputProbe.cpp"), str(SOURCE / "FrameWriter.cpp"),
+        str(SOURCE / "FrameSource.cpp"),
         "-Wl,-z,defs", "-Wl,--allow-shlib-undefined", "-ldl",
         *[str(libs / name) for name in PLATFORM_LIBRARIES],
         "-o", str(output / "libguise_camera_diag.so"),
@@ -136,6 +137,9 @@ def main():
         tool(bins / "clang"), *target, str(SOURCE / "Launcher.c"), "-ldl",
         "-o", str(output / "camera-service-probe-launcher"),
     ], check=True)
+    (output / "run-k50.sh").write_text(
+        (SOURCE / "run-k50.sh").read_text(encoding="utf-8"), encoding="utf-8", newline="\n"
+    )
 
 
 if __name__ == "__main__":

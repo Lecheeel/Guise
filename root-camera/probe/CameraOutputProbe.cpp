@@ -29,8 +29,9 @@ namespace {
 using android::String16;
 using android::binder::Status;
 using android::hardware::camera2::params::OutputConfiguration;
-using guise::camera::probe::drawBars;
-using guise::camera::probe::drawRawBars;
+using guise::camera::probe::drawRaw;
+using guise::camera::probe::drawYuv;
+using guise::camera::probe::frameAt;
 
 constexpr const char* kTag = "GuiseRootCamProbe";
 constexpr char16_t kPackage[] = u"com.android.camera";
@@ -181,10 +182,10 @@ int returnOutput(void* self, const StreamBuffer& buffer, int64_t timestamp,
             if (probeActive && waitReleaseFence(buffer.releaseFence)) {
                 if (info.format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED ||
                         info.format == HAL_PIXEL_FORMAT_YCbCr_420_888) {
-                    rendered = drawBars(*buffer.handle);
+                    rendered = drawYuv(*buffer.handle, frameAt(timestamp));
                 }
                 if (info.format == HAL_PIXEL_FORMAT_RAW16) {
-                    rendered = drawRawBars(*buffer.handle, info.width, info.height);
+                    rendered = drawRaw(*buffer.handle, info.width, info.height, frameAt(timestamp));
                 }
             }
             if (info.completed < 3) {
