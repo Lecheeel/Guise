@@ -18,6 +18,20 @@ using android::GraphicBufferMapper;
 using android::Rect;
 
 constexpr uint32_t kWriteOften = GRALLOC_USAGE_SW_WRITE_OFTEN;
+
+static FrameRotation sensorRotation(FrameView frame, uint32_t width, uint32_t height,
+                                    int sensorOrientation) {
+    // Imported portrait pixels are upright. A landscape sensor buffer must
+    // counter the rotation that the camera consumer applies in portrait mode.
+    if (frame.height <= frame.width || height >= width) return FrameRotation::None;
+    switch (sensorOrientation) {
+        case 90: return FrameRotation::CounterClockwise;
+        case 180: return FrameRotation::HalfTurn;
+        case 270: return FrameRotation::Clockwise;
+        default: return FrameRotation::None;
+    }
+}
+
 void writeSourceYuv(const FrameSampler& source, bool nv21, size_t width, size_t height,
                     const android_ycbcr& planes) {
     for (size_t row = 0; row < height; ++row) {
@@ -48,7 +62,7 @@ void writeSourceYuv(const FrameSampler& source, bool nv21, size_t width, size_t 
     }
 }
 
-bool drawYuv(buffer_handle_t handle, FrameView frame) {
+bool drawYuv(buffer_handle_t handle, FrameView frame, int sensorOrientation) {
     auto& mapper = GraphicBufferMapper::get();
     uint64_t width = 0;
     uint64_t height = 0;
@@ -71,7 +85,8 @@ bool drawYuv(buffer_handle_t handle, FrameView frame) {
         return false;
     }
     if (frame.data != nullptr) {
-        writeSourceYuv(FrameSampler(frame, width, height), frame.nv21, width, height, planes);
+        const FrameSampler source(frame, width, height, sensorRotation(frame, width, height, sensorOrientation));
+        writeSourceYuv(source, frame.nv21, width, height, planes);
         return mapper.unlock(handle) == 0;
     }
     constexpr std::array<uint8_t, 8> y{235, 210, 170, 145, 106, 81, 41, 16};
@@ -98,7 +113,7 @@ bool drawYuv(buffer_handle_t handle, FrameView frame) {
 }
 
 bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height,
-             const RawCalibration& calibration, FrameView frame) {
+             const RawCalibration& calibration, FrameView frame, int sensorOrientation) {
     if (width == 0 || height == 0 || width > 8192 || height > 8192) return false;
     auto& mapper = GraphicBufferMapper::get();
     void* pixels = nullptr;
@@ -126,7 +141,7 @@ bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height,
     }
     const auto& pattern = order[calibration.cfa];
     if (frame.data != nullptr) {
-        const FrameSampler source(frame, width, height);
+        const FrameSampler source(frame, width, height, sensorRotation(frame, width, height, sensorOrientation));
         for (uint32_t row = 0; row < height; ++row) {
             auto* out = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(pixels) + row * rowBytes);
             for (uint32_t col = 0; col < width; ++col) {

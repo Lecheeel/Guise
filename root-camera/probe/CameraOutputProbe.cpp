@@ -69,6 +69,7 @@ struct StreamInfo {
     size_t maxSize;
     uint32_t completed;
     ClientApi api;
+    int sensorOrientation;
     std::optional<RawCalibration> raw;
 };
 
@@ -147,18 +148,29 @@ ClientApi targetApi(const void* client, ClientApi api) {
     return matchesTarget(getPackage(client), client) ? api : ClientApi::None;
 }
 
-std::optional<RawCalibration> rawCalibration(const void* device, const String8& physicalId) {
+const void* cameraInfo(const void* device, const String8& physicalId) {
     static const auto getId = next<const String8& (*)(const void*)>(kGetId);
     static const auto getInfo = next<const void* (*)(const void*)>(kDeviceInfo);
     static const auto getPhysicalInfo = next<const void* (*)(const void*, const String8&)>(kPhysicalInfo);
-    static const auto find = next<camera_metadata_ro_entry_t (*)(const void*, uint32_t)>(kFindMetadata);
     const void* logical = getInfo(device);
-    const void* metadata = logical;
     if (!physicalId.empty() && physicalId != getId(device)) {
-        metadata = getPhysicalInfo(device, physicalId);
+        const void* metadata = getPhysicalInfo(device, physicalId);
         // The platform returns logical metadata when an explicit physical ID is unknown.
-        if (metadata == logical) return std::nullopt;
+        return metadata == logical ? nullptr : metadata;
     }
+    return logical;
+}
+
+int sensorOrientation(const void* metadata) {
+    if (metadata == nullptr) return 0;
+    static const auto find = next<camera_metadata_ro_entry_t (*)(const void*, uint32_t)>(kFindMetadata);
+    const auto orientation = find(metadata, ANDROID_SENSOR_ORIENTATION);
+    return orientation.count == 1 && orientation.type == TYPE_INT32 ? orientation.data.i32[0] : 0;
+}
+
+std::optional<RawCalibration> rawCalibration(const void* metadata) {
+    if (metadata == nullptr) return std::nullopt;
+    static const auto find = next<camera_metadata_ro_entry_t (*)(const void*, uint32_t)>(kFindMetadata);
     const auto cfa = find(metadata, ANDROID_SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
     const auto white = find(metadata, ANDROID_SENSOR_INFO_WHITE_LEVEL);
     const auto black = find(metadata, ANDROID_SENSOR_BLACK_LEVEL_PATTERN);
@@ -284,12 +296,14 @@ void constructStream(void* self, const void* vtt, int id, int type, uint32_t wid
     std::optional<RawCalibration> raw;
     static const auto getId = next<const String8& (*)(const void*)>(kGetId);
     const auto& cameraId = physicalId.empty() ? getId(device) : physicalId;
-    if (format == HAL_PIXEL_FORMAT_RAW16) raw = rawCalibration(device, physicalId);
+    const void* metadata = cameraInfo(device, physicalId);
+    const int orientation = sensorOrientation(metadata);
+    if (format == HAL_PIXEL_FORMAT_RAW16) raw = rawCalibration(metadata);
     std::lock_guard lock(trackingLock);
-    streams.insert_or_assign(self, StreamInfo{id, width, height, format, dataSpace, maxSize, 0, api, raw});
-    __android_log_print(ANDROID_LOG_INFO, kTag, "Track API%d camera=%s stream=%d %ux%u fmt=%d cfa=%d",
+    streams.insert_or_assign(self, StreamInfo{id, width, height, format, dataSpace, maxSize, 0, api, orientation, raw});
+    __android_log_print(ANDROID_LOG_INFO, kTag, "Track API%d camera=%s stream=%d %ux%u fmt=%d cfa=%d orientation=%d",
                         static_cast<int>(api), cameraId.c_str(), id, width, height, format,
-                        raw ? raw->cfa : -1);
+                        raw ? raw->cfa : -1, orientation);
 }
 
 extern "C" void destroyStream(void* self, const void* vtt) asm(STREAM_DTOR);
@@ -333,11 +347,12 @@ int returnOutput(void* self, const StreamBuffer& buffer, int64_t timestamp,
                         info.format == HAL_PIXEL_FORMAT_YCbCr_420_888 ||
                         (info.api == ClientApi::Camera1 && (info.format == HAL_PIXEL_FORMAT_YV12 ||
                         info.format == HAL_PIXEL_FORMAT_YCrCb_420_SP))) {
-                    rendered = drawYuv(*buffer.handle, frameAt(timestamp));
+                    rendered = drawYuv(*buffer.handle, frameAt(timestamp), info.sensorOrientation);
                 }
                 if (info.raw) {
                     const auto frame = frameAt(timestamp);
-                    rendered = drawRaw(*buffer.handle, info.width, info.height, *info.raw, frame);
+                    rendered = drawRaw(*buffer.handle, info.width, info.height, *info.raw, frame,
+                                       info.sensorOrientation);
                     if (info.completed <= 8 && frame.publishedNs > 0) {
                         __android_log_print(ANDROID_LOG_INFO, kTag,
                                 "RAW capture=%lld source=%lld rendered=%d",

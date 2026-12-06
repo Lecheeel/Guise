@@ -295,8 +295,12 @@ bool replaceJpeg(const JpegOutput& output) {
         if (width == 0 || height == 0) continue;
         FrameRotation rotation = FrameRotation::None;
         const bool front = output.shot.camera == 1;
-        if (height > width) rotation = front ? FrameRotation::CounterClockwise : FrameRotation::Clockwise;
-        const auto jpeg = encodeJpeg(output.shot.frame, width, height, rotation, front);
+        const auto& frame = output.shot.frame;
+        // A portrait ISP JPEG is already in display coordinates.
+        if (height > width && frame.height <= frame.width) {
+            rotation = front ? FrameRotation::CounterClockwise : FrameRotation::Clockwise;
+        }
+        const auto jpeg = encodeJpeg(frame, width, height, rotation, front);
         if (jpeg.empty() || jpeg.size() > footer) return false;
         std::memcpy(bytes, jpeg.data(), jpeg.size());
         const auto length = static_cast<uint32_t>(jpeg.size());

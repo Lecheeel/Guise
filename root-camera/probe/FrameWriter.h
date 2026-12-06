@@ -13,8 +13,8 @@ struct RawCalibration {
     std::array<int32_t, 4> black;
 };
 
-bool drawYuv(buffer_handle_t handle, FrameView frame);
+bool drawYuv(buffer_handle_t handle, FrameView frame, int sensorOrientation);
 bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height,
-             const RawCalibration& calibration, FrameView frame);
+             const RawCalibration& calibration, FrameView frame, int sensorOrientation);
 bool drawJpeg(buffer_handle_t handle, uint32_t width, uint32_t height, size_t bufferSize, FrameView frame);
 }  // namespace guise::camera::probe
