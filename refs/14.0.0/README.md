@@ -17,3 +17,5 @@ K50 的 MediaTek ROM 使用 HIDL Camera Provider 2.6 `internal/0`，枚举的相
 K50 已实测通过 VINTF 注册独立 HIDL Provider，并在关闭 Guise 的应用侧相机会话后，通过 HAL 3.7 `ICameraInjectionSession.configureInjectionStreams` 向原厂相机交付合成色条。MIUI 的 ISP 重处理还需要原厂调参缓冲区。若在 CameraService 交付输出时替换图像，必须保留调参流和原厂捕获元数据。[HidlCamera3Device.cpp](https://android.googlesource.com/platform/frameworks/av/+/refs/tags/android-14.0.0_r1/services/camera/libcameraservice/device3/hidl/HidlCamera3Device.cpp)
 
 K50 的 CameraService 输出验证保留原厂 HAL、调参流和捕获元数据，在 `returnBufferCheckedLocked` 写入目标应用的图像缓冲区。已验证实际保存的 JPEG、1080p 录像及同进程内的实拍恢复。[验证程序](../../root-camera/README.md)
+
+K50 MIUI 普通拍照由 MediaTek ISP 交付成片。CameraService 用捕获时间戳选择素材帧，ISP 从调参数据读回同一时间戳，并按调用进程和拍照请求关联 RAW 重处理与 JPEG 阶段。最终 JPEG 交付前更新图像及 BLOB 长度。两项服务代码和厂商缓冲区布局按真机固件限定。[系统虚拟相机](../../root-camera/README.md)

@@ -1,12 +1,12 @@
-# K50 CameraService 输出验证
+# K50 系统虚拟相机
 
-在支持的 K50 固件上，打开 Guise 的「虚拟相机」，选择目标应用和素材，从系统后端启动。Guise App 需要在设备的 root 管理器中获得超级用户授权。启动时 CameraService 必须空闲。停用后 Guise 恢复由 init 管理的 CameraService，目标应用可重新打开相机获取实拍画面。
+在 K50 `OS2.0.10.0.ULNCNXM` 上，打开 Guise 的「虚拟相机」，选择目标应用和素材，从系统后端启动。Guise App 需要在设备的 root 管理器中获得超级用户授权。启动时 CameraService 必须空闲。选择 MIUI 原厂相机时，Guise 同时启用 MediaTek ISP 成片处理。停用后恢复由 init 管理的相机服务，目标应用可重新打开相机获取实拍画面。
 
-APK 构建用 NDK `30.0.16248370` 从固定的 Android 14 平台快照编译系统后端。相机服务保留系统 UID 和 SELinux 域，按 CameraService 认证的包名和 UID 关联合格的 Camera1 或 Camera2 客户端与其相机设备。异步创建的输出流沿用该设备的作用域。图片和循环视频由独立的媒体进程流式送入相机服务，按捕获时间戳共享帧。
+APK 构建用 NDK `30.0.16248370` 从固定的 Android 14 平台快照编译系统后端。相机服务保留系统 UID 和 SELinux 域，按 CameraService 认证的包名和 UID 关联合格的 Camera1 或 Camera2 客户端与其相机设备。异步创建的输出流沿用该设备的作用域。独立媒体进程提供图片和循环视频。CameraService 与 ISP 在私有挂载命名空间读取同一份素材，按捕获时间戳选帧。MediaTek 扩展在 RAW 重处理阶段为当前客户端的拍照请求选帧，在最终 JPEG 交付时沿用该帧。
 
 ## 命令行验证
 
-原厂相机仍使用原厂 HAL。测试库在 CameraService 将输出缓冲区交给消费者前写入预览、分析、录像、标准 JPEG 和 RAW16。RAW16 的 Bayer 排列和黑白电平取自流对应的物理或逻辑相机元数据。MIUI 普通拍照的 YV12 调参流和原厂捕获元数据原样交付 ISP。当前验证覆盖 K50 `OS2.0.10.0.ULNCNXM` 上 `com.android.camera` 的主摄、前摄和超广角取景及镜头切换。主摄验证了录像快照的标准 JPEG BLOB 和普通拍照，前摄及超广角的普通拍照仍有厂商重处理失真。Camera1 与 NDK 仍需端到端验证。
+原厂相机仍使用原厂 HAL。扩展在 CameraService 将输出缓冲区交给消费者前写入预览、分析、录像、标准 JPEG 和 RAW16。RAW16 的 Bayer 排列和黑白电平取自流对应的物理或逻辑相机元数据。MIUI 的 YV12 调参流和原厂捕获元数据原样交付 ISP。K50 原厂相机的主摄、前摄、超广角均实测取景和普通 JPEG 成片。非对称测试图的成片方向、前摄镜像和取景一致。主摄实测 1080p 循环录像和录像快照。以下命令行入口用于单独验证 CameraService 扩展。
 
 ### 本机编译
 

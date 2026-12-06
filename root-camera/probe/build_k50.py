@@ -165,10 +165,18 @@ def main():
         tool(bins / "clang++"), *target, "-std=c++17", "-shared", "-fPIC",
         "-fno-rtti", "-fno-exceptions", "-nostdlib++", "-include", str(abi_header),
         *includes, str(SOURCE / "CameraOutputProbe.cpp"), str(SOURCE / "FrameWriter.cpp"),
-        str(SOURCE / "FrameSource.cpp"),
+        str(SOURCE / "FrameSource.cpp"), str(SOURCE / "JpegEncoder.cpp"),
         "-Wl,-z,defs", "-Wl,--allow-shlib-undefined", "-ldl", "-llog",
         *[str(libs / name) for name in PLATFORM_LIBRARIES],
         "-o", str(output / "libguise_camera_diag.so"),
+    ], check=True)
+    subprocess.run([
+        tool(bins / "clang++"), *target, "-std=c++17", "-shared", "-fPIC",
+        "-fno-rtti", "-fno-exceptions", "-nostdlib++", "-include", str(abi_header),
+        *includes, str(SOURCE / "VendorIsp.cpp"), str(SOURCE / "FrameSource.cpp"),
+        str(SOURCE / "JpegEncoder.cpp"), "-Wl,-z,defs", "-ldl", "-llog",
+        str(libs / "libc++.so"), str(libs / "libjpeg.so"),
+        "-o", str(output / "libguise_camera_isp.so"),
     ], check=True)
     subprocess.run([
         tool(bins / "clang"), *target, str(SOURCE / "Launcher.c"), "-ldl",
@@ -179,7 +187,7 @@ def main():
     )
     assets = output / "app-assets/root-camera"
     assets.mkdir(parents=True, exist_ok=True)
-    for name in ("libguise_camera_diag.so", "camera-service-probe-launcher"):
+    for name in ("libguise_camera_diag.so", "libguise_camera_isp.so", "camera-service-probe-launcher"):
         shutil.copyfile(output / name, assets / name)
     (assets / "run-session.sh").write_text(
         (SOURCE / "run-session.sh").read_text(encoding="utf-8"), encoding="utf-8", newline="\n"

@@ -331,7 +331,14 @@ int returnOutput(void* self, const StreamBuffer& buffer, int64_t timestamp,
                     rendered = drawYuv(*buffer.handle, frameAt(timestamp));
                 }
                 if (info.raw) {
-                    rendered = drawRaw(*buffer.handle, info.width, info.height, *info.raw, frameAt(timestamp));
+                    const auto frame = frameAt(timestamp);
+                    rendered = drawRaw(*buffer.handle, info.width, info.height, *info.raw, frame);
+                    if (info.completed <= 8 && frame.publishedNs > 0) {
+                        __android_log_print(ANDROID_LOG_INFO, kTag,
+                                "RAW capture=%lld source=%lld rendered=%d",
+                                static_cast<long long>(timestamp),
+                                static_cast<long long>(frame.publishedNs), rendered);
+                    }
                 }
                 if (info.format == HAL_PIXEL_FORMAT_BLOB &&
                         (info.dataSpace == HAL_DATASPACE_JFIF || info.dataSpace == HAL_DATASPACE_V0_JFIF)) {

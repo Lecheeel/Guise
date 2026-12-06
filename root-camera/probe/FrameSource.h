@@ -11,8 +11,10 @@ struct FrameView {
     uint32_t height = 0;
     bool nv21 = false;
     std::shared_ptr<void> mapping;
+    int64_t publishedNs = 0;
 };
 
 FrameView frameAt(int64_t timestamp);
+FrameView liveFrameAt(int64_t timestamp);
 
 }  // namespace guise::camera::probe

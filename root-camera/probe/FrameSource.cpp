@@ -114,45 +114,81 @@ public:
         std::lock_guard guard(lock_);
         const auto existing = deliveries_.find(timestamp);
         if (existing != deliveries_.end()) return existing->second;
-        // The supervisor publishes a complete, read-only inode for each frame.
-        const int fd = open(GUISE_LIVE_FRAME_PATH, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+        // Static sessions publish a single file. Video uses the same BOOTTIME clock as K50 capture.
+        auto chosen = isVideo() ? FrameView{} : read(GUISE_LIVE_FRAME_PATH);
+        if (isVideo() && timestamp > 0) {
+            const auto capture = timestamp / GUISE_FRAME_INTERVAL_NS;
+            for (int64_t slot = capture; slot >= 0 && capture - slot < GUISE_FRAME_HISTORY_SLOTS; --slot) {
+                char path[64];
+                guise_history_path(path, sizeof(path), slot);
+                auto candidate = read(path);
+                if (candidate.publishedNs > 0 && candidate.publishedNs <= timestamp &&
+                        candidate.publishedNs / GUISE_FRAME_INTERVAL_NS == slot) {
+                    chosen = std::move(candidate);
+                    break;
+                }
+            }
+        }
+        if (chosen.data != nullptr) {
+            deliveries_.emplace(timestamp, chosen);
+            if (deliveries_.size() > 16) deliveries_.erase(deliveries_.begin());
+        }
+        return chosen;
+    }
+
+private:
+    static bool isVideo() {
+        static const int mediaType = [] {
+            char package[256];
+            unsigned int uid;
+            int type = 0;
+            FILE* target = std::fopen(GUISE_TARGET_PATH, "re");
+            if (target != nullptr) {
+                std::fscanf(target, "%255s %u %d", package, &uid, &type);
+                std::fclose(target);
+            }
+            return type;
+        }();
+        return mediaType == 2;
+    }
+
+    FrameView read(const char* path) {
+        const int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+        FrameView frame;
         if (fd >= 0) {
             struct stat info{};
             if (fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == 0 &&
                     !(info.st_mode & (S_IWGRP | S_IWOTH)) && info.st_size >= 0 &&
-                    static_cast<uint64_t>(info.st_size) <= kMaxBytes &&
-                    (info.st_ino != inode_ || info.st_dev != device_)) {
-                refresh(fd, info);
+                    static_cast<uint64_t>(info.st_size) <= kMaxBytes) {
+                frame = (info.st_ino == inode_ && info.st_dev == device_) ? current_ : map(fd, info);
             }
             close(fd);
         }
-        if (current_.data != nullptr) {
-            deliveries_.emplace(timestamp, current_);
-            if (deliveries_.size() > 32) deliveries_.erase(deliveries_.begin());
-        }
-        return current_;
+        return frame;
     }
 
-private:
-    void refresh(int fd, const struct stat& info) {
-        GuiseLiveFrameHeader header{};
-        if (pread(fd, &header, sizeof(header), 0) != sizeof(header) ||
+    FrameView map(int fd, const struct stat& info) {
+        GuisePublishedFrameHeader packet{};
+        const auto& header = packet.frame;
+        if (pread(fd, &packet, sizeof(packet), 0) != sizeof(packet) ||
                 std::memcmp(header.magic, GUISE_LIVE_FRAME_MAGIC, 4) != 0 ||
                 header.width == 0 || header.width > kMaxSide || header.width % 2 != 0 ||
-                header.height == 0 || header.height > kMaxSide || header.height % 2 != 0) return;
-        const size_t size = sizeof(header) + static_cast<size_t>(header.width) * header.height * 3 / 2;
-        if (size != static_cast<size_t>(info.st_size)) return;
+                header.height == 0 || header.height > kMaxSide || header.height % 2 != 0 ||
+                packet.published_ns < 0) return {};
+        const size_t size = sizeof(packet) + static_cast<size_t>(header.width) * header.height * 3 / 2;
+        if (size != static_cast<size_t>(info.st_size)) return {};
         void* page = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
-        if (page == MAP_FAILED) return;
+        if (page == MAP_FAILED) return {};
         auto mapping = std::shared_ptr<void>(page, [size](void* data) { munmap(data, size); });
         if (current_.data == nullptr) {
             __android_log_print(ANDROID_LOG_INFO, "GuiseRootCamProbe", "Received live source %ux%u",
                                 header.width, header.height);
         }
-        current_ = {static_cast<const uint8_t*>(page) + sizeof(header), header.width, header.height,
-                    true, mapping};
+        current_ = {static_cast<const uint8_t*>(page) + sizeof(packet), header.width, header.height,
+                    true, mapping, packet.published_ns};
         inode_ = info.st_ino;
         device_ = info.st_dev;
+        return current_;
     }
 
     std::mutex lock_;
@@ -166,12 +202,14 @@ private:
 
 FrameView frameAt(int64_t timestamp) {
     static const bool localSession = access(GUISE_TARGET_PATH, R_OK) == 0;
-    if (localSession) {
-        static LiveFrames live;
-        return live.at(timestamp);
-    }
+    if (localSession) return liveFrameAt(timestamp);
     static Frames frames;
     return frames.at(timestamp);
+}
+
+FrameView liveFrameAt(int64_t timestamp) {
+    static LiveFrames live;
+    return live.at(timestamp);
 }
 
 }  // namespace guise::camera::probe

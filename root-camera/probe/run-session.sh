@@ -37,10 +37,20 @@ if printf '%s\n' "$clients" | grep -q 'Client Package Name'; then
 fi
 original="$(pidof cameraserver)"
 case "$original" in ''|*[!0-9]*) exit 1 ;; esac
+vendor=
+if [ "$package" = com.android.camera ]; then
+    test "$(getprop init.svc.camerahalserver)" = running
+    test "$(sha256sum /vendor/bin/hw/camerahalserver | cut -d ' ' -f1)" = 3e0cb0e48c8871c400f6728e4bca0254937517ce1a657d07b8c4bf432f18f394
+    test "$(sha256sum /vendor/lib64/hw/vendor.mediatek.hardware.camera.isphal@1.1-impl.so | cut -d ' ' -f1)" = 502f43fbe9888d2a95f54966e74996d763f91af0ff4f863ae32239d05e610c30
+    vendor="$work/isp.so"
+    original_vendor="$(pidof camerahalserver)"
+    case "$original_vendor" in ''|*[!0-9]*) exit 1 ;; esac
+fi
 
 umask 077
 mkdir "$work"
 stopped=0
+vendor_stopped=0
 decoder=
 restore() {
     trap - EXIT
@@ -49,16 +59,19 @@ restore() {
         wait "$decoder" 2>/dev/null || true
     fi
     if [ "$stopped" != 0 ]; then
+        if [ "$vendor_stopped" != 0 ]; then
+            start camerahalserver
+        fi
         start cameraserver
         for unused in 1 2 3 4 5 6 7 8 9 10; do
             if [ "$(getprop init.svc.cameraserver)" = running ] &&
-                    service check media.camera | grep -q ': found'; then break; fi
+                    dumpsys -t 1 media.camera | grep -q '^Number of camera devices: 5$'; then break; fi
             sleep 1
         done
     fi
-    rm -f "$work/library.so" "$work/launcher" "$work/media"
+    rm -f "$work/library.so" "$work/isp.so" "$work/launcher" "$work/media"
     rmdir "$work"
-    if [ "$stopped" != 0 ] && ! service check media.camera | grep -q ': found'; then
+    if [ "$stopped" != 0 ] && ! dumpsys -t 1 media.camera | grep -q '^Number of camera devices: 5$'; then
         echo 'CameraService restore timed out' >&2
         exit 1
     fi
@@ -72,6 +85,11 @@ chmod 644 "$work/library.so"
 chmod 700 "$work/launcher"
 chcon u:object_r:system_lib_file:s0 "$work/library.so"
 chcon u:object_r:shell_data_file:s0 "$work/launcher"
+if [ -n "$vendor" ]; then
+    cp "$assets/libguise_camera_isp.so" "$vendor"
+    chmod 644 "$vendor"
+    chcon u:object_r:vendor_file:s0 "$vendor"
+fi
 
 input=/dev/null
 if [ -n "$media" ]; then
@@ -93,5 +111,17 @@ if kill -0 "$original" 2>/dev/null; then
     echo 'CameraService did not stop' >&2
     exit 1
 fi
+if [ -n "$vendor" ]; then
+    vendor_stopped=1
+    stop camerahalserver
+    for unused in 1 2 3 4 5; do
+        if ! kill -0 "$original_vendor" 2>/dev/null; then break; fi
+        sleep 1
+    done
+    if kill -0 "$original_vendor" 2>/dev/null; then
+        echo 'Vendor camera service did not stop' >&2
+        exit 1
+    fi
+fi
 
-"$work/launcher" --session "$work/library.so" "$package" "$uid" "$type" "$media" 3<"$input"
+"$work/launcher" --session "$work/library.so" "$package" "$uid" "$type" "$media" "$vendor" 3<"$input"

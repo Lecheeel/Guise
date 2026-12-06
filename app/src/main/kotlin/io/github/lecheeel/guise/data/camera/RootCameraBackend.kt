@@ -153,6 +153,9 @@ internal class RootCameraBackend(context: Context) {
         const val TAG = "GuiseRootCamera"
         const val ASSET_DIRECTORY = "root-camera"
         const val SUPPORTED_FINGERPRINT = "Redmi/rubens/rubens:14/UP1A.231005.007/OS2.0.10.0.ULNCNXM:user/release-keys"
-        val ASSETS = listOf("libguise_camera_diag.so", "camera-service-probe-launcher", "run-session.sh")
+        val ASSETS = listOf(
+            "libguise_camera_diag.so", "libguise_camera_isp.so",
+            "camera-service-probe-launcher", "run-session.sh",
+        )
     }
 }
