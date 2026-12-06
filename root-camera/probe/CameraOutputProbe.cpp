@@ -195,7 +195,12 @@ using ClientInit = int (*)(void*, void*, const String8&);
 static int initializeClient(ClientInit original, ClientApi api, void* client,
                             void* provider, const String8& tags) {
     const auto previous = connectingTarget;
-    connectingTarget = targetApi(client, api);
+    // On the pinned K50 build, CameraService::Client places BasicClient after
+    // the Camera1 binder base. CameraDeviceClient puts BasicClient first.
+    constexpr size_t kCamera1BasicClientOffset = 0x20;
+    const auto* basic = static_cast<const char*>(client) +
+                        (api == ClientApi::Camera1 ? kCamera1BasicClientOffset : 0);
+    connectingTarget = targetApi(basic, api);
     const int result = original(client, provider, tags);
     connectingTarget = previous;
     return result;
