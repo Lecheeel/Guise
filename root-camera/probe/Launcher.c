@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/mount.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
@@ -136,70 +137,53 @@ static void stop_session(int signal_number) {
     stop_requested = 1;
 }
 
-static int write_all(int fd, const void* data, size_t size) {
-    const char* bytes = data;
-    while (size != 0) {
-        const ssize_t written = write(fd, bytes, size);
-        if (written <= 0) return -1;
-        bytes += written;
-        size -= (size_t)written;
+static struct GuiseFrameRing* create_ring(size_t bytes) {
+    const int fd = open(GUISE_FRAME_RING_PATH, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0444);
+    if (fd < 0) return MAP_FAILED;
+    void* mapping = MAP_FAILED;
+    if (fchmod(fd, 0444) == 0 &&
+            fsetxattr(fd, "security.selinux", library_label, sizeof(library_label), 0) == 0 &&
+            ftruncate(fd, bytes) == 0) {
+        mapping = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     }
-    return 0;
+    const int error = errno;
+    close(fd);
+    errno = error;
+    return mapping;
 }
 
-#define FRAME_HISTORY_BYTES (320U * 1024U * 1024U)
-
-struct FrameHistory {
-    int64_t slots[GUISE_FRAME_HISTORY_SLOTS];
-    size_t sizes[GUISE_FRAME_HISTORY_SLOTS];
-    size_t bytes;
-    unsigned first;
-    unsigned count;
-};
-
 static int publish_frame(const struct GuiseLiveFrameHeader* header, const void* data, size_t size,
-                         int video, struct FrameHistory* history) {
-    struct GuisePublishedFrameHeader packet = {.frame = *header};
-    const char* destination = GUISE_LIVE_FRAME_PATH;
-    char path[64];
-    int64_t slot = 0;
-    const size_t storage = size + sizeof(packet);
-    if (video) {
-        struct timespec now;
-        if (clock_gettime(CLOCK_BOOTTIME, &now) != 0) return -1;
-        packet.published_ns = (int64_t)now.tv_sec * 1000000000LL + now.tv_nsec;
-        slot = packet.published_ns / GUISE_FRAME_INTERVAL_NS;
-        if (history->count != 0 &&
-                slot == history->slots[(history->first + history->count - 1) % GUISE_FRAME_HISTORY_SLOTS]) return 0;
-        // Keep delayed ISP requests addressable and leave room for mappings retained by readers.
-        while (history->count != 0 && (history->bytes + storage > FRAME_HISTORY_BYTES ||
-                slot - history->slots[history->first] >= GUISE_FRAME_HISTORY_SLOTS)) {
-            guise_history_path(path, sizeof(path), history->slots[history->first]);
-            if (unlink(path) != 0 && errno != ENOENT) return -1;
-            history->bytes -= history->sizes[history->first];
-            history->first = (history->first + 1) % GUISE_FRAME_HISTORY_SLOTS;
-            --history->count;
-        }
-        guise_history_path(path, sizeof(path), slot);
-        destination = path;
+                         struct GuiseFrameRing* ring, uint64_t* position, size_t data_bytes) {
+    struct timespec now;
+    if (clock_gettime(CLOCK_BOOTTIME, &now) != 0) return -1;
+    const int64_t time = (int64_t)now.tv_sec * 1000000000LL + now.tv_nsec;
+    uint64_t offset = *position % data_bytes;
+    if (size > data_bytes - offset) {
+        *position += data_bytes - offset;
+        offset = 0;
     }
-    const int fd = open(GUISE_LIVE_FRAME_NEXT, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0444);
-    if (fd < 0) return -1;
-    int status = write_all(fd, &packet, sizeof(packet));
-    if (status == 0) status = write_all(fd, data, size);
-    if (status == 0) status = fchmod(fd, 0444);
-    if (status == 0) status = fsetxattr(fd, "security.selinux", library_label, sizeof(library_label), 0);
-    close(fd);
-    if (status == 0) status = rename(GUISE_LIVE_FRAME_NEXT, destination);
-    if (status != 0) unlink(GUISE_LIVE_FRAME_NEXT);
-    if (status == 0 && video) {
-        const unsigned index = (history->first + history->count) % GUISE_FRAME_HISTORY_SLOTS;
-        history->slots[index] = slot;
-        history->sizes[index] = storage;
-        history->bytes += storage;
-        ++history->count;
+    const uint64_t next = __atomic_load_n(&ring->next, __ATOMIC_RELAXED);
+    uint64_t first = __atomic_load_n(&ring->first, __ATOMIC_RELAXED);
+    while (first < next) {
+        const struct GuiseFrameEntry* previous = &ring->entries[first % GUISE_FRAME_HISTORY_SLOTS];
+        if (next - first < GUISE_FRAME_HISTORY_SLOTS &&
+                *position + size - previous->position <= data_bytes &&
+                time - previous->published_ns <= GUISE_FRAME_HISTORY_NS) break;
+        ++first;
     }
-    return status;
+    __atomic_store_n(&ring->first, first, __ATOMIC_RELEASE);
+    // Readers validate the index after copying. Invalidate recycled data before writing it.
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    memcpy((char*)(ring + 1) + offset, data, size);
+    if (clock_gettime(CLOCK_BOOTTIME, &now) != 0) return -1;
+    struct GuiseFrameEntry* entry = &ring->entries[next % GUISE_FRAME_HISTORY_SLOTS];
+    __atomic_store_n(&entry->position, *position, __ATOMIC_RELAXED);
+    __atomic_store_n(&entry->width, header->width, __ATOMIC_RELAXED);
+    __atomic_store_n(&entry->height, header->height, __ATOMIC_RELAXED);
+    __atomic_store_n(&entry->published_ns, (int64_t)now.tv_sec * 1000000000LL + now.tv_nsec, __ATOMIC_RELAXED);
+    *position += size;
+    __atomic_store_n(&ring->next, next + 1, __ATOMIC_RELEASE);
+    return 0;
 }
 
 static int publish_target(const char* package, const char* uid, int media, const char* geometry) {
@@ -263,13 +247,18 @@ static int supervise(int media, int video, int with_vendor) {
 
     pid_t camera = 0;
     pid_t vendor = 0;
-    struct FrameHistory history = {};
+    const size_t data_bytes = video ? GUISE_FRAME_HISTORY_BYTES :
+                              GUISE_MAX_FRAME_SIDE * GUISE_MAX_FRAME_SIDE * 3 / 2;
+    const size_t ring_bytes = sizeof(struct GuiseFrameRing) + data_bytes;
+    struct GuiseFrameRing* ring = media ? create_ring(ring_bytes) : NULL;
+    if (ring == MAP_FAILED) return report("create shared camera frame ring");
+    uint64_t position = 0;
     int announced = 0;
     size_t received = 0;
     int result = EXIT_SUCCESS;
     while (!stop_requested) {
         if (camera == 0 && (!media || (size != 0 && received == size))) {
-            if (size != 0 && publish_frame(&header, frame, size, video, &history) != 0) {
+            if (size != 0 && publish_frame(&header, frame, size, ring, &position, data_bytes) != 0) {
                 result = report("publish initial camera frame");
                 break;
             }
@@ -330,8 +319,8 @@ static int supervise(int media, int video, int with_vendor) {
             header_bytes += (size_t)length;
             if (header_bytes < sizeof(header)) continue;
             if (memcmp(header.magic, GUISE_LIVE_FRAME_MAGIC, 4) != 0 ||
-                    header.width == 0 || header.width > 1600 || header.width % 2 != 0 ||
-                    header.height == 0 || header.height > 1600 || header.height % 2 != 0) {
+                    header.width == 0 || header.width > GUISE_MAX_FRAME_SIDE || header.width % 2 != 0 ||
+                    header.height == 0 || header.height > GUISE_MAX_FRAME_SIDE || header.height % 2 != 0) {
                 fprintf(stderr, "Invalid camera frame header\n");
                 result = EXIT_FAILURE;
                 break;
@@ -350,7 +339,7 @@ static int supervise(int media, int video, int with_vendor) {
         }
         received += (size_t)length;
         if (camera > 0 && received == size) {
-            if (publish_frame(&header, frame, size, video, &history) != 0) {
+            if (publish_frame(&header, frame, size, ring, &position, data_bytes) != 0) {
                 result = report("publish camera frame");
                 break;
             }
@@ -362,6 +351,7 @@ static int supervise(int media, int video, int with_vendor) {
     if (camera > 0) terminate_camera(camera);
     if (vendor > 0) terminate_camera(vendor);
     free(frame);
+    if (ring != NULL) munmap(ring, ring_bytes);
     return result;
 }
 
@@ -377,11 +367,6 @@ int main(int argc, char** argv) {
         const int video = media && strcmp(argv[5], "VIDEO") == 0;
         const int vendor = argv[7][0] != '\0';
         if (vendor && prepare_vendor(argv[7]) != 0) return EXIT_FAILURE;
-        if (video && (mkdir(GUISE_FRAME_HISTORY, 0755) != 0 ||
-                chmod(GUISE_FRAME_HISTORY, 0755) != 0 ||
-                setxattr(GUISE_FRAME_HISTORY, "security.selinux", library_label, sizeof(library_label), 0) != 0)) {
-            return report("prepare camera frame history");
-        }
         if (publish_target(argv[3], argv[4], video ? 2 : media, argv[8]) != 0) {
             return report("configure camera target");
         }

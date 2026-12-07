@@ -12,6 +12,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <vector>
 
 namespace guise::camera::probe {
 namespace {
@@ -110,25 +111,15 @@ private:
 
 class LiveFrames {
 public:
+    ~LiveFrames() {
+        if (ring_ != nullptr) munmap(const_cast<GuiseFrameRing*>(ring_), sizeof(GuiseFrameRing) + capacity_);
+    }
+
     FrameView at(int64_t timestamp) {
         std::lock_guard guard(lock_);
         const auto existing = deliveries_.find(timestamp);
         if (existing != deliveries_.end()) return existing->second;
-        // Static sessions publish a single file. Video uses the same BOOTTIME clock as K50 capture.
-        auto chosen = isVideo() ? FrameView{} : read(GUISE_LIVE_FRAME_PATH);
-        if (isVideo() && timestamp > 0) {
-            const auto capture = timestamp / GUISE_FRAME_INTERVAL_NS;
-            for (int64_t slot = capture; slot >= 0 && capture - slot < GUISE_FRAME_HISTORY_SLOTS; --slot) {
-                char path[64];
-                guise_history_path(path, sizeof(path), slot);
-                auto candidate = read(path);
-                if (candidate.publishedNs > 0 && candidate.publishedNs <= timestamp &&
-                        candidate.publishedNs / GUISE_FRAME_INTERVAL_NS == slot) {
-                    chosen = std::move(candidate);
-                    break;
-                }
-            }
-        }
+        auto chosen = read(timestamp);
         if (chosen.data != nullptr) {
             deliveries_.emplace(timestamp, chosen);
             if (deliveries_.size() > 16) deliveries_.erase(deliveries_.begin());
@@ -157,52 +148,71 @@ private:
         return options;
     }
 
-    static bool isVideo() { return settings().media == 2; }
-
-    FrameView read(const char* path) {
-        const int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-        FrameView frame;
-        if (fd >= 0) {
-            struct stat info{};
-            if (fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == 0 &&
-                    !(info.st_mode & (S_IWGRP | S_IWOTH)) && info.st_size >= 0 &&
-                    static_cast<uint64_t>(info.st_size) <= kMaxBytes) {
-                frame = (info.st_ino == inode_ && info.st_dev == device_) ? current_ : map(fd, info);
-            }
-            close(fd);
+    bool openRing() {
+        const int fd = open(GUISE_FRAME_RING_PATH, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+        if (fd < 0) return false;
+        struct stat info{};
+        const size_t capacity = settings().media == 2 ? GUISE_FRAME_HISTORY_BYTES :
+                                GUISE_MAX_FRAME_SIDE * GUISE_MAX_FRAME_SIDE * 3 / 2;
+        const size_t size = sizeof(GuiseFrameRing) + capacity;
+        void* mapped = MAP_FAILED;
+        if (fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == 0 &&
+                (info.st_mode & (S_IWGRP | S_IWOTH)) == 0 &&
+                info.st_size == static_cast<off_t>(size)) {
+            mapped = mmap(nullptr, size, PROT_READ, MAP_SHARED, fd, 0);
         }
-        return frame;
+        close(fd);
+        if (mapped == MAP_FAILED) return false;
+        ring_ = static_cast<const GuiseFrameRing*>(mapped);
+        capacity_ = capacity;
+        return true;
     }
 
-    FrameView map(int fd, const struct stat& info) {
-        GuisePublishedFrameHeader packet{};
-        const auto& header = packet.frame;
-        if (pread(fd, &packet, sizeof(packet), 0) != sizeof(packet) ||
-                std::memcmp(header.magic, GUISE_LIVE_FRAME_MAGIC, 4) != 0 ||
-                header.width == 0 || header.width > kMaxSide || header.width % 2 != 0 ||
-                header.height == 0 || header.height > kMaxSide || header.height % 2 != 0 ||
-                packet.published_ns < 0) return {};
-        const size_t size = sizeof(packet) + static_cast<size_t>(header.width) * header.height * 3 / 2;
-        if (size != static_cast<size_t>(info.st_size)) return {};
-        void* page = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
-        if (page == MAP_FAILED) return {};
-        auto mapping = std::shared_ptr<void>(page, [size](void* data) { munmap(data, size); });
-        if (current_.data == nullptr) {
-            __android_log_print(ANDROID_LOG_INFO, "GuiseRootCamProbe", "Received live source %ux%u",
-                                header.width, header.height);
+    FrameView read(int64_t timestamp) {
+        if (settings().media == 0 || (ring_ == nullptr && !openRing())) return {};
+        const bool video = settings().media == 2;
+        for (int attempt = 0; attempt < 3; ++attempt) {
+            const uint64_t next = __atomic_load_n(&ring_->next, __ATOMIC_ACQUIRE);
+            const uint64_t first = __atomic_load_n(&ring_->first, __ATOMIC_ACQUIRE);
+            if (first >= next || next - first > GUISE_FRAME_HISTORY_SLOTS) continue;
+            for (uint64_t end = next; end > first; --end) {
+                const uint64_t index = end - 1;
+                const auto& entry = ring_->entries[index % GUISE_FRAME_HISTORY_SLOTS];
+                const auto published = __atomic_load_n(&entry.published_ns, __ATOMIC_RELAXED);
+                if (video && (published > timestamp || timestamp - published > GUISE_FRAME_HISTORY_NS)) continue;
+                if (__atomic_load_n(&ring_->first, __ATOMIC_ACQUIRE) > index) break;
+                if (current_.data != nullptr && currentIndex_ == index) return current_;
+                const auto width = __atomic_load_n(&entry.width, __ATOMIC_RELAXED);
+                const auto height = __atomic_load_n(&entry.height, __ATOMIC_RELAXED);
+                const auto offset = __atomic_load_n(&entry.position, __ATOMIC_RELAXED) % capacity_;
+                if (width == 0 || width > GUISE_MAX_FRAME_SIDE || width % 2 != 0 ||
+                        height == 0 || height > GUISE_MAX_FRAME_SIDE || height % 2 != 0) break;
+                const size_t bytes = static_cast<size_t>(width) * height * 3 / 2;
+                if (bytes > capacity_ - offset) break;
+
+                // ISP requests may retain a frame after its shared slot is recycled.
+                auto pixels = std::make_shared<std::vector<uint8_t>>(bytes);
+                std::memcpy(pixels->data(), reinterpret_cast<const uint8_t*>(ring_ + 1) + offset, bytes);
+                __atomic_thread_fence(__ATOMIC_SEQ_CST);
+                if (__atomic_load_n(&ring_->first, __ATOMIC_ACQUIRE) > index) break;
+                if (current_.data == nullptr) {
+                    __android_log_print(ANDROID_LOG_INFO, "GuiseRootCamProbe",
+                                        "Received shared source %ux%u", width, height);
+                }
+                currentIndex_ = index;
+                current_ = {pixels->data(), width, height, true, pixels, published, settings().geometry};
+                return current_;
+            }
         }
-        current_ = {static_cast<const uint8_t*>(page) + sizeof(packet), header.width, header.height,
-                    true, mapping, packet.published_ns, settings().geometry};
-        inode_ = info.st_ino;
-        device_ = info.st_dev;
-        return current_;
+        return {};
     }
 
     std::mutex lock_;
     std::map<int64_t, FrameView> deliveries_;
     FrameView current_;
-    ino_t inode_ = 0;
-    dev_t device_ = 0;
+    const GuiseFrameRing* ring_ = nullptr;
+    size_t capacity_ = 0;
+    uint64_t currentIndex_ = 0;
 };
 
 }  // namespace
