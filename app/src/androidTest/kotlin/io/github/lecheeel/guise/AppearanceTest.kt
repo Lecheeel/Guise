@@ -27,8 +27,8 @@ import org.junit.Test
 import org.koin.core.context.GlobalContext
 
 class AppearanceTest {
-    @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val startup = StartupAccessRule()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun selectingAThemeUpdatesTheSystemBarAndPersistsAcrossActivityRecreation() {

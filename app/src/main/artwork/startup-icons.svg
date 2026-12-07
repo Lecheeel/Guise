@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="164" height="96" viewBox="0 0 164 96">
+  <defs>
+    <symbol id="shield" viewBox="0 0 96 96">
+      <path stroke-width="3" d="M48,8C60,16 71,18 80,20V43C80,62 67,77 48,87C29,77 16,62 16,43V20C25,18 36,16 48,8Z M36,47L45,56L61,38 M8,39V49 M3,44H13 M87,61V71 M82,66H92"/>
+    </symbol>
+    <symbol id="framework" viewBox="0 0 24 24">
+      <path d="M3,7L12,2L21,7L12,12Z M3,12L12,17L21,12 M3,17L12,22L21,17"/>
+    </symbol>
+    <symbol id="root" viewBox="0 0 24 24">
+      <path d="M14,4a5,5 0,1 1,-2.4,9.4L6,19H3v-3l5.7,-5.7A5,5 0,0 1,14 4Z M15.8,9h0.01"/>
+    </symbol>
+    <symbol id="permissions" viewBox="0 0 24 24">
+      <path d="M9,4H6a2,2 0,0 0,-2,2V19a2,2 0,0 0,2 2h12a2,2 0,0 0,2,-2V6a2,2 0,0 0,-2,-2h-3 M9,3h6v4H9Z M8,13l2.5,2.5L16,10"/>
+    </symbol>
+    <symbol id="check" viewBox="0 0 24 24">
+      <path stroke-width="2" d="M5,12l4,4L19,6"/>
+    </symbol>
+  </defs>
+  <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#shield" width="96" height="96"/>
+    <use href="#framework" x="104" y="18" width="24" height="24"/>
+    <use href="#root" x="136" y="18" width="24" height="24"/>
+    <use href="#permissions" x="104" y="54" width="24" height="24"/>
+    <use href="#check" x="136" y="54" width="24" height="24"/>
+  </g>
+</svg>

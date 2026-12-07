@@ -21,6 +21,8 @@ import io.github.lecheeel.guise.data.repository.profile.ProfilesSuggestRepo_Enum
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import io.github.lecheeel.guise.hook.store.impl.SharedPreferenceModuleStore
 import io.github.lecheeel.guise.ui.screen.launch.home.HomeViewModel
+import io.github.lecheeel.guise.ui.screen.startup.AndroidStartupAccess
+import io.github.lecheeel.guise.ui.screen.startup.StartupAccess
 import io.github.lecheeel.guise.ui.theme.AppearancePreferences
 import io.github.lecheeel.guise.update.GithubUpdates
 import io.github.lecheeel.guise.update.UpdateChecks
@@ -35,6 +37,7 @@ import org.koin.dsl.module
 import java.io.File
 
 val commonModule = module {
+    single<StartupAccess> { AndroidStartupAccess(androidContext()) }
     // Provide the AppScanner
     single<AppScanner> {
         AppScanner(

@@ -30,8 +30,8 @@ import org.junit.Test
 import org.koin.core.context.GlobalContext
 
 class AppOverridePositionTest {
-    @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val startup = StartupAccessRule()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
     private val apps = GlobalContext.get().get<AppsStore>()
     private val store = GlobalContext.get().get<ModuleStore.Hooker>()
     private val appList get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.IndexForKey))

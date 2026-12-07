@@ -84,6 +84,8 @@ class UpdateRemindersNavigationTest {
 }
 
 class UpdateForegroundCheckTest {
+    @get:Rule val startup = StartupAccessRule()
+
     @Test
     fun optedInForegroundCheckWaitsForStartupAndCancelsWhenTheActivityStops() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

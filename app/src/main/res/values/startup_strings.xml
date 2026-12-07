@@ -1,0 +1,22 @@
+<resources>
+    <string name="startup_title">Set up Guise</string>
+    <string name="startup_begin">Start setup</string>
+    <string name="startup_recheck">Recheck activation</string>
+    <string name="startup_root_retry">Retry root access</string>
+    <string name="startup_permission_action">Grant permissions</string>
+    <string name="startup_open_settings">Open settings</string>
+    <string name="startup_checking">Checking…</string>
+    <string name="startup_framework">Xposed activation</string>
+    <string name="startup_root">Root access</string>
+    <string name="startup_permissions">App permissions</string>
+    <string name="startup_completed">Completed</string>
+    <string name="startup_intro">Enable Guise in Xposed and confirm root access. Guise will then grant the permissions it needs and open any remaining Android prompts.</string>
+    <string name="startup_framework_help">Enable Guise in an Xposed manager that supports API 102, then return here. If it still hasn’t connected, fully close and reopen Guise.</string>
+    <string name="startup_root_help">Allow Guise in your root manager when prompted.</string>
+    <string name="startup_root_denied">Open your root manager, allow Guise, then try again.</string>
+    <string name="startup_permission_help">Allow precise location, nearby devices, phone, camera and notifications when Android asks. Guise uses these for environment capture, QR scanning and virtual camera notifications.</string>
+    <string name="startup_app_list_help">In Guise’s app permissions, allow access to the list of installed apps.</string>
+    <string name="startup_updates_help">In Android settings, allow Guise to install apps so it can install its own updates.</string>
+    <string name="startup_ready">All set.</string>
+    <string name="startup_settings_failed">Android couldn’t open this page. Open the relevant permissions for Guise from Settings.</string>
+</resources>

@@ -28,8 +28,8 @@ import org.koin.core.context.GlobalContext
 import java.util.UUID
 
 class TemplateValuesEditorTest {
-    @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val startup = StartupAccessRule()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun editingSurvivesRecreationAndSavesOnlyToTheTemplate() {

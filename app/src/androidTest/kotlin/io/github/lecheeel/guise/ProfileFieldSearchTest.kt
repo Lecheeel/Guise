@@ -35,8 +35,8 @@ import org.koin.core.context.GlobalContext
 import kotlin.math.roundToInt
 
 class ProfileFieldSearchTest {
-    @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val startup = StartupAccessRule()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun systemShuffleReplacesLegacySyntheticValuesInTheDraftAndOnSave() {
