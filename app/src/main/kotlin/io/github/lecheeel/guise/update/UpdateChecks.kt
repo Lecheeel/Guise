@@ -6,7 +6,6 @@ import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.TimeUnit
 
 internal data class UpdateVersion(val name: String, val code: Long)
 
@@ -24,10 +23,9 @@ internal class UpdateChecks(
     private val preferences: SharedPreferences,
     installedCode: Long,
     private val query: suspend () -> UpdateCheck,
-    private val clockMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val status = MutableStateFlow(UpdateStatus(
-        automatic = preferences.getBoolean(AUTOMATIC, false),
+        automatic = preferences.getBoolean(AUTOMATIC, true),
         latest = preferences.getLong(LATEST_CODE, 0).takeIf { it > installedCode }?.let { code ->
             preferences.getString(LATEST_NAME, null)?.let { UpdateVersion(it, code) }
         },
@@ -52,14 +50,12 @@ internal class UpdateChecks(
 
     @MainThread
     suspend fun check(automatic: Boolean = false) {
-        if (status.value.checking || (automatic && (!status.value.automatic || !isDue()))) return
+        if (status.value.checking || (automatic && !status.value.automatic)) return
         status.value = status.value.copy(checking = true)
         try {
             val result = query()
             val latest = (result as? UpdateCheck.Available)?.offer?.let { UpdateVersion(it.version, it.versionCode) }
             preferences.edit {
-                putLong(LAST_CHECK, clockMillis())
-                putBoolean(LAST_SUCCEEDED, true)
                 if (latest == null) {
                     remove(LATEST_CODE)
                     remove(LATEST_NAME)
@@ -72,21 +68,10 @@ internal class UpdateChecks(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            preferences.edit {
-                putLong(LAST_CHECK, clockMillis())
-                putBoolean(LAST_SUCCEEDED, false)
-            }
             if (!automatic) throw error
         } finally {
             status.value = status.value.copy(checking = false)
         }
-    }
-
-    private fun isDue(): Boolean {
-        val interval = TimeUnit.HOURS.toMillis(if (preferences.getBoolean(LAST_SUCCEEDED, false)) 24 else 1)
-        val lastCheck = preferences.getLong(LAST_CHECK, Long.MIN_VALUE)
-        val now = clockMillis()
-        return lastCheck <= now - interval || lastCheck > now
     }
 
     private companion object {
@@ -94,7 +79,5 @@ internal class UpdateChecks(
         const val LATEST_CODE = "latest_code"
         const val LATEST_NAME = "latest_name"
         const val IGNORED_VERSION = "ignored_version"
-        const val LAST_CHECK = "last_check"
-        const val LAST_SUCCEEDED = "last_succeeded"
     }
 }

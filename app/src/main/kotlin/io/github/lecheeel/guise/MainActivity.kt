@@ -20,7 +20,6 @@ import io.github.lecheeel.guise.ui.screen.startup.StartupSetup
 import io.github.lecheeel.guise.ui.screen.startup.StartupSetupModel
 import io.github.lecheeel.guise.update.UpdateChecks
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -47,16 +46,16 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             snapshotFlow { startup.admitted }.first { it }
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                launch {
-                    FrameworkClient.synchronizedServiceState.filterNotNull().collect {
-                        withContext(Dispatchers.IO) { pendingScopeRequests.onFrameworkAvailable() }
-                    }
+                FrameworkClient.synchronizedServiceState.filterNotNull().collect {
+                    withContext(Dispatchers.IO) { pendingScopeRequests.onFrameworkAvailable() }
                 }
-                launch {
-                    delay(3_000)
-                    updateChecks.state.map { it.automatic }.distinctUntilChanged().collectLatest { enabled ->
-                        if (enabled) updateChecks.check(automatic = true)
-                    }
+            }
+        }
+        lifecycleScope.launch {
+            snapshotFlow { startup.admitted }.first { it }
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                updateChecks.state.map { it.automatic }.distinctUntilChanged().collectLatest { enabled ->
+                    if (enabled) updateChecks.check(automatic = true)
                 }
             }
         }

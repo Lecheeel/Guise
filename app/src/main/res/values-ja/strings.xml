@@ -258,7 +258,7 @@
     <string name="update_installed_version">現在のバージョン %1$s</string>
     <string name="update_check">更新を確認</string>
     <string name="update_automatic">自動で更新を確認</string>
-    <string name="update_automatic_detail">Guise を開いている間に更新を確認し、新しいバージョンを設定画面に表示します。</string>
+    <string name="update_automatic_detail">Guise を開くたびに更新を確認し、新しいバージョンを設定画面に表示します。</string>
     <string name="update_ignore_reminder">このバージョンを無視</string>
     <string name="update_restore_reminder">このバージョンの通知を再表示</string>
     <string name="update_open_releases">GitHub のリリース一覧を開く</string>

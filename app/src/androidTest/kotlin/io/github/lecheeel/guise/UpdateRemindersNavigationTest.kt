@@ -1,7 +1,6 @@
 package io.github.lecheeel.guise
 
 import android.content.Context
-import android.os.SystemClock
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,14 +20,17 @@ import io.github.lecheeel.guise.ui.GuiseApp
 import io.github.lecheeel.guise.update.UpdateCheck
 import io.github.lecheeel.guise.update.UpdateChecks
 import kotlinx.coroutines.awaitCancellation
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.GlobalContext
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicInteger
 
 class UpdateRemindersNavigationTest {
     @get:Rule
@@ -53,7 +55,7 @@ class UpdateRemindersNavigationTest {
             compose.onNodeWithText(installed).assertIsDisplayed()
             compose.onNodeWithText(label(R.string.updates_title)).performClick()
             val automatic = compose.onNode(hasText(label(R.string.update_automatic)) and isToggleable())
-            automatic.assertIsOff().performClick().assertIsOn()
+            automatic.assertIsOn().performClick().assertIsOff().performClick().assertIsOn()
             compose.onNodeWithText(label(R.string.update_check)).performClick()
             compose.onNodeWithText(available).performScrollTo().assertIsDisplayed()
 
@@ -87,15 +89,13 @@ class UpdateForegroundCheckTest {
     @get:Rule val startup = StartupAccessRule()
 
     @Test
-    fun optedInForegroundCheckWaitsForStartupAndCancelsWhenTheActivityStops() {
+    fun defaultAutomaticCheckCancelsWhenTheActivityStops() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val preferencesName = "test-updates-lifecycle-${UUID.randomUUID()}"
         val started = CountDownLatch(1)
         val canceled = CountDownLatch(1)
-        val startedAt = AtomicLong(0)
         val checks = UpdateChecks(context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE), 400, query = {
-            startedAt.set(SystemClock.elapsedRealtime())
             started.countDown()
             try {
                 awaitCancellation()
@@ -107,14 +107,43 @@ class UpdateForegroundCheckTest {
         val original = koin.get<UpdateChecks>()
         koin.declare(checks)
         try {
-            instrumentation.runOnMainSync { checks.setAutomatic(true) }
-            val launchTime = SystemClock.elapsedRealtime()
             ActivityScenario.launch(MainActivity::class.java).use { activity ->
                 assertTrue("No foreground update request", started.await(12, TimeUnit.SECONDS))
-                assertTrue("Update request began during startup", startedAt.get() - launchTime >= 3_000)
                 activity.moveToState(Lifecycle.State.CREATED)
                 assertTrue("The backgrounded activity kept its request", canceled.await(4, TimeUnit.SECONDS))
                 activity.onActivity { it.finish() }
+            }
+        } finally {
+            koin.declare(original)
+            context.deleteSharedPreferences(preferencesName)
+        }
+    }
+
+    @Test
+    fun defaultChecksOnEachOpenEvenAfterARecentSuccess() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferencesName = "test-updates-reopen-${UUID.randomUUID()}"
+        val calls = AtomicInteger()
+        val requested = LinkedBlockingQueue<Int>()
+        val checks = UpdateChecks(context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE), 400, query = {
+            requested.add(calls.incrementAndGet())
+            UpdateCheck.Current("2.2.0")
+        })
+        val koin = GlobalContext.get()
+        val original = koin.get<UpdateChecks>()
+        koin.declare(checks)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { activity ->
+                assertEquals(1, requested.poll(12, TimeUnit.SECONDS))
+                activity.moveToState(Lifecycle.State.STARTED)
+                activity.moveToState(Lifecycle.State.RESUMED)
+                assertNull("A pause without leaving the foreground triggered another check", requested.poll(500, TimeUnit.MILLISECONDS))
+                activity.moveToState(Lifecycle.State.CREATED)
+                activity.moveToState(Lifecycle.State.RESUMED)
+                assertEquals(2, requested.poll(12, TimeUnit.SECONDS))
+            }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                assertEquals(3, requested.poll(12, TimeUnit.SECONDS))
             }
         } finally {
             koin.declare(original)
