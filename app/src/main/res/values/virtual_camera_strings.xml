@@ -34,4 +34,16 @@
     <string name="virtual_camera_legacy_preview_output">Camera1 NV21</string>
     <string name="virtual_camera_legacy_jpeg_output">Camera1 JPEG</string>
     <string name="virtual_camera_output_separator">", "</string>
+    <string name="virtual_camera_global">Apply globally</string>
+    <string name="virtual_camera_all_apps">All camera apps</string>
+    <string name="virtual_camera_geometry_media">Choose an image or video to adjust the picture.</string>
+    <string name="virtual_camera_mirror">Mirror horizontally</string>
+    <string name="virtual_camera_flip_vertical">Flip vertically</string>
+    <string name="virtual_camera_rotation">Clockwise rotation</string>
+    <string name="virtual_camera_hide_advanced">Hide advanced settings</string>
+    <string name="virtual_camera_advanced">Advanced settings</string>
+    <string name="virtual_camera_framing">Framing</string>
+    <string name="virtual_camera_fill">Fill the frame</string>
+    <string name="virtual_camera_fit">Fit entire image</string>
+    <string name="virtual_camera_resolution">Video source longest edge (px)</string>
 </resources>

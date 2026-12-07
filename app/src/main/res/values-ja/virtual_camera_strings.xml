@@ -34,4 +34,16 @@
     <string name="virtual_camera_legacy_preview_output">Camera1 NV21</string>
     <string name="virtual_camera_legacy_jpeg_output">Camera1 JPEG</string>
     <string name="virtual_camera_output_separator">、</string>
+    <string name="virtual_camera_global">全アプリに適用</string>
+    <string name="virtual_camera_all_apps">すべてのカメラアプリ</string>
+    <string name="virtual_camera_geometry_media">画像または動画を選択すると画面を調整できます。</string>
+    <string name="virtual_camera_mirror">左右反転</string>
+    <string name="virtual_camera_flip_vertical">上下反転</string>
+    <string name="virtual_camera_rotation">時計回りに回転</string>
+    <string name="virtual_camera_hide_advanced">詳細設定を閉じる</string>
+    <string name="virtual_camera_advanced">詳細設定</string>
+    <string name="virtual_camera_framing">表示方法</string>
+    <string name="virtual_camera_fill">画面いっぱいに表示</string>
+    <string name="virtual_camera_fit">全体を表示</string>
+    <string name="virtual_camera_resolution">動画素材の長辺（ピクセル）</string>
 </resources>

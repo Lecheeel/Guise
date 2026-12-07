@@ -29,6 +29,7 @@ internal class CameraVideoSource(
     private val reportFailure: (Exception) -> Unit,
     private val cache: CameraFrames.Cache,
     inherited: Array<*>?,
+    private val maxSide: Int = 640,
     private val decoded: ((CameraVideoFrame) -> Unit)? = null,
 ) {
     private class Decoded(val frame: CameraVideoFrame, val ptsUs: Long, cache: CameraFrames.Cache) {
@@ -157,7 +158,7 @@ internal class CameraVideoSource(
                     dueMs = startMs + timeMs
                     if (inUse() && (latest == null || SystemClock.elapsedRealtime() <= dueMs + 50)) {
                         frame = checkNotNull(codec.getOutputImage(output)) { "Video decoder returned no image" }.use {
-                            CameraVideoFrame.from(it, rotation, colorStandard, fullRange, if (decoded == null) 640 else 1280)
+                            CameraVideoFrame.from(it, rotation, colorStandard, fullRange, maxSide)
                         }
                     }
                 }

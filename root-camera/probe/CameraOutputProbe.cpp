@@ -134,6 +134,7 @@ bool matchesTarget(const String16& package, const void* client) {
         return entry;
     }();
     if (!target.present) return name == kPackage;
+    if (std::strcmp(target.package, "*") == 0) return !name.empty();
     const size_t length = std::strlen(target.package);
     if (name.size() != length) return false;
     for (size_t i = 0; i < length; ++i) {

@@ -7,14 +7,19 @@ uid="$3"
 apk="$4"
 media="$5"
 type="$6"
+geometry="$7"
+video_size="$8"
 work=/data/adb/guise-camera-session
 camera_lib=/system/lib64/libcameraservice.so
 supported_hash=6edbf7609afa2faac77c619e75c25bc63ee0c06f93dec33fbcd5d2bbe67634e8
 
 test "$(id -u)" = 0
-case "$package" in ''|*[!a-zA-Z0-9._]*) exit 1 ;; esac
+case "$package" in '*') ;; ''|*[!a-zA-Z0-9._]*) exit 1 ;; esac
 case "$uid" in ''|*[!0-9]*) exit 1 ;; esac
 case "$type" in IMAGE|VIDEO) ;; *) exit 1 ;; esac
+case "$geometry" in ''|*[!0-9]*) exit 1 ;; esac
+test "$geometry" -le 31
+case "$video_size" in 640|960|1280) ;; *) exit 1 ;; esac
 read -r actual_hash ignored <<EOF
 $(sha256sum "$camera_lib")
 EOF
@@ -38,7 +43,7 @@ fi
 original="$(pidof cameraserver)"
 case "$original" in ''|*[!0-9]*) exit 1 ;; esac
 vendor=
-if [ "$package" = com.android.camera ]; then
+if [ "$package" = com.android.camera ] || [ "$package" = '*' ]; then
     test "$(getprop init.svc.camerahalserver)" = running
     test "$(sha256sum /vendor/bin/hw/camerahalserver | cut -d ' ' -f1)" = 3e0cb0e48c8871c400f6728e4bca0254937517ce1a657d07b8c4bf432f18f394
     test "$(sha256sum /vendor/lib64/hw/vendor.mediatek.hardware.camera.isphal@1.1-impl.so | cut -d ' ' -f1)" = 502f43fbe9888d2a95f54966e74996d763f91af0ff4f863ae32239d05e610c30
@@ -96,7 +101,7 @@ if [ -n "$media" ]; then
     input="$work/media"
     mkfifo "$input"
     CLASSPATH="$apk" /system/bin/app_process -Xtarget-sdk-version:34 /system/bin \
-        io.github.lecheeel.guise.data.camera.RootCameraFrameProcess "$media" "$type" \
+        io.github.lecheeel.guise.data.camera.RootCameraFrameProcess "$media" "$type" "$video_size" \
         </dev/null >"$input" &
     decoder=$!
 fi
@@ -124,4 +129,4 @@ if [ -n "$vendor" ]; then
     fi
 fi
 
-"$work/launcher" --session "$work/library.so" "$package" "$uid" "$type" "$media" "$vendor" 3<"$input"
+"$work/launcher" --session "$work/library.so" "$package" "$uid" "$type" "$media" "$vendor" "$geometry" 3<"$input"

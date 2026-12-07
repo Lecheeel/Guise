@@ -30,7 +30,24 @@ internal data class CameraSelection(
     val mediaId: String?,
     val mediaName: String?,
     val mediaType: CameraMediaType,
+    val systemOptions: CameraSystemOptions,
 )
+
+internal data class CameraSystemOptions(
+    val global: Boolean = false,
+    val quarterTurns: Int = 0,
+    val mirror: Boolean = false,
+    val flipVertical: Boolean = false,
+    val fit: Boolean = false,
+    val videoSize: Int = 1280,
+) {
+    init {
+        require(quarterTurns in 0..3 && videoSize in listOf(640, 960, 1280))
+    }
+
+    val geometry: Int get() = quarterTurns + (if (mirror) 4 else 0) +
+        (if (flipVertical) 8 else 0) + (if (fit) 16 else 0)
+}
 
 internal class VirtualCameraSettings(
     private val context: Context,
@@ -42,10 +59,23 @@ internal class VirtualCameraSettings(
     private val state = MutableStateFlow(CameraSelection(
         prefs.getString(VirtualCameraSession.SELECTION_TARGET, null), prefs.getString(MEDIA_ID, null), prefs.getString(MEDIA_NAME, null),
         if (prefs.getBoolean(VIDEO, false)) CameraMediaType.VIDEO else CameraMediaType.IMAGE,
+        CameraSystemOptions(
+            prefs.getBoolean("global", false),
+            prefs.getInt("quarter_turns", 0),
+            prefs.getBoolean("mirror", false),
+            prefs.getBoolean("flip_vertical", false),
+            prefs.getBoolean("fit", false),
+            prefs.getInt("video_size", 1280),
+        ),
     ))
     val selection = state.asStateFlow()
     val systemBackendAvailable get() = root.available
     val systemStatus = root.status
+
+    suspend fun updateSystemOptions(change: (CameraSystemOptions) -> CameraSystemOptions) = edit {
+        check(root.available)
+        save(state.value.copy(systemOptions = change(state.value.systemOptions)))
+    }
 
     suspend fun selectTarget(packageName: String?) = edit {
         if (packageName != null) {
@@ -79,7 +109,9 @@ internal class VirtualCameraSettings(
     suspend fun start() = withContext(Dispatchers.IO) {
         mutex.withLock {
             val selection = state.value
-            val target = checkNotNull(selection.packageName) { "Choose a camera target first" }
+            val global = root.available && selection.systemOptions.global
+            val target = if (global) "com.android.camera" else
+                checkNotNull(selection.packageName) { "Choose a camera target first" }
             val uid = context.packageManager.getPackageUid(target, 0)
             val session = VirtualCameraSession(target, selection.mediaId, selection.mediaType)
             val media = selection.mediaId?.let { localMedia(it, selection.mediaType) }
@@ -100,7 +132,7 @@ internal class VirtualCameraSettings(
                 }
             }
             if (root.available) {
-                root.start(session, uid, media)
+                root.start(session, uid, media, selection.systemOptions)
                 return@withLock ProfileApplyStatus.SAVED
             }
             FrameworkClient.setVirtualCamera(
@@ -139,8 +171,12 @@ internal class VirtualCameraSettings(
     }
 
     private fun save(next: CameraSelection) {
+        val options = next.systemOptions
         check(prefs.edit().putString(VirtualCameraSession.SELECTION_TARGET, next.packageName).putString(MEDIA_ID, next.mediaId)
             .putString(MEDIA_NAME, next.mediaName).putBoolean(VIDEO, next.mediaType == CameraMediaType.VIDEO)
+            .putBoolean("global", options.global).putInt("quarter_turns", options.quarterTurns)
+            .putBoolean("mirror", options.mirror).putBoolean("flip_vertical", options.flipVertical)
+            .putBoolean("fit", options.fit).putInt("video_size", options.videoSize)
             .commit()) { "Could not save camera selection" }
         state.value = next
     }

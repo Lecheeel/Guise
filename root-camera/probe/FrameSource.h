@@ -12,6 +12,7 @@ struct FrameView {
     bool nv21 = false;
     std::shared_ptr<void> mapping;
     int64_t publishedNs = 0;
+    unsigned geometry = 0;
 };
 
 FrameView frameAt(int64_t timestamp);

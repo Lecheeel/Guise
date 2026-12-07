@@ -9,7 +9,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /** Produces tightly packed, video-range NV21 using the visible dimensions of each frame. */
-class CameraFrameFeed(file: File, type: CameraMediaType) : Closeable {
+class CameraFrameFeed(file: File, type: CameraMediaType, videoSize: Int) : Closeable {
     class Frame(val width: Int, val height: Int, val data: ByteArray)
 
     private val cache = CameraFrames.Cache()
@@ -21,7 +21,7 @@ class CameraFrameFeed(file: File, type: CameraMediaType) : Closeable {
     @Volatile private var failure: Exception? = null
     private val video = if (type == CameraMediaType.VIDEO) CameraVideoSource(
         { ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY) },
-        { failure = it }, cache, null,
+        { failure = it }, cache, null, videoSize,
         { frame ->
             if (!frames.offer(frame)) {
                 frames.poll()

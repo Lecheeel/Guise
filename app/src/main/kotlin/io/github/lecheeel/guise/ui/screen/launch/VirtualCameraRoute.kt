@@ -9,18 +9,21 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -61,10 +64,13 @@ internal fun VirtualCameraRoute() {
     val session = system?.session ?: configuration.virtualCamera
     val systemBackend = settings.systemBackendAvailable && configuration.virtualCamera == null
     val target = selection.packageName
+    val options = selection.systemOptions
+    val global = systemBackend && options.global
     val scope = rememberCoroutineScope()
     val showMessage = LocalShowMessage.current
     var busy by remember { mutableStateOf(false) }
     var choosingTarget by rememberSaveable { mutableStateOf(false) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     var outputs by remember(session, target) { mutableStateOf<List<FrameworkReloadDetail>?>(null) }
 
     fun runAction(action: suspend () -> Unit) {
@@ -101,7 +107,7 @@ internal fun VirtualCameraRoute() {
         )
     }
 
-    InformationScaffold(stringResource(R.string.virtual_camera_title)) { modifier ->
+    LaunchScaffold(LaunchTab.CAMERA) { modifier, _ ->
         InformationColumn(modifier) {
             Text(
                 stringResource(if (session != null) R.string.virtual_camera_running else R.string.virtual_camera_stopped),
@@ -112,9 +118,17 @@ internal fun VirtualCameraRoute() {
                 style = MaterialTheme.typography.titleLarge,
             )
             SettingGroup {
-                if (session != null) {
+                if (systemBackend) {
+                    CameraToggle(stringResource(R.string.virtual_camera_global), global, !busy && session == null) {
+                        runAction { settings.updateSystemOptions { it.copy(global = !global) } }
+                    }
+                    SettingDivider()
+                }
+                if (global || session != null) {
                     ListItem(
-                        supportingContent = { Text(session.packageName) },
+                        supportingContent = {
+                            Text(if (global) stringResource(R.string.virtual_camera_all_apps) else session?.packageName.orEmpty())
+                        },
                     ) { Text(stringResource(R.string.virtual_camera_target)) }
                 } else {
                     SettingLink(
@@ -159,7 +173,7 @@ internal fun VirtualCameraRoute() {
                 } }) {
                     Text(stringResource(R.string.virtual_camera_stop))
                 }
-                systemBackend -> Button(enabled = !busy && target != null, onClick = { runAction {
+                systemBackend -> Button(enabled = !busy && (global || target != null), onClick = { runAction {
                     settings.start()
                     showMessage(R.string.virtual_camera_running)
                 } }) { Text(stringResource(R.string.virtual_camera_start)) }
@@ -173,6 +187,45 @@ internal fun VirtualCameraRoute() {
             }
             if (systemBackend) {
                 Text(stringResource(R.string.virtual_camera_system), style = MaterialTheme.typography.bodyMedium)
+                val editable = !busy && session == null && selection.mediaId != null
+                if (selection.mediaId == null) {
+                    Text(stringResource(R.string.virtual_camera_geometry_media), style = MaterialTheme.typography.bodyMedium)
+                }
+                SettingGroup {
+                    CameraToggle(stringResource(R.string.virtual_camera_mirror), options.mirror, editable) {
+                        runAction { settings.updateSystemOptions { it.copy(mirror = !it.mirror) } }
+                    }
+                    SettingDivider()
+                    CameraToggle(stringResource(R.string.virtual_camera_flip_vertical), options.flipVertical, editable) {
+                        runAction { settings.updateSystemOptions { it.copy(flipVertical = !it.flipVertical) } }
+                    }
+                    SettingDivider()
+                    CameraChoices(
+                        stringResource(R.string.virtual_camera_rotation),
+                        (0..3).map { "${it * 90}°" },
+                        options.quarterTurns,
+                        editable,
+                    ) { index -> runAction { settings.updateSystemOptions { it.copy(quarterTurns = index) } } }
+                }
+                OutlinedButton(onClick = { advanced = !advanced }) {
+                    Text(stringResource(if (advanced) R.string.virtual_camera_hide_advanced else R.string.virtual_camera_advanced))
+                }
+                if (advanced) {
+                    val resolutions = listOf(640, 960, 1280)
+                    SettingGroup {
+                        CameraChoices(
+                            stringResource(R.string.virtual_camera_framing),
+                            listOf(stringResource(R.string.virtual_camera_fill), stringResource(R.string.virtual_camera_fit)),
+                            if (options.fit) 1 else 0, editable,
+                        ) { index -> runAction { settings.updateSystemOptions { it.copy(fit = index == 1) } } }
+                        SettingDivider()
+                        CameraChoices(
+                            stringResource(R.string.virtual_camera_resolution),
+                            resolutions.map { it.toString() }, resolutions.indexOf(options.videoSize),
+                            !busy && session == null,
+                        ) { index -> runAction { settings.updateSystemOptions { it.copy(videoSize = resolutions[index]) } } }
+                    }
+                }
             } else if (service == null) {
                 Text(stringResource(R.string.framework_unavailable), style = MaterialTheme.typography.bodyMedium)
             }
@@ -185,6 +238,30 @@ internal fun VirtualCameraRoute() {
             if (!systemBackend) Text(stringResource(R.string.virtual_camera_outputs), style = MaterialTheme.typography.bodyMedium)
         }
     }
+}
+
+@Composable
+private fun CameraToggle(label: String, checked: Boolean, enabled: Boolean, change: () -> Unit) {
+    ListItem(
+        modifier = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch) { change() },
+        trailingContent = { Switch(checked, onCheckedChange = null, enabled = enabled) },
+    ) { Text(label) }
+}
+
+@Composable
+private fun CameraChoices(label: String, choices: List<String>, selected: Int, enabled: Boolean, select: (Int) -> Unit) {
+    ListItem(
+        supportingContent = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                choices.forEachIndexed { index, value ->
+                    FilterChip(
+                        selected = index == selected, enabled = enabled,
+                        onClick = { select(index) }, label = { Text(value) },
+                    )
+                }
+            }
+        },
+    ) { Text(label) }
 }
 
 @Composable

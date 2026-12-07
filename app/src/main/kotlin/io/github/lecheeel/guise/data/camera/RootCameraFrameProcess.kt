@@ -11,9 +11,9 @@ import java.nio.ByteOrder
 object RootCameraFrameProcess {
     @JvmStatic
     fun main(arguments: Array<String>) {
-        require(arguments.size == 2)
+        require(arguments.size == 3)
         val type = CameraMediaType.valueOf(arguments[1])
-        CameraFrameFeed(File(arguments[0]), type).use { feed ->
+        CameraFrameFeed(File(arguments[0]), type, arguments[2].toInt()).use { feed ->
             val header = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
                 .put("GVNV".toByteArray(Charsets.US_ASCII))
             val output = BufferedOutputStream(System.out)

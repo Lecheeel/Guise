@@ -148,12 +148,6 @@ private fun DashboardAppProfiles(config: ModuleConfiguration, modifier: Modifier
             ) { nav.navigate(AppOverridesDestination) }
             SettingDivider()
             SettingLink(
-                Icons.Outlined.CameraAlt,
-                stringResource(R.string.virtual_camera_title),
-                stringResource(if (config.virtualCamera == null) R.string.virtual_camera_stopped else R.string.virtual_camera_running),
-            ) { nav.navigate(VirtualCameraDestination) }
-            SettingDivider()
-            SettingLink(
                 Icons.Outlined.FolderCopy,
                 stringResource(R.string.backup_title),
                 stringResource(R.string.backup_dashboard_detail),
@@ -222,20 +216,28 @@ internal fun EnvironmentRoute() {
     }
 }
 
-private enum class LaunchTab(@param:StringRes val label: Int, val icon: ImageVector) {
+internal enum class LaunchTab(@param:StringRes val label: Int, val icon: ImageVector) {
     PROFILES(R.string.settings_tab, Icons.Outlined.Tune),
     ENVIRONMENT(R.string.environment_title, Icons.Outlined.Sensors),
+    CAMERA(R.string.virtual_camera_title, Icons.Outlined.CameraAlt),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LaunchScaffold(selectedTab: LaunchTab, content: @Composable (Modifier, Boolean) -> Unit) {
+internal fun LaunchScaffold(selectedTab: LaunchTab, content: @Composable (Modifier, Boolean) -> Unit) {
     val nav = LocalNavHostController.current
     fun select(tab: LaunchTab) {
         if (tab == selectedTab) return
         when (tab) {
             LaunchTab.PROFILES -> nav.popBackStack<DashboardDestination>(inclusive = false)
-            LaunchTab.ENVIRONMENT -> nav.navigate(EnvironmentDestination) { launchSingleTop = true }
+            LaunchTab.ENVIRONMENT -> nav.navigate(EnvironmentDestination) {
+                popUpTo<DashboardDestination>()
+                launchSingleTop = true
+            }
+            LaunchTab.CAMERA -> nav.navigate(VirtualCameraDestination) {
+                popUpTo<DashboardDestination>()
+                launchSingleTop = true
+            }
         }
     }
 

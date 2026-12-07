@@ -26,7 +26,7 @@ internal class RootCameraBackend(context: Context) {
         val pid = pid
     }
 
-    private class Operation(session: VirtualCameraSession, uid: Int, media: File?) {
+    private class Operation(session: VirtualCameraSession, uid: Int, media: File?, val options: CameraSystemOptions) {
         val session = session
         val uid = uid
         val media = media
@@ -43,11 +43,11 @@ internal class RootCameraBackend(context: Context) {
     val available = Build.FINGERPRINT == SUPPORTED_FINGERPRINT &&
         context.assets.list(ASSET_DIRECTORY).orEmpty().toSet().containsAll(ASSETS)
 
-    suspend fun start(session: VirtualCameraSession, uid: Int, media: File?) {
+    suspend fun start(session: VirtualCameraSession, uid: Int, media: File?, options: CameraSystemOptions) {
         check(available) { "This firmware does not have a system camera backend" }
         val work = synchronized(lock) {
             check(operation == null) { "The system camera backend is already starting or running" }
-            Operation(session, uid, media).also { operation = it }
+            Operation(session, uid, media, options).also { operation = it }
         }
         try {
             context.startForegroundService(Intent(context, RootCameraService::class.java))
@@ -105,9 +105,11 @@ internal class RootCameraBackend(context: Context) {
         try {
             check(!work.stop.isCompleted) { "The camera start was cancelled" }
             val command = listOf(
-                File(assets, "run-session.sh").path, assets.path, work.session.packageName,
+                File(assets, "run-session.sh").path, assets.path,
+                if (work.options.global) "*" else work.session.packageName,
                 work.uid.toString(), context.applicationInfo.sourceDir, work.media?.path.orEmpty(),
                 work.session.mediaType.name,
+                work.options.geometry.toString(), work.options.videoSize.toString(),
             ).joinToString(" ", transform = ::shellQuote)
             val child = ProcessBuilder("su", "-c", "exec /system/bin/sh $command")
                 .redirectErrorStream(true).start().also { process = it }

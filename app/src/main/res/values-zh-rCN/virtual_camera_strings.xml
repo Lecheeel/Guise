@@ -34,4 +34,16 @@
     <string name="virtual_camera_legacy_preview_output">Camera1 NV21</string>
     <string name="virtual_camera_legacy_jpeg_output">Camera1 JPEG</string>
     <string name="virtual_camera_output_separator">、</string>
+    <string name="virtual_camera_global">全局应用</string>
+    <string name="virtual_camera_all_apps">所有相机应用</string>
+    <string name="virtual_camera_geometry_media">选择图片或视频后可调整画面。</string>
+    <string name="virtual_camera_mirror">左右镜像</string>
+    <string name="virtual_camera_flip_vertical">上下翻转</string>
+    <string name="virtual_camera_rotation">顺时针旋转</string>
+    <string name="virtual_camera_hide_advanced">收起进阶设置</string>
+    <string name="virtual_camera_advanced">进阶设置</string>
+    <string name="virtual_camera_framing">画面构图</string>
+    <string name="virtual_camera_fill">裁切铺满</string>
+    <string name="virtual_camera_fit">保留完整画面</string>
+    <string name="virtual_camera_resolution">视频素材最长边（像素）</string>
 </resources>

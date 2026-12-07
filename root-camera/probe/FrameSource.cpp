@@ -137,20 +137,27 @@ public:
     }
 
 private:
-    static bool isVideo() {
-        static const int mediaType = [] {
+    struct Settings {
+        int media = 0;
+        unsigned geometry = 0;
+    };
+
+    static const Settings& settings() {
+        static const Settings options = [] {
             char package[256];
             unsigned int uid;
-            int type = 0;
+            Settings value;
             FILE* target = std::fopen(GUISE_TARGET_PATH, "re");
             if (target != nullptr) {
-                std::fscanf(target, "%255s %u %d", package, &uid, &type);
+                std::fscanf(target, "%255s %u %d %u", package, &uid, &value.media, &value.geometry);
                 std::fclose(target);
             }
-            return type;
+            return value;
         }();
-        return mediaType == 2;
+        return options;
     }
+
+    static bool isVideo() { return settings().media == 2; }
 
     FrameView read(const char* path) {
         const int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
@@ -185,7 +192,7 @@ private:
                                 header.width, header.height);
         }
         current_ = {static_cast<const uint8_t*>(page) + sizeof(packet), header.width, header.height,
-                    true, mapping, packet.published_ns};
+                    true, mapping, packet.published_ns, settings().geometry};
         inode_ = info.st_ino;
         device_ = info.st_dev;
         return current_;

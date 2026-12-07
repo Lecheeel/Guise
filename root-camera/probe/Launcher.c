@@ -202,10 +202,10 @@ static int publish_frame(const struct GuiseLiveFrameHeader* header, const void* 
     return status;
 }
 
-static int publish_target(const char* package, const char* uid, int media) {
+static int publish_target(const char* package, const char* uid, int media, const char* geometry) {
     const int fd = open(GUISE_TARGET_PATH, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0444);
     if (fd < 0) return -1;
-    const int status = dprintf(fd, "%s %s %d\n", package, uid, media) < 0 ||
+    const int status = dprintf(fd, "%s %s %d %s\n", package, uid, media, geometry) < 0 ||
             fchmod(fd, 0444) != 0 ||
             fsetxattr(fd, "security.selinux", library_label, sizeof(library_label), 0) != 0;
     close(fd);
@@ -366,7 +366,7 @@ static int supervise(int media, int video, int with_vendor) {
 }
 
 int main(int argc, char** argv) {
-    const int session = argc == 8 && strcmp(argv[1], "--session") == 0;
+    const int session = argc == 9 && strcmp(argv[1], "--session") == 0;
     const int probe = argc == 2 &&
             (strcmp(argv[1], "--check-mount") == 0 || strcmp(argv[1], "--camera") == 0);
     if (geteuid() != 0 || (!session && !probe)) return EXIT_FAILURE;
@@ -382,7 +382,7 @@ int main(int argc, char** argv) {
                 setxattr(GUISE_FRAME_HISTORY, "security.selinux", library_label, sizeof(library_label), 0) != 0)) {
             return report("prepare camera frame history");
         }
-        if (publish_target(argv[3], argv[4], video ? 2 : media) != 0) {
+        if (publish_target(argv[3], argv[4], video ? 2 : media, argv[8]) != 0) {
             return report("configure camera target");
         }
         return supervise(media, video, vendor);

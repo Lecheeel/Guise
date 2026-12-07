@@ -74,7 +74,7 @@ const Target& target() {
         if (file != nullptr) {
             char package[256];
             result.valid = std::fscanf(file, "%255s %u %d", package, &result.uid, &result.media) == 3 &&
-                           std::strcmp(package, "com.android.camera") == 0;
+                           (std::strcmp(package, "com.android.camera") == 0 || std::strcmp(package, "*") == 0);
             std::fclose(file);
         }
         return result;
