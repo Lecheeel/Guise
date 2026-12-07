@@ -52,4 +52,9 @@
     <string name="virtual_camera_backend_auto">自动选择</string>
     <string name="virtual_camera_backend_framework">应用侧（Xposed）</string>
     <string name="virtual_camera_backend_auto_detail">自动选择会在此设备上使用%1$s。</string>
+    <string name="virtual_camera_firmware">设备固件</string>
+    <string name="virtual_camera_firmware_supported">此固件可使用系统后端。</string>
+    <string name="virtual_camera_firmware_unsupported">此固件无法使用系统后端。</string>
+    <string name="virtual_camera_capabilities_system">系统后端支持预览、录像和标准 JPEG。</string>
+    <string name="virtual_camera_capabilities_miui">系统后端支持预览、录像和标准 JPEG，并为原厂相机提供 MediaTek ISP 成片支持。</string>
 </resources>

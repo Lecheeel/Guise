@@ -52,4 +52,9 @@
     <string name="virtual_camera_backend_auto">自動選択</string>
     <string name="virtual_camera_backend_framework">アプリ側（Xposed）</string>
     <string name="virtual_camera_backend_auto_detail">この端末では自動選択で%1$sを使用します。</string>
+    <string name="virtual_camera_firmware">端末のファームウェア</string>
+    <string name="virtual_camera_firmware_supported">このファームウェアでシステム側を使用できます。</string>
+    <string name="virtual_camera_firmware_unsupported">このファームウェアではシステム側を使用できません。</string>
+    <string name="virtual_camera_capabilities_system">システム側はプレビュー、動画撮影、標準 JPEG に対応します。</string>
+    <string name="virtual_camera_capabilities_miui">システム側はプレビュー、動画撮影、標準 JPEG に対応し、標準カメラでは MediaTek ISP の静止画出力にも対応します。</string>
 </resources>

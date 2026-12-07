@@ -52,4 +52,9 @@
     <string name="virtual_camera_backend_auto">Automatic</string>
     <string name="virtual_camera_backend_framework">App-side (Xposed)</string>
     <string name="virtual_camera_backend_auto_detail">Automatic uses %1$s on this device.</string>
+    <string name="virtual_camera_firmware">Device firmware</string>
+    <string name="virtual_camera_firmware_supported">System backend available on this firmware.</string>
+    <string name="virtual_camera_firmware_unsupported">System backend unavailable on this firmware.</string>
+    <string name="virtual_camera_capabilities_system">System outputs include preview, recording and standard JPEG.</string>
+    <string name="virtual_camera_capabilities_miui">System outputs include preview, recording and standard JPEG, plus MediaTek ISP support for the stock camera.</string>
 </resources>

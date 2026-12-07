@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.ui.screen.launch
 
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -285,12 +286,33 @@ internal fun VirtualCameraRoute() {
                     },
                     backends.indexOf(selection.backend), !busy && session == null,
                 ) { index -> runAction { settings.selectBackend(backends[index]) } }
+                SettingDivider()
+                ListItem(
+                    supportingContent = {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(Build.FINGERPRINT)
+                            Text(stringResource(
+                                if (settings.systemBackendAvailable) R.string.virtual_camera_firmware_supported
+                                else R.string.virtual_camera_firmware_unsupported,
+                            ))
+                        }
+                    },
+                ) { Text(stringResource(R.string.virtual_camera_firmware)) }
             }
             if (selection.backend == CameraBackend.AUTO) {
                 Text(
                     stringResource(
                         R.string.virtual_camera_backend_auto_detail,
                         stringResource(if (systemBackend) R.string.virtual_camera_system else R.string.virtual_camera_backend_framework),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (systemBackend) {
+                Text(
+                    stringResource(
+                        if (global || target == "com.android.camera") R.string.virtual_camera_capabilities_miui
+                        else R.string.virtual_camera_capabilities_system,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
