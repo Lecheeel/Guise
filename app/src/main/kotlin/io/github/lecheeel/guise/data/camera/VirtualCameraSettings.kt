@@ -168,17 +168,7 @@ internal class VirtualCameraSettings(
     private fun saveVideo(uri: Uri, destination: File) {
         val stream = requireNotNull(context.contentResolver.openInputStream(uri))
         stream.use { input ->
-            destination.outputStream().use { output ->
-                val buffer = ByteArray(64 * 1024)
-                var total = 0L
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    require(total <= MAX_VIDEO_BYTES) { "Camera video is over 100 MiB" }
-                    output.write(buffer, 0, count)
-                }
-            }
+            destination.outputStream().use { output -> input.copyTo(output, bufferSize = 64 * 1024) }
         }
         val extractor = MediaExtractor()
         try {
@@ -221,6 +211,5 @@ internal class VirtualCameraSettings(
         const val MEDIA_NAME = "media_name"
         const val VIDEO = "video"
         const val MAX_SIDE = 1600
-        const val MAX_VIDEO_BYTES = 100L * 1024 * 1024
     }
 }

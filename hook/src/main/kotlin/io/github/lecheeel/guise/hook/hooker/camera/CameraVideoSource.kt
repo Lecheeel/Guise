@@ -14,8 +14,7 @@ fun findCameraVideoTrack(extractor: MediaExtractor): Int {
         if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") != true) continue
         val width = format.getInteger(MediaFormat.KEY_WIDTH)
         val height = format.getInteger(MediaFormat.KEY_HEIGHT)
-        val validSize = width > 0 && height > 0 && width.toLong() * height <= 4_200_000
-        if (validSize && cameraVideoDecoder(format) != null) return index
+        if (width > 0 && height > 0 && cameraVideoDecoder(format) != null) return index
     }
     throw IllegalArgumentException("No supported video track")
 }
