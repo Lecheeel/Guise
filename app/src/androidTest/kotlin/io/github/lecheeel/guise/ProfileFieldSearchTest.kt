@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isToggleable
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -34,6 +36,46 @@ import kotlin.math.roundToInt
 class ProfileFieldSearchTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun shuffleKeepsAGroupCollapsedAndFillsTheWholeGroupThroughSearch() {
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val original = store.configuration.value
+        val initial = HookProfiles(wifiSsid = "Keep my Wi-Fi")
+        try {
+            store.setDefaultProfile(initial)
+            compose.onNodeWithText(label(R.string.dashboard_shared_profile)).performScrollTo().performClick()
+            val battery = label(R.string.profile_battery)
+            val shuffleBattery = compose.activity.getString(R.string.profile_randomize_section, battery)
+            val batterySection = hasText(battery) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            fieldList.performScrollToNode(hasContentDescription(shuffleBattery))
+            compose.onNodeWithContentDescription(shuffleBattery).performClick()
+            compose.onNode(batterySection)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, label(R.string.section_collapsed)))
+            compose.onNodeWithText(label(R.string.profile_battery_level)).assertDoesNotExist()
+            assertEquals(initial, store.configuration.value.profile)
+
+            fieldList.performScrollToIndex(0)
+            val search = compose.onNodeWithText(label(R.string.profile_search_fields)).performScrollTo()
+            search.performTextInput(label(R.string.version_name))
+            search.performImeAction()
+            val shuffle = compose.activity.getString(R.string.profile_randomize_section, label(R.string.app_info))
+            fieldList.performScrollToNode(hasContentDescription(shuffle))
+            compose.onNodeWithContentDescription(shuffle).performClick()
+            compose.onNodeWithText(label(R.string.version_code)).assertDoesNotExist()
+            assertEquals(initial, store.configuration.value.profile)
+
+            compose.onNode(hasText(label(R.string.settings_save)) and isEnabled()).performClick()
+            compose.waitUntil(5_000) { store.configuration.value.profile.versionCode != null }
+            val applied = store.configuration.value.profile
+            val (major, minor, patch) = checkNotNull(applied.versionName).split('.').map(String::toLong)
+            assertEquals(major * 10_000 + minor * 100 + patch, applied.versionCode)
+            assertTrue(checkNotNull(applied.batteryLevel) in 0..100)
+            assertEquals(initial, applied.copy(versionName = null, versionCode = null, batteryLevel = null))
+        } finally {
+            store.updateConfiguration { original }
+        }
+    }
 
     @Test
     fun searchesCollapsedSectionsAndPreservesUnconfirmedInputThroughRecreation() {

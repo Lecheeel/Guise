@@ -2,6 +2,8 @@ package io.github.lecheeel.guise
 
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
+import io.github.lecheeel.guise.data.repository.profile.isPhoneNumber
+import io.github.lecheeel.guise.data.repository.profile.parseBuildFingerprint
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceCellProfileItems
@@ -13,14 +15,72 @@ import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileEditorSection
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseEditor
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseHeader
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfilesReviseItemsDef
+import io.github.lecheeel.guise.ui.screen.profile.editor.applyRandomValues
 import io.github.lecheeel.guise.ui.screen.profile.editor.applyTemplate
+import io.github.lecheeel.guise.ui.screen.profile.editor.hideCellLocationEditor
+import io.github.lecheeel.guise.ui.screen.profile.editor.hideWifiLocationEditor
 import io.github.lecheeel.guise.ui.screen.profile.editor.profileFieldSearchKey
+import io.github.lecheeel.guise.ui.screen.profile.editor.randomProfileSection
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class ProfileFieldIndexTest {
+    @Test
+    fun randomValuesConfigureEachGroupAndKeepOtherDraftFields() = runBlocking {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val seed = Random(42)
+        val start = HookProfiles(
+            packageName = "test.profile",
+            simPresent = false,
+            disableWifiLocation = true,
+            disableCellLocation = true,
+            properties = PropertiesProfile(customProperties = mapOf("ro.example.test" to "keep")),
+            batteryLevel = 47,
+            versionCode = 123,
+        )
+        val groups = ProfilesReviseItemsDef + DeviceProfileItems + DeviceIdentityProfileItems +
+            DeviceCellProfileItems + DeviceSystemProfileItems
+        for (group in groups) {
+            val header = group.filterIsInstance<ProfileReviseHeader>().single()
+            val entries = group.filterIsInstance<ProfileReviseEditor>()
+            val fields = entries.filterIsInstance<ProfileReviseEditor.Editor<*>>()
+            val section = ProfileEditorSection(header, entries, emptyList())
+            val generated = randomProfileSection(header.title, assets, seed)
+            val draft = section.applyRandomValues(start, generated)
+            for (field in fields) {
+                if (field === hideWifiLocationEditor || field === hideCellLocationEditor) {
+                    assertEquals("Field ${field.title}", field.value(generated), field.value(draft))
+                } else {
+                    assertTrue("Field ${field.title}", field.isEdited(draft))
+                }
+            }
+            assertEquals(start.packageName, draft.packageName)
+            if (header.title != R.string.profile_battery) assertEquals(start.batteryLevel, draft.batteryLevel)
+            if (header.title != R.string.app_info) assertEquals(start.versionCode, draft.versionCode)
+            assertEquals("keep", draft.properties.customProperties["ro.example.test"])
+            when (header.title) {
+                R.string.system_properties -> {
+                    val props = draft.properties
+                    val fingerprint = checkNotNull(parseBuildFingerprint(checkNotNull(props.fingerprint)))
+                    assertEquals(props.product, fingerprint.product)
+                    assertEquals(props.device, fingerprint.device)
+                    assertEquals(props.androidRelease, fingerprint.androidRelease)
+                    assertEquals(props.buildId, fingerprint.buildId)
+                }
+                R.string.profile_carrier_title -> {
+                    assertEquals(draft.simOperator, draft.networkOperator)
+                    assertEquals(draft.simCountryIso, draft.networkCountryIso)
+                    assertTrue(isPhoneNumber(checkNotNull(draft.simPhoneNumber)))
+                    assertEquals(if (R.string.profile_sim_present in fields.map { it.title }) true else start.simPresent, draft.simPresent)
+                }
+            }
+        }
+    }
+
     @Test
     fun supportedSectionsHaveUniqueRestorableEditorsAndSearchWorksOffline() {
         val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources

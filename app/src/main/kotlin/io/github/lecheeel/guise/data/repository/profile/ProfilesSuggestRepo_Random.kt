@@ -70,10 +70,6 @@ val SerialNumberRandomRepo = RandomRepo {
 val WiFiNameRandomRepo = RandomRepo {
     val wifiBrand = listOf("TP-Link", "ASUS", "Xiaomi", "HUAWEI")
     val randomString = (1..(4..8).random()).joinToString("") { ('A'..'Z').random().toString() }
-    val wifiName = listOf(
-        wifiBrand.random(),
-        randomString,
-        if (Random.nextBoolean()) "5G" else ""
-    ).joinToString("-")
+    val wifiName = "${wifiBrand.random()}-$randomString" + if (Random.nextBoolean()) "-5G" else ""
     ProfileSuggest(wifiName, wifiName)
 }

@@ -386,6 +386,8 @@
     <string name="section_collapsed">折りたたみ済み</string>
     <string name="profile_clear_field_search">項目の検索条件を消去</string>
     <string name="profile_configured_only">設定済みのみ</string>
+    <string name="profile_randomize_section">%1$sをランダム入力</string>
+    <string name="profile_randomize_failed">このグループをランダム入力できませんでした。</string>
     <string name="profile_no_matching_fields">一致する設定項目がありません</string>
     <string name="scope_allow">許可リスト</string>
     <string name="scope_allow_detail">選択したアプリに設定を適用します。</string>

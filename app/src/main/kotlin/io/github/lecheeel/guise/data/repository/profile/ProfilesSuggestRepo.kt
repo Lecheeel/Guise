@@ -11,6 +11,7 @@ sealed interface ProfilesSuggestRepo {
     interface Remote : ProfilesSuggestRepo
 
     class Random<out T>(private val generate: () -> ProfileSuggest<out T>) : ProfilesSuggestRepo {
-        fun generate(size: Int) = (0 until size).map { generate.invoke() }.toSet()
+        fun generate() = generate.invoke()
+        fun generate(size: Int) = (0 until size).map { generate() }.toSet()
     }
 }

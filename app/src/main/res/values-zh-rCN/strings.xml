@@ -386,6 +386,8 @@
     <string name="section_collapsed">已折叠</string>
     <string name="profile_clear_field_search">清除配置项搜索</string>
     <string name="profile_configured_only">仅已配置</string>
+    <string name="profile_randomize_section">随机填充%1$s</string>
+    <string name="profile_randomize_failed">无法随机填充此分组。</string>
     <string name="profile_no_matching_fields">没有匹配的配置项</string>
     <string name="scope_allow">白名单</string>
     <string name="scope_allow_detail">仅对勾选的应用生效。</string>

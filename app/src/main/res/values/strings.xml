@@ -393,6 +393,8 @@
     <string name="section_collapsed">Collapsed</string>
     <string name="profile_clear_field_search">Clear field search</string>
     <string name="profile_configured_only">Configured only</string>
+    <string name="profile_randomize_section">Randomize %1$s</string>
+    <string name="profile_randomize_failed">Could not fill this group.</string>
     <string name="profile_no_matching_fields">No matching profile fields</string>
     <string name="profile_cell_cid" translatable="false">CID</string>
     <string name="profile_cell_lac_tac" translatable="false">LAC / TAC</string>

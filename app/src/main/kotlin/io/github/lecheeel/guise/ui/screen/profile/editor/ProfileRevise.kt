@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -54,11 +55,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
@@ -85,6 +88,7 @@ import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
 import io.github.lecheeel.guise.ui.screen.profile.TEMPLATE_DRAFT
 import io.github.lecheeel.guise.ui.screen.profile.TEMPLATE_RESULT
 import io.github.lecheeel.guise.util.app.App
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,6 +126,13 @@ internal fun ProfileRevise(
     }
     val resources = LocalResources.current
     val configuration = LocalConfiguration.current
+    val assets = LocalContext.current.assets
+    val snackbar = LocalSnackBarHostState.current
+    val scope = rememberCoroutineScope()
+    val randomizeError = stringResource(R.string.profile_randomize_failed)
+    val canRandomize by rememberUpdatedState(enabled)
+    val currentState by rememberUpdatedState(state)
+    var randomizing by remember { mutableStateOf(false) }
     val sections = remember(groups, resources, configuration) {
         groups.map { group ->
             val header = group.filterIsInstance<ProfileReviseHeader>().single()
@@ -152,6 +163,26 @@ internal fun ProfileRevise(
     fun edit(editor: ProfileReviseEditor) {
         focus.clearFocus()
         state.edit(editor)
+    }
+
+    fun randomize(section: ProfileEditorSection) {
+        if (!canRandomize || randomizing) return
+        focus.clearFocus()
+        randomizing = true
+        scope.launch {
+            try {
+                val generated = randomProfileSection(section.header.title, assets)
+                if (canRandomize && currentState === state) {
+                    state.update(section.applyRandomValues(state.profilesState.value, generated))
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                scope.launch { snackbar.showSnackbar(randomizeError) }
+            } finally {
+                randomizing = false
+            }
+        }
     }
 
     fun search(text: String) {
@@ -244,8 +275,16 @@ internal fun ProfileRevise(
                                 if (count > 0) Text(stringResource(R.string.settings_fields_configured, count))
                             },
                             trailingContent = {
-                                if (!filtering) {
-                                    Icon(if (showFields) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { randomize(section) }, enabled = enabled && !randomizing) {
+                                        Icon(
+                                            Icons.Outlined.Shuffle,
+                                            contentDescription = stringResource(R.string.profile_randomize_section, stringResource(header.title)),
+                                        )
+                                    }
+                                    if (!filtering) {
+                                        Icon(if (showFields) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+                                    }
                                 }
                             },
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
