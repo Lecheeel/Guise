@@ -51,6 +51,10 @@ Based on [Guise](https://github.com/Houvven/Guise) [@Lortunate](https://github.c
 
 **[Portal](https://github.com/Lecheeel/Portal)** 是一个 Android 虚拟定位工具，适合路线播放、悬浮摇杆和进阶 GNSS/NMEA 模拟，与定位相关更推荐使用。
 
+## 许可证
+
+Guise 项目有权授权的源码采用 [Apache License 2.0](LICENSE)。上游代码、第三方组件和数据的授权以各权利人的条款为准。
+
 ## 致谢
 
 [Lortunate](https://github.com/Lortunate)
