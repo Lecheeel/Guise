@@ -46,4 +46,6 @@
     <string name="virtual_camera_fill">裁切铺满</string>
     <string name="virtual_camera_fit">保留完整画面</string>
     <string name="virtual_camera_resolution">视频素材最长边（像素）</string>
+    <string name="virtual_camera_starting">正在启动…</string>
+    <string name="virtual_camera_stopping">正在停止…</string>
 </resources>

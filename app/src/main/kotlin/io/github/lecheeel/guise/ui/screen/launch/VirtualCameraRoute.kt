@@ -2,23 +2,41 @@ package io.github.lecheeel.guise.ui.screen.launch
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,6 +71,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
+private enum class CameraAction(val label: Int, val running: Boolean, val pending: Boolean = false) {
+    START(R.string.virtual_camera_start, false),
+    STARTING(R.string.virtual_camera_starting, false, true),
+    STOP(R.string.virtual_camera_stop, true),
+    STOPPING(R.string.virtual_camera_stopping, true, true),
+}
+
 @Composable
 internal fun VirtualCameraRoute() {
     val settings = koinInject<VirtualCameraSettings>()
@@ -69,13 +95,15 @@ internal fun VirtualCameraRoute() {
     val scope = rememberCoroutineScope()
     val showMessage = LocalShowMessage.current
     var busy by remember { mutableStateOf(false) }
+    var transition by remember { mutableStateOf<CameraAction?>(null) }
     var choosingTarget by rememberSaveable { mutableStateOf(false) }
     var advanced by rememberSaveable { mutableStateOf(false) }
     var outputs by remember(session, target) { mutableStateOf<List<FrameworkReloadDetail>?>(null) }
 
-    fun runAction(action: suspend () -> Unit) {
+    fun runAction(pending: CameraAction? = null, action: suspend () -> Unit) {
         if (busy) return
         busy = true
+        transition = pending
         scope.launch {
             try {
                 action()
@@ -84,6 +112,7 @@ internal fun VirtualCameraRoute() {
             } catch (_: Exception) {
                 showMessage(R.string.virtual_camera_error)
             } finally {
+                transition = null
                 busy = false
             }
         }
@@ -117,6 +146,33 @@ internal fun VirtualCameraRoute() {
                 },
                 style = MaterialTheme.typography.titleLarge,
             )
+            if (transition == null && session == null && !systemBackend &&
+                service != null && target != null && approved != null && target !in approved.orEmpty()
+            ) {
+                Button(
+                    enabled = !busy, onClick = { FrameworkClient.requestScope(setOf(target)) },
+                ) { Text(stringResource(R.string.virtual_camera_approve_target)) }
+            } else {
+                val canStart = if (systemBackend) global || target != null
+                else service != null && target != null && target in approved.orEmpty()
+                CameraSessionButton(
+                    action = transition ?: if (session != null) CameraAction.STOP else CameraAction.START,
+                    enabled = !busy && (session != null || canStart),
+                    onClick = {
+                        if (session != null) {
+                            runAction(CameraAction.STOPPING) {
+                                val result = settings.stop()
+                                showMessage(if (system != null) R.string.virtual_camera_stopped else result.message)
+                            }
+                        } else {
+                            runAction(CameraAction.STARTING) {
+                                val result = settings.start()
+                                showMessage(if (systemBackend) R.string.virtual_camera_running else result.message)
+                            }
+                        }
+                    },
+                )
+            }
             SettingGroup {
                 if (systemBackend) {
                     CameraToggle(stringResource(R.string.virtual_camera_global), global, !busy && session == null) {
@@ -165,25 +221,6 @@ internal fun VirtualCameraRoute() {
                         }
                     }
                 }
-            }
-            when {
-                session != null -> Button(enabled = !busy, onClick = { runAction {
-                    val result = settings.stop()
-                    showMessage(if (system != null) R.string.virtual_camera_stopped else result.message)
-                } }) {
-                    Text(stringResource(R.string.virtual_camera_stop))
-                }
-                systemBackend -> Button(enabled = !busy && (global || target != null), onClick = { runAction {
-                    settings.start()
-                    showMessage(R.string.virtual_camera_running)
-                } }) { Text(stringResource(R.string.virtual_camera_start)) }
-                service != null && target != null && approved != null && target !in approved.orEmpty() -> Button(
-                    enabled = !busy, onClick = { FrameworkClient.requestScope(setOf(target)) },
-                ) { Text(stringResource(R.string.virtual_camera_approve_target)) }
-                else -> Button(
-                    enabled = !busy && service != null && target != null && target in approved.orEmpty(),
-                    onClick = { runAction { showMessage(settings.start().message) } },
-                ) { Text(stringResource(R.string.virtual_camera_start)) }
             }
             if (systemBackend) {
                 Text(stringResource(R.string.virtual_camera_system), style = MaterialTheme.typography.bodyMedium)
@@ -236,6 +273,66 @@ internal fun VirtualCameraRoute() {
                 outputs?.let { CameraOutputStatus(it) }
             }
             if (!systemBackend) Text(stringResource(R.string.virtual_camera_outputs), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun CameraSessionButton(action: CameraAction, enabled: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val container by animateColorAsState(
+        when {
+            action.pending -> scheme.primaryContainer
+            action.running -> scheme.secondaryContainer
+            else -> scheme.primary
+        },
+        label = "Camera button container",
+    )
+    val content by animateColorAsState(
+        when {
+            action.pending -> scheme.onPrimaryContainer
+            action.running -> scheme.onSecondaryContainer
+            else -> scheme.onPrimary
+        },
+        label = "Camera button content",
+    )
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 58.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        colors = ButtonDefaults.buttonColors(
+            containerColor = container,
+            contentColor = content,
+            disabledContainerColor = if (action.pending) container else ButtonDefaults.buttonColors().disabledContainerColor,
+            disabledContentColor = if (action.pending) content else ButtonDefaults.buttonColors().disabledContentColor,
+        ),
+    ) {
+        Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 32.dp), contentAlignment = Alignment.Center) {
+            AnimatedContent(
+                targetState = action,
+                transitionSpec = {
+                    (fadeIn(tween(160)) + slideInVertically(tween(200)) { it / 4 }) togetherWith
+                        (fadeOut(tween(110)) + slideOutVertically(tween(160)) { -it / 4 })
+                },
+                label = "Camera button label",
+            ) { state ->
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (state.running) Icons.Outlined.StopCircle else Icons.Outlined.CameraAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(stringResource(state.label))
+                }
+            }
+            if (action.pending) {
+                LinearProgressIndicator(
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(.32f).height(3.dp),
+                    color = scheme.primary,
+                    trackColor = scheme.primary.copy(alpha = .18f),
+                )
+            }
         }
     }
 }

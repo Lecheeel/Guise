@@ -46,4 +46,6 @@
     <string name="virtual_camera_fill">Fill the frame</string>
     <string name="virtual_camera_fit">Fit entire image</string>
     <string name="virtual_camera_resolution">Video source longest edge (px)</string>
+    <string name="virtual_camera_starting">Starting…</string>
+    <string name="virtual_camera_stopping">Stopping…</string>
 </resources>
