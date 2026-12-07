@@ -57,5 +57,4 @@
     <string name="virtual_camera_firmware_unsupported">System backend unavailable on this firmware.</string>
     <string name="virtual_camera_capabilities_system">System outputs include preview, recording and standard JPEG.</string>
     <string name="virtual_camera_capabilities_miui">System outputs include preview, recording and standard JPEG, plus MediaTek ISP support for the stock camera.</string>
-    <string name="virtual_camera_capabilities_star">Preview and standard JPEG. Stock camera video files may contain live footage on this firmware.</string>
 </resources>

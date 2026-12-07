@@ -70,6 +70,7 @@ def platform_include_dirs(v30, v34):
         "frameworks/native/libs/binder/include",
         "frameworks/native/libs/binder/ndk/include_cpp",
         "frameworks/native/libs/math/include",
+        "frameworks/native/libs/nativebase/include",
         "frameworks/native/libs/ui/include",
         "hardware/libhardware/include",
         "external/libjpeg-turbo",
@@ -165,8 +166,8 @@ def main():
         tool(bins / "clang++"), *target, "-std=c++17", "-shared", "-fPIC",
         "-fno-rtti", "-fno-exceptions", "-nostdlib++", "-include", str(abi_header),
         *includes, str(SOURCE / "CameraOutputProbe.cpp"), str(SOURCE / "FrameWriter.cpp"),
-        str(SOURCE / "FrameSource.cpp"), str(SOURCE / "JpegEncoder.cpp"),
-        "-Wl,-z,defs", "-Wl,--allow-shlib-undefined", "-ldl", "-llog",
+        str(SOURCE / "FrameSource.cpp"), str(SOURCE / "JpegEncoder.cpp"), str(SOURCE / "GpuYuvWriter.cpp"),
+        "-Wl,-z,defs", "-Wl,--allow-shlib-undefined", "-ldl", "-llog", "-lEGL", "-lGLESv3",
         *[str(libs / name) for name in PLATFORM_LIBRARIES],
         "-o", str(output / "libguise_camera_diag.so"),
     ], check=True)

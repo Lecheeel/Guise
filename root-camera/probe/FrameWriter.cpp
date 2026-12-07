@@ -1,5 +1,6 @@
 #include "FrameWriter.h"
 #include "FrameSampler.h"
+#include "GpuYuvWriter.h"
 #include "JpegEncoder.h"
 
 #include <hardware/camera3.h>
@@ -71,6 +72,8 @@ struct ScaledNv21 {
     std::vector<uint8_t> pixels;
 };
 
+static void writeBars(size_t width, size_t height, const android_ycbcr& planes);
+
 static std::shared_ptr<const ScaledNv21> scaledNv21(
         FrameView frame, size_t width, size_t height, FrameRotation rotation, bool* reused) {
     static std::mutex lock;
@@ -97,7 +100,11 @@ static std::shared_ptr<const ScaledNv21> scaledNv21(
     planes.cb = data + luma + 1;
     planes.ystride = planes.cstride = width;
     planes.chroma_step = 2;
-    writeSourceYuv(FrameSampler(frame, width, height, rotation), true, width, height, planes);
+    if (frame.data != nullptr) {
+        writeSourceYuv(FrameSampler(frame, width, height, rotation), frame.nv21, width, height, planes);
+    } else {
+        writeBars(width, height, planes);
+    }
     {
         std::lock_guard guard(lock);
         cache[next] = result;
@@ -131,13 +138,42 @@ static void copyNv21(const ScaledNv21& source, const android_ycbcr& planes) {
     }
 }
 
-bool drawYuv(buffer_handle_t handle, FrameView frame, int sensorOrientation, bool* reused) {
+bool drawYuv(const buffer_handle_t* handleSlot, FrameView frame, int sensorOrientation, bool* reused,
+             bool allowGpu, bool reportError) {
+    const auto handle = *handleSlot;
     auto& mapper = GraphicBufferMapper::get();
     uint64_t width = 0;
     uint64_t height = 0;
     if (mapper.getWidth(handle, &width) != 0 || mapper.getHeight(handle, &height) != 0 ||
             width == 0 || height == 0 || width > 8192 || height > 8192) {
         return false;
+    }
+    uint64_t modifier = 0;
+    constexpr uint64_t kQualcommCompressed = 0x0500000000000001;
+    constexpr uint32_t kNv12Fourcc = 0x3231564e;
+    if (allowGpu && mapper.getPixelFormatModifier(handle, &modifier) == 0 && modifier == kQualcommCompressed) {
+        uint32_t fourcc = 0;
+        if ((width % 2) != 0 || (height % 2) != 0 ||
+                mapper.getPixelFormatFourCC(handle, &fourcc) != 0 || fourcc != kNv12Fourcc) return false;
+        const auto rotation = sensorRotation(frame, width, height, sensorOrientation);
+        if (width * height <= 1920 * 1080) {
+            const auto source = scaledNv21(frame, width, height, rotation, reused);
+            return drawGpuYuv(handleSlot, source->pixels.data(), width, height, reportError);
+        }
+        const size_t luma = width * height;
+        std::vector<uint8_t> pixels(luma + luma / 2);
+        android_ycbcr planes{};
+        planes.y = pixels.data();
+        planes.cr = pixels.data() + luma;
+        planes.cb = pixels.data() + luma + 1;
+        planes.ystride = planes.cstride = width;
+        planes.chroma_step = 2;
+        if (frame.data != nullptr) {
+            writeSourceYuv(FrameSampler(frame, width, height, rotation), frame.nv21, width, height, planes);
+        } else {
+            writeBars(width, height, planes);
+        }
+        return drawGpuYuv(handleSlot, pixels.data(), width, height, reportError);
     }
     android_ycbcr planes{};
     const auto result = mapper.lockYCbCr(handle, kWriteOften, Rect(width, height), &planes);
@@ -162,6 +198,11 @@ bool drawYuv(buffer_handle_t handle, FrameView frame, int sensorOrientation, boo
         }
         return mapper.unlock(handle) == 0;
     }
+    writeBars(width, height, planes);
+    return mapper.unlock(handle) == 0;
+}
+
+static void writeBars(size_t width, size_t height, const android_ycbcr& planes) {
     constexpr std::array<uint8_t, 8> y{235, 210, 170, 145, 106, 81, 41, 16};
     constexpr std::array<uint8_t, 8> cb{128, 16, 166, 54, 202, 90, 240, 128};
     constexpr std::array<uint8_t, 8> cr{128, 146, 16, 34, 222, 240, 110, 128};
@@ -182,7 +223,6 @@ bool drawYuv(buffer_handle_t handle, FrameView frame, int sensorOrientation, boo
             dstCr[col * planes.chroma_step] = cr[band];
         }
     }
-    return mapper.unlock(handle) == 0;
 }
 
 bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height,

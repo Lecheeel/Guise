@@ -57,5 +57,4 @@
     <string name="virtual_camera_firmware_unsupported">このファームウェアではシステム側を使用できません。</string>
     <string name="virtual_camera_capabilities_system">システム側はプレビュー、動画撮影、標準 JPEG に対応します。</string>
     <string name="virtual_camera_capabilities_miui">システム側はプレビュー、動画撮影、標準 JPEG に対応し、標準カメラでは MediaTek ISP の静止画出力にも対応します。</string>
-    <string name="virtual_camera_capabilities_star">プレビューと標準 JPEG に対応。このファームウェアの標準カメラの動画ファイルには実写映像が保存される場合があります。</string>
 </resources>

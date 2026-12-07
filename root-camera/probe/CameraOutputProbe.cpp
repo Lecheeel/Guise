@@ -417,7 +417,8 @@ int returnOutput(void* self, const StreamBuffer& buffer, int64_t timestamp,
                 bool reused = false;
                 if (ready) {
                     if (yuv) {
-                        rendered = drawYuv(*buffer.handle, frame, info.sensorOrientation, &reused);
+                        rendered = drawYuv(buffer.handle, frame, info.sensorOrientation, &reused,
+                                           starFirmware(), info.completed < 3);
                     } else if (info.raw) {
                         rendered = drawRaw(*buffer.handle, info.width, info.height, *info.raw, frame,
                                            info.sensorOrientation);
