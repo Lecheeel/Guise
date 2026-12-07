@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <vector>
 
 namespace guise::camera::probe {
@@ -62,7 +63,75 @@ void writeSourceYuv(const FrameSampler& source, bool nv21, size_t width, size_t 
     }
 }
 
-bool drawYuv(buffer_handle_t handle, FrameView frame, int sensorOrientation) {
+struct ScaledNv21 {
+    FrameView frame;
+    size_t width;
+    size_t height;
+    FrameRotation rotation;
+    std::vector<uint8_t> pixels;
+};
+
+static std::shared_ptr<const ScaledNv21> scaledNv21(
+        FrameView frame, size_t width, size_t height, FrameRotation rotation, bool* reused) {
+    static std::mutex lock;
+    static std::array<std::shared_ptr<const ScaledNv21>, 4> cache;
+    static size_t next = 0;
+    {
+        std::lock_guard guard(lock);
+        for (const auto& entry : cache) {
+            if (entry && entry->frame.data == frame.data && entry->frame.geometry == frame.geometry &&
+                    entry->width == width && entry->height == height && entry->rotation == rotation) {
+                if (reused != nullptr) *reused = true;
+                return entry;
+            }
+        }
+    }
+    const size_t luma = width * height;
+    auto result = std::make_shared<ScaledNv21>(ScaledNv21{
+        frame, width, height, rotation, std::vector<uint8_t>(luma + luma / 2),
+    });
+    auto* data = result->pixels.data();
+    android_ycbcr planes{};
+    planes.y = data;
+    planes.cr = data + luma;
+    planes.cb = data + luma + 1;
+    planes.ystride = planes.cstride = width;
+    planes.chroma_step = 2;
+    writeSourceYuv(FrameSampler(frame, width, height, rotation), true, width, height, planes);
+    {
+        std::lock_guard guard(lock);
+        cache[next] = result;
+        next = (next + 1) % cache.size();
+    }
+    return result;
+}
+
+static void copyNv21(const ScaledNv21& source, const android_ycbcr& planes) {
+    const size_t width = source.width;
+    const size_t height = source.height;
+    const auto* input = source.pixels.data();
+    for (size_t row = 0; row < height; ++row) {
+        std::memcpy(static_cast<uint8_t*>(planes.y) + row * planes.ystride, input + row * width, width);
+    }
+    input += width * height;
+    const bool interleaved = planes.chroma_step == 2 &&
+        reinterpret_cast<uintptr_t>(planes.cb) == reinterpret_cast<uintptr_t>(planes.cr) + 1;
+    for (size_t row = 0; row < height / 2; ++row) {
+        auto* cb = static_cast<uint8_t*>(planes.cb) + row * planes.cstride;
+        auto* cr = static_cast<uint8_t*>(planes.cr) + row * planes.cstride;
+        const auto* chroma = input + row * width;
+        if (interleaved) {
+            std::memcpy(cr, chroma, width);
+        } else {
+            for (size_t column = 0; column < width / 2; ++column) {
+                cr[column * planes.chroma_step] = chroma[column * 2];
+                cb[column * planes.chroma_step] = chroma[column * 2 + 1];
+            }
+        }
+    }
+}
+
+bool drawYuv(buffer_handle_t handle, FrameView frame, int sensorOrientation, bool* reused) {
     auto& mapper = GraphicBufferMapper::get();
     uint64_t width = 0;
     uint64_t height = 0;
@@ -85,8 +154,12 @@ bool drawYuv(buffer_handle_t handle, FrameView frame, int sensorOrientation) {
         return false;
     }
     if (frame.data != nullptr) {
-        const FrameSampler source(frame, width, height, sensorRotation(frame, width, height, sensorOrientation));
-        writeSourceYuv(source, frame.nv21, width, height, planes);
+        const auto rotation = sensorRotation(frame, width, height, sensorOrientation);
+        if (frame.nv21 && width % 2 == 0 && height % 2 == 0 && width * height <= 1920 * 1080) {
+            copyNv21(*scaledNv21(frame, width, height, rotation, reused), planes);
+        } else {
+            writeSourceYuv(FrameSampler(frame, width, height, rotation), frame.nv21, width, height, planes);
+        }
         return mapper.unlock(handle) == 0;
     }
     constexpr std::array<uint8_t, 8> y{235, 210, 170, 145, 106, 81, 41, 16};

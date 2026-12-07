@@ -19,6 +19,7 @@
 #include <optional>
 #include <poll.h>
 #include <string_view>
+#include <time.h>
 #include <unistd.h>
 
 #define CAMERA1_INIT "_ZN7android13Camera2Client10initializeENS_2spINS_21CameraProviderManagerEEERKNS_7String8E"
@@ -195,6 +196,20 @@ bool waitReleaseFence(int fd) {
     return poll(&ready, 1, 40) == 1 && (ready.revents & POLLIN) != 0;
 }
 
+int64_t monotonicMicros() {
+    timespec now{};
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return static_cast<int64_t>(now.tv_sec) * 1000000 + now.tv_nsec / 1000;
+}
+
+bool traceEveryOutput() {
+    static const bool trace = [] {
+        char value[PROP_VALUE_MAX]{};
+        return __system_property_get("debug.guise.camera.timing", value) == 1 && value[0] == '1';
+    }();
+    return trace;
+}
+
 }  // namespace
 
 __attribute__((constructor))
@@ -342,28 +357,45 @@ int returnOutput(void* self, const StreamBuffer& buffer, int64_t timestamp,
             // Camera1's callback processor can create explicit YV12/NV21 streams.
             // Camera2 on K50 also labels proprietary ISP tuning as YV12.
             const bool probeActive = enabled();
+            const bool yuv = info.format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED ||
+                info.format == HAL_PIXEL_FORMAT_YCbCr_420_888 ||
+                (info.api == ClientApi::Camera1 && (info.format == HAL_PIXEL_FORMAT_YV12 ||
+                 info.format == HAL_PIXEL_FORMAT_YCrCb_420_SP));
+            const bool jpeg = info.format == HAL_PIXEL_FORMAT_BLOB &&
+                (info.dataSpace == HAL_DATASPACE_JFIF || info.dataSpace == HAL_DATASPACE_V0_JFIF);
             bool rendered = false;
-            if (probeActive && waitReleaseFence(buffer.releaseFence)) {
-                if (info.format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED ||
-                        info.format == HAL_PIXEL_FORMAT_YCbCr_420_888 ||
-                        (info.api == ClientApi::Camera1 && (info.format == HAL_PIXEL_FORMAT_YV12 ||
-                        info.format == HAL_PIXEL_FORMAT_YCrCb_420_SP))) {
-                    rendered = drawYuv(*buffer.handle, frameAt(timestamp), info.sensorOrientation);
-                }
-                if (info.raw) {
-                    const auto frame = frameAt(timestamp);
-                    rendered = drawRaw(*buffer.handle, info.width, info.height, *info.raw, frame,
-                                       info.sensorOrientation);
-                    if (info.completed <= 8 && frame.publishedNs > 0) {
-                        __android_log_print(ANDROID_LOG_INFO, kTag,
-                                "RAW capture=%lld source=%lld rendered=%d",
-                                static_cast<long long>(timestamp),
-                                static_cast<long long>(frame.publishedNs), rendered);
+            if (probeActive && (yuv || jpeg || info.raw)) {
+                const bool sample = traceEveryOutput();
+                const auto begin = sample ? monotonicMicros() : 0;
+                const bool ready = waitReleaseFence(buffer.releaseFence);
+                const auto fenceEnd = sample ? monotonicMicros() : 0;
+                const auto frame = ready ? frameAt(timestamp) : guise::camera::probe::FrameView{};
+                const auto sourceEnd = sample ? monotonicMicros() : 0;
+                bool reused = false;
+                if (ready) {
+                    if (yuv) {
+                        rendered = drawYuv(*buffer.handle, frame, info.sensorOrientation, &reused);
+                    } else if (info.raw) {
+                        rendered = drawRaw(*buffer.handle, info.width, info.height, *info.raw, frame,
+                                           info.sensorOrientation);
+                        if (info.completed <= 8 && frame.publishedNs > 0) {
+                            __android_log_print(ANDROID_LOG_INFO, kTag,
+                                    "RAW capture=%lld source=%lld rendered=%d",
+                                    static_cast<long long>(timestamp),
+                                    static_cast<long long>(frame.publishedNs), rendered);
+                        }
+                    } else {
+                        rendered = drawJpeg(*buffer.handle, info.width, info.height, info.maxSize, frame);
                     }
                 }
-                if (info.format == HAL_PIXEL_FORMAT_BLOB &&
-                        (info.dataSpace == HAL_DATASPACE_JFIF || info.dataSpace == HAL_DATASPACE_V0_JFIF)) {
-                    rendered = drawJpeg(*buffer.handle, info.width, info.height, info.maxSize, frameAt(timestamp));
+                if (sample) {
+                    const auto end = monotonicMicros();
+                    __android_log_print(ANDROID_LOG_INFO, kTag,
+                            "Timing id=%d fmt=%d %ux%u fence_us=%lld source_us=%lld write_us=%lld reused=%d rendered=%d",
+                            info.id, info.format, info.width, info.height,
+                            static_cast<long long>(fenceEnd - begin),
+                            static_cast<long long>(sourceEnd - fenceEnd),
+                            static_cast<long long>(end - sourceEnd), reused, rendered);
                 }
             }
             if (info.completed < 3) {

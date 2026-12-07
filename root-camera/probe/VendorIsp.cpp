@@ -300,14 +300,17 @@ bool replaceJpeg(const JpegOutput& output) {
         if (height > width && frame.height <= frame.width) {
             rotation = front ? FrameRotation::CounterClockwise : FrameRotation::Clockwise;
         }
+        const auto encodeStart = bootTime();
         const auto jpeg = encodeJpeg(frame, width, height, rotation, front);
+        const auto encodeUs = (bootTime() - encodeStart) / 1000;
         if (jpeg.empty() || jpeg.size() > footer) return false;
         std::memcpy(bytes, jpeg.data(), jpeg.size());
         const auto length = static_cast<uint32_t>(jpeg.size());
         std::memcpy(bytes + footer + 4, &length, sizeof(length));
-        __android_log_print(ANDROID_LOG_INFO, kTag, "JPEG camera=%d %ux%u capture=%lld source=%lld",
+        __android_log_print(ANDROID_LOG_INFO, kTag, "JPEG camera=%d %ux%u capture=%lld source=%lld encode_us=%lld",
                             output.shot.camera, width, height, static_cast<long long>(output.shot.time),
-                            static_cast<long long>(output.shot.frame.publishedNs));
+                            static_cast<long long>(output.shot.frame.publishedNs),
+                            static_cast<long long>(encodeUs));
         return true;
     }
     return false;
