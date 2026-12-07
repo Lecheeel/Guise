@@ -3,7 +3,3 @@ Guise
 Source code that the Guise project has the right to license is available
 under the Apache License, Version 2.0. See LICENSE for the full text.
 
-Guise is based on the original Guise project by Lortunate (Houvven).
-Upstream code, third-party components, and data are subject to the terms
-of their respective rights holders. This repository includes third-party
-license texts and data notices under app/src/main/assets/.
