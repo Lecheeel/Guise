@@ -46,6 +46,10 @@ import io.github.lecheeel.guise.ui.GuiseApp
 import io.github.lecheeel.guise.ui.ProfileTemplateImportReviewDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatePreviewDestination
 import io.github.lecheeel.guise.ui.ProfileTemplatesDestination
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseEditor
+import io.github.lecheeel.guise.ui.screen.profile.editor.ProfilesReviseItemsDef
+import io.github.lecheeel.guise.ui.screen.profile.editor.SupportedDeviceProfileGroups
+import io.github.lecheeel.guise.ui.screen.profile.editor.applyTemplate
 import io.github.lecheeel.guise.ui.screen.profile.template.writePng
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -61,6 +65,22 @@ import kotlin.random.Random
 class ProfileTemplateTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun builtInTemplatesApplyThroughTheSupportedEditors() {
+        val presets = BuiltInProfileTemplate.entries
+        val appEditors = ProfilesReviseItemsDef.flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>()
+        val deviceEditors = SupportedDeviceProfileGroups.flatten().filterIsInstance<ProfileReviseEditor.Editor<*>>()
+        assertTrue(presets.size > 10)
+        assertEquals(presets.size, presets.map { it.id }.distinct().size)
+        assertEquals(presets.size, presets.map { it.profile }.distinct().size)
+        for (preset in presets) {
+            assertEquals(preset.id, preset.profile, appEditors.applyTemplate(HookProfiles.Empty, preset.profile))
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            assertTrue(presets.count { deviceEditors.applyTemplate(HookProfiles.Empty, it.profile).isAvailable } > 10)
+        }
+    }
 
     @Test
     fun copiesAndHidesABuiltInTemplateThenRestoresItThroughTheBackStack() {

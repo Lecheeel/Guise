@@ -207,6 +207,40 @@
     <string name="template_preset_large_text_detail" formatted="false">Sets the app’s font scale to 130%.</string>
     <string name="template_preset_utc">Use UTC</string>
     <string name="template_preset_utc_detail">Sets the app’s default time zone to UTC.</string>
+    <string name="template_preset_light">Light mode</string>
+    <string name="template_preset_light_detail">Use the light resource configuration.</string>
+    <string name="template_preset_dark">Dark mode</string>
+    <string name="template_preset_dark_detail">Use the dark resource configuration.</string>
+    <string name="template_preset_compact_text">Smaller text</string>
+    <string name="template_preset_compact_text_detail" formatted="false">Set app font scaling to 85%.</string>
+    <string name="template_preset_english_us">English (United States)</string>
+    <string name="template_preset_english_us_detail">Use US English and the New York time zone.</string>
+    <string name="template_preset_japanese">Japanese</string>
+    <string name="template_preset_japanese_detail">Use Japanese and the Tokyo time zone.</string>
+    <string name="template_preset_wifi">Wi-Fi network</string>
+    <string name="template_preset_wifi_detail">Report Wi-Fi as the active network.</string>
+    <string name="template_preset_lte">LTE network</string>
+    <string name="template_preset_lte_detail">Report LTE as the mobile network type.</string>
+    <string name="template_preset_nr">5G network</string>
+    <string name="template_preset_nr_detail">Report NR as the mobile network type.</string>
+    <string name="template_preset_offline">Offline</string>
+    <string name="template_preset_offline_detail">Report that there is no active network.</string>
+    <string name="template_preset_low_battery">Low battery</string>
+    <string name="template_preset_low_battery_detail" formatted="false">Report a 15% battery level.</string>
+    <string name="template_preset_full_battery">Full battery</string>
+    <string name="template_preset_full_battery_detail" formatted="false">Report a 100% battery level.</string>
+    <string name="template_preset_china_mobile">China Mobile</string>
+    <string name="template_preset_china_mobile_detail">Use China Mobile for SIM and network information.</string>
+    <string name="template_preset_docomo">NTT docomo</string>
+    <string name="template_preset_docomo_detail">Use NTT docomo for SIM and network information.</string>
+    <string name="template_preset_t_mobile_us">T-Mobile (US)</string>
+    <string name="template_preset_t_mobile_us_detail">Use T-Mobile US for SIM and network information.</string>
+    <string name="template_preset_vodafone_uk">Vodafone (UK)</string>
+    <string name="template_preset_vodafone_uk_detail">Use Vodafone UK for SIM and network information.</string>
+    <string name="template_preset_wifi_privacy">Hide Wi-Fi identifiers</string>
+    <string name="template_preset_wifi_privacy_detail">Hide Wi-Fi identifiers in the supported APIs.</string>
+    <string name="template_preset_cell_privacy">Hide cell identifiers</string>
+    <string name="template_preset_cell_privacy_detail">Hide cell information in the supported APIs.</string>
     <string name="device_catalog_title">Device model presets</string>
     <string name="device_catalog_preview">Review device preset</string>
     <string name="system_profile_select_fields">Choose the fields to apply. Existing values start unselected.</string>

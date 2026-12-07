@@ -201,6 +201,40 @@
     <string name="template_preset_large_text_detail" formatted="false">アプリの文字サイズを 130% に設定します。</string>
     <string name="template_preset_utc">UTC を使用</string>
     <string name="template_preset_utc_detail">アプリの既定のタイムゾーンを UTC に設定します。</string>
+    <string name="template_preset_light">ライトモード</string>
+    <string name="template_preset_light_detail">ライトモードのリソースを使用します。</string>
+    <string name="template_preset_dark">ダークモード</string>
+    <string name="template_preset_dark_detail">ダークモードのリソースを使用します。</string>
+    <string name="template_preset_compact_text">文字を小さく</string>
+    <string name="template_preset_compact_text_detail" formatted="false">アプリの文字サイズを85%に設定します。</string>
+    <string name="template_preset_english_us">英語（米国）</string>
+    <string name="template_preset_english_us_detail">アメリカ英語とニューヨークのタイムゾーンを使用します。</string>
+    <string name="template_preset_japanese">日本語</string>
+    <string name="template_preset_japanese_detail">日本語と東京のタイムゾーンを使用します。</string>
+    <string name="template_preset_wifi">Wi-Fi ネットワーク</string>
+    <string name="template_preset_wifi_detail">現在のネットワークを Wi-Fi として報告します。</string>
+    <string name="template_preset_lte">LTE ネットワーク</string>
+    <string name="template_preset_lte_detail">モバイルネットワークの種類を LTE に設定します。</string>
+    <string name="template_preset_nr">5G ネットワーク</string>
+    <string name="template_preset_nr_detail">モバイルネットワークの種類を NR に設定します。</string>
+    <string name="template_preset_offline">オフライン</string>
+    <string name="template_preset_offline_detail">有効なネットワークがない状態を報告します。</string>
+    <string name="template_preset_low_battery">バッテリー残量低下</string>
+    <string name="template_preset_low_battery_detail" formatted="false">バッテリー残量を15%として報告します。</string>
+    <string name="template_preset_full_battery">バッテリー満充電</string>
+    <string name="template_preset_full_battery_detail" formatted="false">バッテリー残量を100%として報告します。</string>
+    <string name="template_preset_china_mobile">中国移動</string>
+    <string name="template_preset_china_mobile_detail">中国移動の SIM とネットワーク情報を使用します。</string>
+    <string name="template_preset_docomo">NTTドコモ</string>
+    <string name="template_preset_docomo_detail">NTTドコモの SIM とネットワーク情報を使用します。</string>
+    <string name="template_preset_t_mobile_us">T-Mobile（米国）</string>
+    <string name="template_preset_t_mobile_us_detail">米国 T-Mobile の SIM とネットワーク情報を使用します。</string>
+    <string name="template_preset_vodafone_uk">Vodafone（英国）</string>
+    <string name="template_preset_vodafone_uk_detail">英国 Vodafone の SIM とネットワーク情報を使用します。</string>
+    <string name="template_preset_wifi_privacy">Wi-Fi 識別情報を非表示</string>
+    <string name="template_preset_wifi_privacy_detail">対応 API が返す Wi-Fi 識別情報を非表示にします。</string>
+    <string name="template_preset_cell_privacy">基地局の識別情報を非表示</string>
+    <string name="template_preset_cell_privacy_detail">対応 API が返す基地局情報を非表示にします。</string>
     <string name="device_catalog_title">機種プリセット</string>
     <string name="device_catalog_preview">機種プリセットのプレビュー</string>
     <string name="system_profile_select_fields">適用する項目を選択してください。設定済みの項目は初期状態で未選択です。</string>

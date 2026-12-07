@@ -201,6 +201,40 @@
     <string name="template_preset_large_text_detail" formatted="false">将应用字号缩放设为 130%。</string>
     <string name="template_preset_utc">使用 UTC</string>
     <string name="template_preset_utc_detail">将应用默认时区设为 UTC。</string>
+    <string name="template_preset_light">浅色模式</string>
+    <string name="template_preset_light_detail">使用浅色资源配置。</string>
+    <string name="template_preset_dark">深色模式</string>
+    <string name="template_preset_dark_detail">使用深色资源配置。</string>
+    <string name="template_preset_compact_text">缩小文字</string>
+    <string name="template_preset_compact_text_detail" formatted="false">将应用字号缩放设为 85%。</string>
+    <string name="template_preset_english_us">英语（美国）</string>
+    <string name="template_preset_english_us_detail">使用美国英语和纽约时区。</string>
+    <string name="template_preset_japanese">日语</string>
+    <string name="template_preset_japanese_detail">使用日语和东京时区。</string>
+    <string name="template_preset_wifi">Wi-Fi 网络</string>
+    <string name="template_preset_wifi_detail">将当前网络报告为 Wi-Fi。</string>
+    <string name="template_preset_lte">LTE 网络</string>
+    <string name="template_preset_lte_detail">将移动网络类型设为 LTE。</string>
+    <string name="template_preset_nr">5G 网络</string>
+    <string name="template_preset_nr_detail">将移动网络类型设为 NR。</string>
+    <string name="template_preset_offline">离线</string>
+    <string name="template_preset_offline_detail">报告当前没有活动网络。</string>
+    <string name="template_preset_low_battery">低电量</string>
+    <string name="template_preset_low_battery_detail" formatted="false">将报告的电量设为 15%。</string>
+    <string name="template_preset_full_battery">满电</string>
+    <string name="template_preset_full_battery_detail" formatted="false">将报告的电量设为 100%。</string>
+    <string name="template_preset_china_mobile">中国移动</string>
+    <string name="template_preset_china_mobile_detail">使用中国移动的 SIM 和网络信息。</string>
+    <string name="template_preset_docomo">NTT docomo</string>
+    <string name="template_preset_docomo_detail">使用 NTT docomo 的 SIM 和网络信息。</string>
+    <string name="template_preset_t_mobile_us">T-Mobile（美国）</string>
+    <string name="template_preset_t_mobile_us_detail">使用美国 T-Mobile 的 SIM 和网络信息。</string>
+    <string name="template_preset_vodafone_uk">Vodafone（英国）</string>
+    <string name="template_preset_vodafone_uk_detail">使用英国 Vodafone 的 SIM 和网络信息。</string>
+    <string name="template_preset_wifi_privacy">隐藏 Wi-Fi 标识</string>
+    <string name="template_preset_wifi_privacy_detail">隐藏受支持接口返回的 Wi-Fi 标识。</string>
+    <string name="template_preset_cell_privacy">隐藏基站标识</string>
+    <string name="template_preset_cell_privacy_detail">隐藏受支持接口返回的基站信息。</string>
     <string name="device_catalog_title">机型预设</string>
     <string name="device_catalog_preview">预览机型预设</string>
     <string name="system_profile_select_fields">选择要应用的字段。已有值的字段默认不勾选。</string>
