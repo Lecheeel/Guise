@@ -18,7 +18,7 @@ xposed = "102.0.0"
 xposedService = "102.0.0"
 libsu = "6.0.0"
 zxing = "3.5.4"
-camera = "1.6.2"
+camera = "1.7.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
