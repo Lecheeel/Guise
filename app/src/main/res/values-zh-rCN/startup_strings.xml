@@ -19,7 +19,6 @@
     <string name="startup_root_denied">请在 root 管理器中允许 Guise 使用 root，然后重试。</string>
     <string name="startup_permission_help">请按系统提示允许精确位置、附近设备、电话、相机和通知。它们用于环境采集、扫码导入和虚拟相机通知。</string>
     <string name="startup_app_list_help">请在 Guise 的应用权限中允许获取已安装应用列表。</string>
-    <string name="startup_updates_help">请在系统设置中允许 Guise 安装应用，以便安装自身更新。</string>
     <string name="startup_battery_help">请允许 Guise 忽略电池优化，以便虚拟相机在后台继续运行。</string>
     <string name="startup_background_help">请在 Guise 的电池设置中选择「无限制」或允许后台运行。</string>
     <string name="startup_ready">设置完成。</string>

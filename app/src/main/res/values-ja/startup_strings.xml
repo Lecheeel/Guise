@@ -19,7 +19,6 @@
     <string name="startup_root_denied">root マネージャーで Guise に権限を許可し、もう一度お試しください。</string>
     <string name="startup_permission_help">Android の案内に従って、正確な位置情報、付近のデバイス、電話、カメラ、通知を許可してください。環境の記録、QR コードの読み取り、仮想カメラの通知に使用します。</string>
     <string name="startup_app_list_help">Guise のアプリ権限で、インストール済みアプリ一覧へのアクセスを許可してください。</string>
-    <string name="startup_updates_help">Guise の更新をインストールできるよう、システム設定で Guise からのアプリのインストールを許可してください。</string>
     <string name="startup_battery_help">仮想カメラをバックグラウンドで使用できるよう、Guise をバッテリー最適化の対象から除外してください。</string>
     <string name="startup_background_help">Guise のバッテリー設定で「制限なし」を選ぶか、バックグラウンドでの使用を許可してください。</string>
     <string name="startup_ready">設定が完了しました。</string>

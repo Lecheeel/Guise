@@ -19,7 +19,6 @@
     <string name="startup_root_denied">Open your root manager, allow Guise, then try again.</string>
     <string name="startup_permission_help">Allow precise location, nearby devices, phone, camera and notifications when Android asks. Guise uses these for environment capture, QR scanning and virtual camera notifications.</string>
     <string name="startup_app_list_help">In Guise’s app permissions, allow access to the list of installed apps.</string>
-    <string name="startup_updates_help">In Android settings, allow Guise to install apps so it can install its own updates.</string>
     <string name="startup_battery_help">Exempt Guise from battery optimization so the virtual camera can keep running in the background.</string>
     <string name="startup_background_help">In Guise’s battery settings, choose Unrestricted or allow background use.</string>
     <string name="startup_ready">All set.</string>

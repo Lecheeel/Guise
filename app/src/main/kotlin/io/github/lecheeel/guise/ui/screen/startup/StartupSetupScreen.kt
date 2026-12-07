@@ -53,7 +53,7 @@ internal fun StartupSetupScreen(
         StartupStep.WELCOME -> 0
         StartupStep.FRAMEWORK -> 1
         StartupStep.ROOT -> 2
-        StartupStep.PERMISSIONS, StartupStep.APP_LIST, StartupStep.UPDATES -> 3
+        StartupStep.PERMISSIONS, StartupStep.APP_LIST -> 3
         StartupStep.BATTERY_EXEMPTION, StartupStep.BACKGROUND_RESTRICTION -> 4
         StartupStep.READY -> 5
     }
@@ -63,7 +63,6 @@ internal fun StartupSetupScreen(
         StartupStep.ROOT -> if (rootDenied && !busy) R.string.startup_root_denied else R.string.startup_root_help
         StartupStep.PERMISSIONS -> R.string.startup_permission_help
         StartupStep.APP_LIST -> R.string.startup_app_list_help
-        StartupStep.UPDATES -> R.string.startup_updates_help
         StartupStep.BATTERY_EXEMPTION -> R.string.startup_battery_help
         StartupStep.BACKGROUND_RESTRICTION -> R.string.startup_background_help
         StartupStep.READY -> R.string.startup_ready

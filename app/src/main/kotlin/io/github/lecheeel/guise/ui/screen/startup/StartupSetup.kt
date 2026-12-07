@@ -133,7 +133,6 @@ internal fun StartupSetup(activity: ComponentActivity, model: StartupSetupModel)
         StartupStep.APP_LIST -> if (model.grantAttempted) R.string.startup_open_settings else R.string.startup_permission_action
         StartupStep.BATTERY_EXEMPTION -> R.string.startup_battery_request
         StartupStep.BACKGROUND_RESTRICTION -> if (model.grantAttempted) R.string.startup_open_settings else R.string.startup_battery_run
-        StartupStep.UPDATES -> R.string.startup_open_settings
         StartupStep.READY -> R.string.startup_checking
     }
     AppTheme {
@@ -174,7 +173,6 @@ internal fun StartupSetup(activity: ComponentActivity, model: StartupSetupModel)
                     } else {
                         model.checkRoot(grantPermissions = true)
                     }
-                    StartupStep.UPDATES -> openSettings(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri))
                     StartupStep.READY -> Unit
                 }
             },

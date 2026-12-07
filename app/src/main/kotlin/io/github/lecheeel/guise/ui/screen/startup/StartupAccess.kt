@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import androidx.core.content.edit
-import io.github.lecheeel.guise.BuildConfig
 import io.github.lecheeel.guise.data.environment.environmentPermissions
 import io.github.lecheeel.guise.data.environment.hasPermission
 import io.github.lecheeel.guise.hook.ModuleStatus
@@ -27,7 +26,6 @@ internal interface StartupAccess {
 
 internal data class StartupPermissions(
     val missing: List<String>,
-    val canInstallUpdates: Boolean,
     val batteryExempt: Boolean,
     val backgroundRestricted: Boolean,
 )
@@ -47,7 +45,6 @@ internal class AndroidStartupAccess(private val context: Context) : StartupAcces
 
     override fun permissions() = StartupPermissions(
         missing = runtimePermissions.filterNot(context::hasPermission),
-        canInstallUpdates = BuildConfig.DEBUG || context.packageManager.canRequestPackageInstalls(),
         batteryExempt = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
         backgroundRestricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
             context.getSystemService(ActivityManager::class.java).isBackgroundRestricted,

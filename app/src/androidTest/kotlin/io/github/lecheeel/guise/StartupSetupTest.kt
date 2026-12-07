@@ -45,9 +45,9 @@ class StartupSetupTest {
     @Test
     fun returningFromSettingsRechecksPermissionsBeforeEntering() {
         val granted = startup.access.permissionResult
-        startup.access.permissionResult = granted.copy(canInstallUpdates = false)
+        startup.access.permissionResult = granted.copy(batteryExempt = false)
         compose.onNodeWithText(label(R.string.startup_begin)).performClick()
-        compose.onNodeWithText(label(R.string.startup_updates_help)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.startup_battery_help)).assertIsDisplayed()
         mainSettings().assertDoesNotExist()
 
         val scenario = compose.activityRule.scenario
