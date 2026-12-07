@@ -53,7 +53,7 @@ Based on [Guise](https://github.com/Houvven/Guise) [@Lortunate](https://github.c
 
 ## 许可证
 
-Guise 项目有权授权的源码采用 [Apache License 2.0](LICENSE)。上游代码、第三方组件和数据的授权以各权利人的条款为准。
+[NOTICE](NOTICE)
 
 ## 致谢
 

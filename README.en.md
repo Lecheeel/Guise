@@ -53,7 +53,7 @@ Based on [Guise](https://github.com/Houvven/Guise) by [@Lortunate](https://githu
 
 ## License
 
-Source code that the Guise project has the right to license is available under the [Apache License 2.0](LICENSE). Upstream code, third-party components, and data are subject to the terms of their respective rights holders.
+[NOTICE](NOTICE)
 
 ## Acknowledgments
 
