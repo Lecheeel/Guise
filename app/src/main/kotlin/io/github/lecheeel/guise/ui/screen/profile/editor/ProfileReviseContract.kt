@@ -53,7 +53,7 @@ sealed class ProfileReviseEditor(@get:StringRes val title: Int) : ProfileReviseC
         @StringRes title: Int,
         override val value: Profiles.() -> String?,
         val onValueChange: Profiles.(String?) -> Profiles,
-        val suggestRepo: ProfilesSuggestRepo? = null,
+        val suggestRepo: Profiles.() -> ProfilesSuggestRepo? = { null },
         override val validator: (String?) -> Boolean = { true },
         val multiline: Boolean = false,
         override val onValueClear: Profiles.() -> Profiles = { onValueChange(null) }

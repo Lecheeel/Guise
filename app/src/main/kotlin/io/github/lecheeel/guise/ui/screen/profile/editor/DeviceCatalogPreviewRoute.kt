@@ -46,7 +46,7 @@ internal fun DeviceCatalogPreviewRoute(entry: NavBackStackEntry, deviceId: Long)
             device == null -> Column(modifier) { DeviceCatalogError { retry++ } }
             else -> DeviceCatalogPreview(device, original, modifier) { selection ->
                 if (nav.currentBackStackEntry == entry && nav.popBackStack<DeviceCatalogDestination>(inclusive = true)) {
-                    nav.currentBackStackEntry?.savedStateHandle?.set(SYSTEM_PROFILE_SELECTION, selection.toJsonStr())
+                    nav.currentBackStackEntry?.savedStateHandle?.set(SYSTEM_PROFILE_REPLACEMENT, selection.toJsonStr())
                 }
             }
         }
@@ -60,11 +60,12 @@ private fun DeviceCatalogPreview(
     modifier: Modifier,
     onApply: (Profiles) -> Unit,
 ) {
-    val changes = remember(device, profile) { SystemProfileChanges(profile, device.applyTo(profile)) }
-    SystemProfileSelection(changes, modifier, onApply) {
+    val changes = remember(device, profile) { SystemProfileChanges(profile, profile.replaceDeviceIdentity(device.identity()), selectAll = true) }
+    SystemProfileSelection(changes, modifier, { selected -> onApply(changes.applySelection(selected)) }) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(device.marketingName, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             Text(device.catalogLine(), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.device_catalog_identity_source), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

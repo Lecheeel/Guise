@@ -3,7 +3,7 @@ package io.github.lecheeel.guise.data.repository.profile
 import io.github.lecheeel.guise.data.domain.ProfileSuggest
 import java.security.SecureRandom
 import java.util.UUID
-import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 
 private typealias RandomRepo<T> = ProfilesSuggestRepo.Random<T>
 
@@ -21,6 +21,7 @@ val MacAddressRandomRepo = RandomRepo {
 }
 
 private val identifierRandom = SecureRandom()
+internal val profileRandom = identifierRandom.asKotlinRandom()
 
 private fun randomDigits(length: Int): String = buildString(length) {
     repeat(length) { append(identifierRandom.nextInt(10)) }
@@ -46,8 +47,12 @@ val MeidRandomRepo = RandomRepo {
     ProfileSuggest(meid, meid)
 }
 
-val ImsiRandomRepo = RandomRepo {
-    val imsi = "001" + randomDigits(12)
+val ImsiRandomRepo = imsiRandomRepo(null)
+
+internal fun imsiRandomRepo(operator: String?) = RandomRepo {
+    val prefix = operator?.takeIf { it.length in 5..6 && it.all { digit -> digit in '0'..'9' } }
+        ?: carrierPresets.random(profileRandom).plmn
+    val imsi = prefix + randomDigits(15 - prefix.length)
     ProfileSuggest(imsi, imsi)
 }
 
@@ -68,8 +73,7 @@ val SerialNumberRandomRepo = RandomRepo {
 }
 
 val WiFiNameRandomRepo = RandomRepo {
-    val wifiBrand = listOf("TP-Link", "ASUS", "Xiaomi", "HUAWEI")
-    val randomString = (1..(4..8).random()).joinToString("") { ('A'..'Z').random().toString() }
-    val wifiName = "${wifiBrand.random()}-$randomString" + if (Random.nextBoolean()) "-5G" else ""
+    val alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    val wifiName = buildString { repeat(profileRandom.nextInt(8, 17)) { append(alphabet.random(profileRandom)) } }
     ProfileSuggest(wifiName, wifiName)
 }

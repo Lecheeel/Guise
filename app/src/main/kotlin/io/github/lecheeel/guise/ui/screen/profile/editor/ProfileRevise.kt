@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
 import io.github.lecheeel.guise.data.repository.profile.ProfileTemplateKind
 import io.github.lecheeel.guise.data.repository.profile.ProfilesPlaceholderRepo
 import io.github.lecheeel.guise.ui.BuildFingerprintImportDestination
@@ -90,6 +91,7 @@ import io.github.lecheeel.guise.ui.screen.profile.TEMPLATE_RESULT
 import io.github.lecheeel.guise.util.app.App
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,13 +125,22 @@ internal fun ProfileRevise(
                 entry.savedStateHandle.set<String?>(SYSTEM_PROFILE_SELECTION, null)
             }
         }
+        val identity by entry.savedStateHandle.getStateFlow<String?>(SYSTEM_PROFILE_REPLACEMENT, null).collectAsStateWithLifecycle()
+        LaunchedEffect(identity) {
+            identity?.let { result ->
+                state.update(state.profilesState.value.copy(properties = Profiles.fromJsonStr(result).properties))
+                entry.savedStateHandle.set<String?>(SYSTEM_PROFILE_REPLACEMENT, null)
+            }
+        }
     }
     val resources = LocalResources.current
     val configuration = LocalConfiguration.current
     val assets = LocalContext.current.assets
+    val catalog = koinInject<DeviceCatalog>()
     val snackbar = LocalSnackBarHostState.current
     val scope = rememberCoroutineScope()
     val randomizeError = stringResource(R.string.profile_randomize_failed)
+    val identitySource = stringResource(R.string.device_catalog_identity_source)
     val canRandomize by rememberUpdatedState(enabled)
     val currentState by rememberUpdatedState(state)
     var randomizing by remember { mutableStateOf(false) }
@@ -171,9 +182,12 @@ internal fun ProfileRevise(
         randomizing = true
         scope.launch {
             try {
-                val generated = randomProfileSection(section.header.title, assets)
+                val generated = randomProfileSection(section.header.title, assets, catalog, state.profilesState.value.simOperator)
                 if (canRandomize && currentState === state) {
                     state.update(section.applyRandomValues(state.profilesState.value, generated))
+                    if (section.header.title == R.string.system_properties) {
+                        scope.launch { snackbar.showSnackbar(identitySource) }
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error

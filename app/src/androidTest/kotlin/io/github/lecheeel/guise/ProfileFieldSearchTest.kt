@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import io.github.lecheeel.guise.hook.profile.DeviceProfile
 import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.hook.store.ModuleStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,6 +37,40 @@ import kotlin.math.roundToInt
 class ProfileFieldSearchTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun systemShuffleReplacesLegacySyntheticValuesInTheDraftAndOnSave() {
+        val store = GlobalContext.get().get<ModuleStore.Hooker>()
+        val original = store.configuration.value
+        val initial = HookProfiles(
+            properties = PropertiesProfile(
+                brand = "Guise",
+                model = "Guise Phone 1",
+                fingerprint = "Guise/guise_phone_1/guise_phone_1:15/ID/123:userdebug/test-keys",
+                customProperties = mapOf("ro.product.brand" to "Guise", "ro.example.test" to "Keep"),
+            ),
+            wifiSsid = "Keep my Wi-Fi",
+        )
+        try {
+            store.setDefaultProfile(initial)
+            compose.onNodeWithText(label(R.string.dashboard_shared_profile)).performScrollTo().performClick()
+            val shuffle = compose.activity.getString(R.string.profile_randomize_section, label(R.string.system_properties))
+            fieldList.performScrollToNode(hasContentDescription(shuffle))
+            compose.onNodeWithContentDescription(shuffle).performClick()
+            val save = compose.onNode(hasText(label(R.string.settings_save)) and isEnabled())
+            compose.waitUntil(5_000) { runCatching { save.assertIsDisplayed() }.isSuccess }
+            assertEquals(initial, store.configuration.value.profile)
+            save.performClick()
+            compose.waitUntil(5_000) { store.configuration.value.profile != initial }
+            val applied = store.configuration.value.profile
+            assertTrue(checkNotNull(applied.properties.brand) != "Guise")
+            assertTrue(checkNotNull(applied.properties.model) != "Guise Phone 1")
+            assertEquals(mapOf("ro.example.test" to "Keep"), applied.properties.customProperties)
+            assertEquals(initial.wifiSsid, applied.wifiSsid)
+        } finally {
+            store.updateConfiguration { original }
+        }
+    }
 
     @Test
     fun shuffleKeepsAGroupCollapsedAndFillsTheWholeGroupThroughSearch() {

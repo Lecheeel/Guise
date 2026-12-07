@@ -237,6 +237,7 @@
     <string name="template_preset_cell_privacy_detail">隐藏受支持接口返回的基站信息。</string>
     <string name="device_catalog_title">机型预设</string>
     <string name="device_catalog_preview">预览机型预设</string>
+    <string name="device_catalog_identity_source">机型取自离线库，品牌默认取自零售标注。缺少数据的系统属性跟随系统。</string>
     <string name="system_profile_select_fields">选择要应用的字段。已有值的字段默认不勾选。</string>
     <string name="system_profile_draft_unavailable">草稿不可用。请返回并重新打开预览。</string>
     <string name="build_fingerprint_import">从构建指纹导入</string>

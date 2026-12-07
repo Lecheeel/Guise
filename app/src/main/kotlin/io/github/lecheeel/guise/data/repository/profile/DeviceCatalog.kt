@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.os.Build
 import android.util.AtomicFile
-import io.github.lecheeel.guise.hook.profile.HookProfiles
+import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -19,21 +19,38 @@ internal data class CatalogDevice(
     val model: String,
     val codename: String,
 ) {
-    fun applyTo(profile: HookProfiles): HookProfiles = applyTo(
-        profile,
-        LocalBuildIdentity(Build.MODEL, Build.DEVICE, Build.BRAND, Build.MANUFACTURER),
+    fun identity(): PropertiesProfile = identity(
+        PropertiesProfile(
+            model = Build.MODEL,
+            device = Build.DEVICE,
+            brand = Build.BRAND,
+            manufacturer = Build.MANUFACTURER,
+            product = Build.PRODUCT,
+            displayId = Build.DISPLAY,
+            fingerprint = Build.FINGERPRINT,
+            androidRelease = Build.VERSION.RELEASE,
+            board = Build.BOARD,
+            hardware = Build.HARDWARE,
+            buildId = Build.ID,
+        )
     )
 
-    internal fun applyTo(profile: HookProfiles, local: LocalBuildIdentity): HookProfiles {
-        val isLocal = model == local.model && codename == local.codename
+    internal fun identity(local: PropertiesProfile): PropertiesProfile {
+        val localMatch = local.takeIf { model == it.model && codename == it.device && retailBrand.equals(it.brand, ignoreCase = true) }
         val verifiedMaker = if (retailBrand == "Google" && googleAospModels[codename] == model) "Google" else null
-        return profile.copy(properties = profile.properties.copy(
+        return PropertiesProfile(
             model = model,
             device = codename,
-            brand = local.brand.takeIf { isLocal && it.isNotBlank() } ?: profile.properties.brand,
-            manufacturer = local.manufacturer.takeIf { isLocal && it.isNotBlank() }
-                ?: verifiedMaker ?: profile.properties.manufacturer,
-        ))
+            brand = localMatch?.brand.knownBuildValue() ?: retailBrand,
+            manufacturer = localMatch?.manufacturer.knownBuildValue() ?: verifiedMaker,
+            product = localMatch?.product.knownBuildValue(),
+            displayId = localMatch?.displayId.knownBuildValue(),
+            fingerprint = localMatch?.fingerprint.knownBuildValue(),
+            androidRelease = localMatch?.androidRelease.knownBuildValue(),
+            board = localMatch?.board.knownBuildValue(),
+            hardware = localMatch?.hardware.knownBuildValue(),
+            buildId = localMatch?.buildId.knownBuildValue(),
+        )
     }
 
     private companion object {
@@ -49,7 +66,7 @@ internal data class CatalogDevice(
     }
 }
 
-internal data class LocalBuildIdentity(val model: String, val codename: String, val brand: String, val manufacturer: String)
+private fun String?.knownBuildValue(): String? = this?.takeUnless { it.isBlank() || it == Build.UNKNOWN }
 
 internal data class DeviceCatalogPage(val devices: List<CatalogDevice>, val hasMore: Boolean)
 

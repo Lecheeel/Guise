@@ -8,7 +8,7 @@ import io.github.lecheeel.guise.data.repository.profile.AndroidIdRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.AdvertisingIdRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.IccidRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.ImeiRandomRepo
-import io.github.lecheeel.guise.data.repository.profile.ImsiRandomRepo
+import io.github.lecheeel.guise.data.repository.profile.imsiRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.MacAddressRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.MeidRandomRepo
 import io.github.lecheeel.guise.data.repository.profile.SerialNumberRandomRepo
@@ -166,69 +166,69 @@ internal val identityEditors = listOf(
         title = R.string.identifier_imei,
         value = { imei },
         onValueChange = { copy(imei = it) },
-        suggestRepo = ImeiRandomRepo,
+        suggestRepo = { ImeiRandomRepo },
         validator = { it.isNullOrBlank() || IdentifierFormats.isImei(it) },
     ),
     ProfileReviseEditor.Text(
         title = R.string.identifier_meid,
         value = { meid },
         onValueChange = { copy(meid = it) },
-        suggestRepo = MeidRandomRepo,
+        suggestRepo = { MeidRandomRepo },
         validator = { it.isNullOrBlank() || IdentifierFormats.isMeid(it) },
     ),
     ProfileReviseEditor.Text(
         title = R.string.identifier_imsi,
         value = { imsi },
         onValueChange = { copy(imsi = it) },
-        suggestRepo = ImsiRandomRepo,
+        suggestRepo = { imsiRandomRepo(simOperator) },
         validator = { it.isNullOrBlank() || IdentifierFormats.isImsi(it) },
     ),
     ProfileReviseEditor.Text(
         title = R.string.identifier_iccid,
         value = { iccid },
         onValueChange = { copy(iccid = it) },
-        suggestRepo = IccidRandomRepo,
+        suggestRepo = { IccidRandomRepo },
         validator = { it.isNullOrBlank() || IdentifierFormats.isIccid(it) },
     ),
     ProfileReviseEditor.Text(
         title = R.string.ssaid,
         value = { ssaid },
         onValueChange = { copy(ssaid = it) },
-        suggestRepo = AndroidIdRandomRepo
+        suggestRepo = { AndroidIdRandomRepo }
     ),
     ProfileReviseEditor.Text(
         title = R.string.identifier_gaid,
         value = { gaid },
         onValueChange = { copy(gaid = it) },
-        suggestRepo = AdvertisingIdRandomRepo,
+        suggestRepo = { AdvertisingIdRandomRepo },
         validator = { it.isNullOrBlank() || IdentifierFormats.isAdvertisingIdentifier(it) },
     ),
     ProfileReviseEditor.Text(
         title = R.string.identifier_oaid,
         value = { oaid },
         onValueChange = { copy(oaid = it) },
-        suggestRepo = AdvertisingIdRandomRepo,
+        suggestRepo = { AdvertisingIdRandomRepo },
         validator = { it.isNullOrBlank() || IdentifierFormats.isAdvertisingIdentifier(it) },
     ),
     ProfileReviseEditor.Text(
         title = R.string.identifier_msa_aaid,
         value = { msaAaid },
         onValueChange = { copy(msaAaid = it) },
-        suggestRepo = AdvertisingIdRandomRepo,
+        suggestRepo = { AdvertisingIdRandomRepo },
         validator = { it.isNullOrBlank() || IdentifierFormats.isAdvertisingIdentifier(it) },
     ),
     ProfileReviseEditor.Text(
         title = R.string.identifier_serial_number,
         value = { serialNumber },
         onValueChange = { copy(serialNumber = it) },
-        suggestRepo = SerialNumberRandomRepo,
+        suggestRepo = { SerialNumberRandomRepo },
         validator = { it.isNullOrBlank() || IdentifierFormats.isSerialNumber(it) },
     ),
     ProfileReviseEditor.Text(
         title = R.string.identifier_bluetooth_mac,
         value = { bluetoothMac },
         onValueChange = { copy(bluetoothMac = it) },
-        suggestRepo = MacAddressRandomRepo,
+        suggestRepo = { MacAddressRandomRepo },
         validator = { it.isNullOrBlank() || IdentifierFormats.isMacAddress(it) },
     ),
 )

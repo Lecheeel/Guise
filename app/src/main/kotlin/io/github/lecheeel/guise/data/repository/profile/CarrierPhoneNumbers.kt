@@ -23,7 +23,7 @@ internal data class PhoneRegion(
 ) {
     private val nationalPattern by lazy { Regex(pattern) }
 
-    fun generate(random: Random = Random.Default): String? {
+    fun generate(random: Random = profileRandom): String? {
         // Use reserved ranges where available, with the regional area code in the NANP.
         when (iso) {
             "US", "CA" -> return "+1${example.take(3)}555${random.nextInt(100, 200).toString().padStart(4, '0')}"
@@ -39,7 +39,7 @@ internal data class PhoneRegion(
             }
             if (candidate != example && nationalPattern.matches(candidate)) return "+$callingCode$candidate"
         }
-        return "+$callingCode$example"
+        return null
     }
 }
 
@@ -55,7 +55,7 @@ internal data class CarrierNumberOptions(
         return cities.entries.firstOrNull { prefix in it.value }?.key
     }
 
-    fun generate(city: String?, random: Random = Random.Default): String? {
+    fun generate(city: String?, random: Random = profileRandom): String? {
         val prefixes = cities[city]
         if (prefixes != null) {
             return "+86${prefixes.random(random)}${random.nextInt(10_000).toString().padStart(4, '0')}"

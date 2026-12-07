@@ -114,7 +114,7 @@ internal fun CarrierPresetEditor(state: ProfileReviseState, simulateSimPresence:
     }
     key(region) {
         ProfileOptionList(matches, selected, showSearch = false) {
-            val applied = it.value.applyTo(profile)
+            val applied = it.value.applyTo(profile).alignImsiWithOperator()
             state.updateAndDone(if (simulateSimPresence) applied else applied.copy(simPresent = profile.simPresent))
         }
     }

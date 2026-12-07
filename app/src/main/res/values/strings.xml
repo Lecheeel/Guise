@@ -243,6 +243,7 @@
     <string name="template_preset_cell_privacy_detail">Hide cell information in the supported APIs.</string>
     <string name="device_catalog_title">Device model presets</string>
     <string name="device_catalog_preview">Review device preset</string>
+    <string name="device_catalog_identity_source">The catalog supplies the device and its retail brand. Missing properties follow the system.</string>
     <string name="system_profile_select_fields">Choose the fields to apply. Existing values start unselected.</string>
     <string name="system_profile_draft_unavailable">Draft unavailable. Go back and reopen the preview.</string>
     <string name="build_fingerprint_import">Import a build fingerprint</string>

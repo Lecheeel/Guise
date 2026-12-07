@@ -2,8 +2,9 @@ package io.github.lecheeel.guise
 
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lecheeel.guise.data.repository.profile.BuiltInProfileTemplate
+import io.github.lecheeel.guise.data.repository.profile.CarrierCatalog
+import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
 import io.github.lecheeel.guise.data.repository.profile.isPhoneNumber
-import io.github.lecheeel.guise.data.repository.profile.parseBuildFingerprint
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.ui.screen.profile.editor.DeviceCellProfileItems
@@ -17,8 +18,6 @@ import io.github.lecheeel.guise.ui.screen.profile.editor.ProfileReviseHeader
 import io.github.lecheeel.guise.ui.screen.profile.editor.ProfilesReviseItemsDef
 import io.github.lecheeel.guise.ui.screen.profile.editor.applyRandomValues
 import io.github.lecheeel.guise.ui.screen.profile.editor.applyTemplate
-import io.github.lecheeel.guise.ui.screen.profile.editor.hideCellLocationEditor
-import io.github.lecheeel.guise.ui.screen.profile.editor.hideWifiLocationEditor
 import io.github.lecheeel.guise.ui.screen.profile.editor.profileFieldSearchKey
 import io.github.lecheeel.guise.ui.screen.profile.editor.randomProfileSection
 import kotlinx.coroutines.runBlocking
@@ -31,14 +30,24 @@ import kotlin.random.Random
 class ProfileFieldIndexTest {
     @Test
     fun randomValuesConfigureEachGroupAndKeepOtherDraftFields() = runBlocking {
-        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val assets = context.assets
+        val catalog = DeviceCatalog(context)
         val seed = Random(42)
         val start = HookProfiles(
             packageName = "test.profile",
             simPresent = false,
+            simOperator = "46001",
+            imsi = "001010123456789",
             disableWifiLocation = true,
             disableCellLocation = true,
-            properties = PropertiesProfile(customProperties = mapOf("ro.example.test" to "keep")),
+            properties = PropertiesProfile(
+                brand = "Guise",
+                manufacturer = "Guise",
+                hardware = "ranchu",
+                fingerprint = "Guise/guise_phone_1/guise_phone_1:15/ID/123:userdebug/test-keys",
+                customProperties = mapOf("ro.example.test" to "keep", "ro.build.fingerprint" to "Guise", "ro.product.brand" to "Guise"),
+            ),
             batteryLevel = 47,
             versionCode = 123,
         )
@@ -49,12 +58,12 @@ class ProfileFieldIndexTest {
             val entries = group.filterIsInstance<ProfileReviseEditor>()
             val fields = entries.filterIsInstance<ProfileReviseEditor.Editor<*>>()
             val section = ProfileEditorSection(header, entries, emptyList())
-            val generated = randomProfileSection(header.title, assets, seed)
+            val generated = randomProfileSection(header.title, assets, catalog, start.simOperator, seed)
             val draft = section.applyRandomValues(start, generated)
             for (field in fields) {
-                if (field === hideWifiLocationEditor || field === hideCellLocationEditor) {
-                    assertEquals("Field ${field.title}", field.value(generated), field.value(draft))
-                } else {
+                if (header.title != R.string.system_properties && field.title != R.string.profile_hide_wifi &&
+                    field.title != R.string.profile_hide_cell
+                ) {
                     assertTrue("Field ${field.title}", field.isEdited(draft))
                 }
             }
@@ -65,17 +74,28 @@ class ProfileFieldIndexTest {
             when (header.title) {
                 R.string.system_properties -> {
                     val props = draft.properties
-                    val fingerprint = checkNotNull(parseBuildFingerprint(checkNotNull(props.fingerprint)))
-                    assertEquals(props.product, fingerprint.product)
-                    assertEquals(props.device, fingerprint.device)
-                    assertEquals(props.androidRelease, fingerprint.androidRelease)
-                    assertEquals(props.buildId, fingerprint.buildId)
+                    val row = catalog.search(props.brand, checkNotNull(props.model), 0).devices
+                        .first { it.model == props.model && it.codename == props.device }
+                    assertEquals(row.identity().copy(customProperties = mapOf("ro.example.test" to "keep")), props)
+                    assertFalse(props.brand.equals("Guise", ignoreCase = true))
                 }
                 R.string.profile_carrier_title -> {
                     assertEquals(draft.simOperator, draft.networkOperator)
                     assertEquals(draft.simCountryIso, draft.networkCountryIso)
+                    val country = checkNotNull(draft.simCountryIso)
+                    assertTrue(CarrierCatalog.load(assets).presetsFor(country).any { it.plmn == draft.simOperator })
+                    assertTrue(checkNotNull(draft.imsi).startsWith(checkNotNull(draft.simOperator)))
                     assertTrue(isPhoneNumber(checkNotNull(draft.simPhoneNumber)))
                     assertEquals(if (R.string.profile_sim_present in fields.map { it.title }) true else start.simPresent, draft.simPresent)
+                }
+                R.string.network_info, R.string.device_profile_wifi -> assertFalse(draft.disableWifiLocation)
+                R.string.base_station -> assertFalse(draft.disableCellLocation)
+                R.string.location -> {
+                    assertTrue(draft.disableWifiLocation)
+                    assertTrue(draft.disableCellLocation)
+                }
+                R.string.identity, R.string.device_profile_identifiers -> {
+                    assertTrue(checkNotNull(draft.imsi).startsWith(checkNotNull(start.simOperator)))
                 }
             }
         }

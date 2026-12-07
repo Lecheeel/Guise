@@ -2,56 +2,65 @@ package io.github.lecheeel.guise
 
 import io.github.lecheeel.guise.data.repository.profile.CatalogDevice
 import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
-import io.github.lecheeel.guise.data.repository.profile.LocalBuildIdentity
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.ui.screen.profile.editor.SystemProfileChanges
-import io.github.lecheeel.guise.ui.screen.profile.editor.applySystemProfileSelection
+import io.github.lecheeel.guise.ui.screen.profile.editor.replaceDeviceIdentity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DeviceCatalogTest {
-    private val local = LocalBuildIdentity("22041211AC", "rubens", "Redmi", "Xiaomi")
+    private val local = PropertiesProfile(model = "22041211AC", device = "rubens", brand = "redmi", manufacturer = "Xiaomi", buildId = "Local build")
     private val profile = HookProfiles(
-        properties = PropertiesProfile(brand = "Manual brand", manufacturer = "Manual maker", product = "Manual product"),
+        properties = PropertiesProfile(
+            brand = "Guise",
+            manufacturer = "Guise",
+            product = "guise_phone_1",
+            fingerprint = "Guise/guise_phone_1/guise_phone_1:15/ID/123:userdebug/test-keys",
+            customProperties = mapOf(
+                "ro.vendor.build.fingerprint" to "Old firmware",
+                "ro.product.brand" to "Guise",
+                "ro.product.vendor.device" to "Old device",
+                "ro.build.version.incremental" to "Old build",
+                "ro.build.type" to "userdebug",
+                "ro.hardware" to "ranchu",
+                "ro.example.test" to "Keep custom value",
+            ),
+        ),
         wifiSsid = "Keep this network",
     )
 
     @Test
-    fun applierUsesExactLocalBuildValuesAndPreservesUnrelatedConfiguration() {
-        val catalogEntry = CatalogDevice(1, "Redmi", "Redmi K50", local.model, local.codename)
-        val applied = catalogEntry.applyTo(profile, local)
-        assertEquals(profile.copy(properties = profile.properties.copy(
-            model = "22041211AC", device = "rubens", brand = "Redmi", manufacturer = "Xiaomi",
-        )), applied)
+    fun matchingCatalogEntryUsesLocalBuildValuesAndClearsConflictingKeys() {
+        val catalogEntry = CatalogDevice(1, "Redmi", "Redmi K50", "22041211AC", "rubens")
+        val applied = profile.replaceDeviceIdentity(catalogEntry.identity(local))
+        assertEquals(profile.copy(properties = local.copy(customProperties = mapOf("ro.example.test" to "Keep custom value"))), applied)
     }
 
     @Test
-    fun applierKeepsUnverifiedBrandAndMakerIncludingMismatchedVariants() {
-        val foreign = CatalogDevice(1, "Redmi", "Redmi K50", "DifferentModel", "rubens")
-        val applied = foreign.applyTo(profile, local)
-        assertEquals(profile.copy(properties = profile.properties.copy(model = foreign.model, device = "rubens")), applied)
+    fun otherCatalogVariantsUseTheirCatalogBrandAndFollowSystemForMissingFields() {
+        val foreign = CatalogDevice(1, "Samsung", "Galaxy S24 Ultra", "SM-S928B", "e3q")
+        val applied = profile.replaceDeviceIdentity(foreign.identity(local))
+        assertEquals(profile.copy(properties = PropertiesProfile(
+            brand = "Samsung", manufacturer = null, model = "SM-S928B", device = "e3q",
+            customProperties = mapOf("ro.example.test" to "Keep custom value"),
+        )), applied)
 
         val pixel = CatalogDevice(2, "Google", "Pixel 8", "Pixel 8", "shiba")
-        assertEquals("Google", pixel.applyTo(profile, local).properties.manufacturer)
-        assertEquals("Manual brand", pixel.applyTo(profile, local).properties.brand)
+        assertEquals("Google", pixel.identity(local).manufacturer)
+        assertEquals("Google", pixel.identity(local).brand)
     }
 
     @Test
-    fun reviewDefaultsToEmptyFieldsAndAppliesOnlyCheckedChanges() {
-        val existing = profile.copy(packageName = "com.example.app", properties = profile.properties.copy(model = "Manual model"))
-        val catalogEntry = CatalogDevice(1, "Redmi", "Redmi K50", local.model, local.codename)
-        val review = SystemProfileChanges(existing, catalogEntry.applyTo(existing, local))
-        assertEquals(listOf(R.string.device), review.defaultSelection.toList())
-        assertEquals(existing.copy(properties = existing.properties.copy(device = local.codename)),
-            applySystemProfileSelection(existing, review.selection(review.defaultSelection)))
-        val newer = existing.copy(properties = existing.properties.copy(product = "New product"), wifiSsid = "New network")
-        assertEquals(newer.copy(properties = newer.properties.copy(model = local.model)),
-            applySystemProfileSelection(newer, review.selection(intArrayOf(R.string.model))))
-        val brandOnly = HookProfiles.fromJsonStr(review.selection(intArrayOf(R.string.brand)).toJsonStr())
-        assertEquals(newer.copy(properties = newer.properties.copy(brand = local.brand)),
-            applySystemProfileSelection(newer, brandOnly))
-        assertEquals(existing, applySystemProfileSelection(existing, review.selection(intArrayOf(R.string.product, R.string.fingerprint))))
+    fun catalogReviewSelectsAllChangesIncludingClearsAndKeepsExplicitDeselections() {
+        val existing = profile.copy(packageName = "com.example.app")
+        val replacement = existing.replaceDeviceIdentity(CatalogDevice(1, "Samsung", "Galaxy S24 Ultra", "SM-S928B", "e3q").identity(local))
+        val review = SystemProfileChanges(existing, replacement, selectAll = true)
+        assertEquals(replacement, review.applySelection(review.defaultSelection))
+        assertEquals(existing.copy(properties = existing.properties.copy(model = "SM-S928B")),
+            review.applySelection(intArrayOf(R.string.model)))
+        assertEquals(existing.copy(properties = existing.properties.copy(fingerprint = null)),
+            review.applySelection(intArrayOf(R.string.fingerprint)))
     }
 
     @Test

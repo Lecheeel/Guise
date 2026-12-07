@@ -8,7 +8,7 @@ import io.github.lecheeel.guise.data.repository.profile.DeviceCatalog
 import io.github.lecheeel.guise.hook.profile.HookProfiles
 import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 import io.github.lecheeel.guise.ui.screen.profile.editor.SystemProfileChanges
-import io.github.lecheeel.guise.ui.screen.profile.editor.applySystemProfileSelection
+import io.github.lecheeel.guise.ui.screen.profile.editor.replaceDeviceIdentity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -25,21 +25,21 @@ class DeviceCatalogDatabaseTest {
         assertEquals("22041211AC", k50.model)
         assertEquals("rubens", k50.codename)
         assertEquals(k50, catalog.lookup(k50.id))
-        if (Build.MODEL == k50.model && Build.DEVICE == k50.codename) {
-            val profile = k50.applyTo(HookProfiles.Empty)
-            assertEquals(Build.BRAND, profile.properties.brand)
-            assertEquals(Build.MANUFACTURER, profile.properties.manufacturer)
+        if (Build.MODEL == k50.model && Build.DEVICE == k50.codename && Build.BRAND.equals(k50.retailBrand, ignoreCase = true)) {
+            val identity = k50.identity()
+            assertEquals(Build.BRAND, identity.brand)
+            assertEquals(Build.MANUFACTURER, identity.manufacturer)
+            assertEquals(Build.FINGERPRINT, identity.fingerprint)
         }
         val draft = HookProfiles(
             properties = PropertiesProfile(model = "Manual model", brand = "Manual brand", manufacturer = null, product = "Manual product"),
             fontScale = 1.25f,
         )
-        val changes = SystemProfileChanges(draft, k50.applyTo(draft))
-        val maker = Build.MANUFACTURER.takeIf { Build.MODEL == k50.model && Build.DEVICE == k50.codename && it.isNotBlank() }
-        assertEquals(draft.copy(properties = draft.properties.copy(device = "rubens", manufacturer = maker)),
-            applySystemProfileSelection(draft, changes.selection(changes.defaultSelection)))
+        val replaced = draft.replaceDeviceIdentity(k50.identity())
+        val changes = SystemProfileChanges(draft, replaced, selectAll = true)
+        assertEquals(replaced, changes.applySelection(changes.defaultSelection))
         assertEquals(draft.copy(properties = draft.properties.copy(model = k50.model)),
-            applySystemProfileSelection(draft, changes.selection(intArrayOf(R.string.model))))
+            changes.applySelection(intArrayOf(R.string.model)))
 
         val samsung = catalog.search("Samsung", "ＳＭ－Ｓ９２８Ｂ", 0).devices.first()
         assertEquals("SM-S928B", samsung.model)

@@ -2,7 +2,6 @@ package io.github.lecheeel.guise
 
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
@@ -35,15 +34,17 @@ class DeviceCatalogEditorTest {
             properties = PropertiesProfile(brand = "Keep my brand", model = "Keep my model", product = "Keep my product"),
             wifiSsid = "Keep my network",
         )
-        val expected = initial.copy(properties = initial.properties.copy(device = "e3q"))
+        val expected = initial.copy(properties = PropertiesProfile(brand = "Samsung", manufacturer = null, model = "SM-S928B", device = "e3q"))
         try {
             store.setDefaultProfile(initial)
             findSamsungVariant()
             pickSamsungVariant()
-            profileField(R.string.model).assertIsOff()
+            profileField(R.string.model).assertIsOn()
+            profileField(R.string.brand).assertIsOn()
+            profileField(R.string.product).assertIsOn()
+            profileField(R.string.profile_custom_properties).assertDoesNotExist()
             val device = profileField(R.string.device).assertIsOn()
             device.performClick().assertIsOff()
-            compose.onNodeWithText(label(R.string.template_apply_draft)).assertIsNotEnabled()
             device.performClick().assertIsOn()
             compose.onNodeWithText(label(R.string.template_apply_draft)).performClick()
             assertEquals(initial, store.configuration.value.profile)
@@ -64,7 +65,7 @@ class DeviceCatalogEditorTest {
             store.setDefaultProfile(initial)
             findSamsungVariant()
             pickSamsungVariant()
-            profileField(R.string.model).performClick().assertIsOn()
+            profileField(R.string.model).assertIsOn()
             profileField(R.string.device).performClick().assertIsOff()
             val title = compose.onNodeWithText(label(R.string.device_catalog_preview)).assertIsDisplayed()
             val position = title.fetchSemanticsNode().positionInRoot.x
@@ -93,7 +94,8 @@ class DeviceCatalogEditorTest {
             assertEquals(initial, store.configuration.value.profile)
 
             pickSamsungVariant()
-            profileField(R.string.model).performClick().assertIsOn()
+            profileField(R.string.model).assertIsOn()
+            profileField(R.string.brand).performClick().assertIsOff()
             profileField(R.string.device).performClick().assertIsOff()
             compose.onNodeWithText(label(R.string.template_apply_draft)).performClick()
             assertEquals(initial, store.configuration.value.profile)

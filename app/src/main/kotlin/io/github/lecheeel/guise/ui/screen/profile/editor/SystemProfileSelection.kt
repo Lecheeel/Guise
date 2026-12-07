@@ -20,28 +20,45 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.lecheeel.guise.R
+import io.github.lecheeel.guise.hook.profile.item.PropertiesProfile
 
 internal const val SYSTEM_PROFILE_DRAFT = "deviceCatalogDraft"
 internal const val SYSTEM_PROFILE_SELECTION = "deviceCatalogResult"
+internal const val SYSTEM_PROFILE_REPLACEMENT = "deviceCatalogReplacement"
 
 private val systemProfileFields = PropertiesReviseItems.filterIsInstance<ProfileReviseEditor.Editor<*>>()
+
+private val productIdentityKey = Regex("""ro\.product(?:\.[^.]+)?\.(brand|manufacturer|model|name|device|board)""")
+private val buildIdentityKey = Regex(
+    """ro(?:\.[^.]+)?\.build\.(id|display\.id|fingerprint|version\.(release|incremental)|characteristics|type|tags)""",
+)
+
+internal fun Profiles.replaceDeviceIdentity(identity: PropertiesProfile): Profiles = copy(
+    properties = identity.copy(customProperties = properties.customProperties.filterKeys { key ->
+        key != "ro.hardware" && !productIdentityKey.matches(key) && !buildIdentityKey.matches(key)
+    }),
+)
 
 internal fun applySystemProfileSelection(profile: Profiles, selection: Profiles): Profiles =
     systemProfileFields.applyTemplate(profile, selection)
 
-internal class SystemProfileChanges(val original: Profiles, val suggested: Profiles) {
+internal class SystemProfileChanges(val original: Profiles, val suggested: Profiles, selectAll: Boolean = false) {
     val fields = systemProfileFields.filter { it.value(original) != it.value(suggested) }
 
-    val defaultSelection: IntArray = fields.filterNot { it.isEdited(original) }.map { it.title }.toIntArray()
+    val defaultSelection: IntArray = fields.filter { selectAll || !it.isEdited(original) }.map { it.title }.toIntArray()
 
     fun selection(selected: IntArray): Profiles = fields.filter { it.title in selected }.applyTemplate(Profiles.Empty, suggested)
+
+    fun applySelection(selected: IntArray): Profiles = fields.filter { it.title in selected }.fold(original) { draft, field ->
+        if (field.isEdited(suggested)) field.applyTemplate(draft, suggested) else field.onValueClear(draft)
+    }
 }
 
 @Composable
 internal fun SystemProfileSelection(
     changes: SystemProfileChanges?,
     modifier: Modifier,
-    onApply: (Profiles) -> Unit,
+    onApply: (IntArray) -> Unit,
     header: @Composable () -> Unit,
 ) {
     var chosen by rememberSaveable(changes?.suggested) { mutableStateOf(changes?.defaultSelection ?: intArrayOf()) }
@@ -70,7 +87,7 @@ internal fun SystemProfileSelection(
         }
         Button(
             enabled = fields.any { it.title in chosen },
-            onClick = { changes?.let { onApply(it.selection(chosen)) } },
+            onClick = { onApply(chosen) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         ) { Text(stringResource(R.string.template_apply_draft)) }
     }

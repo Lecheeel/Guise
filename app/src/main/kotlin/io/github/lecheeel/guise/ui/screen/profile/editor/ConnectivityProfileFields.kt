@@ -80,19 +80,19 @@ internal val wifiEditors = listOf(
         title = R.string.profile_wifi_ssid,
         value = { wifiSsid },
         onValueChange = { copy(wifiSsid = it) },
-        suggestRepo = WiFiNameRandomRepo
+        suggestRepo = { WiFiNameRandomRepo }
     ),
     ProfileReviseEditor.Text(
         title = R.string.profile_wifi_bssid,
         value = { wifiBssid },
         onValueChange = { copy(wifiBssid = it) },
-        suggestRepo = MacAddressRandomRepo
+        suggestRepo = { MacAddressRandomRepo }
     ),
     ProfileReviseEditor.Text(
         title = R.string.profile_wifi_mac,
         value = { wifiMac },
         onValueChange = { copy(wifiMac = it) },
-        suggestRepo = MacAddressRandomRepo,
+        suggestRepo = { MacAddressRandomRepo },
         validator = { it.isNullOrBlank() || IdentifierFormats.isMacAddress(it) },
     )
 )

@@ -61,7 +61,7 @@ private fun BuildFingerprintImport(original: Profiles, modifier: Modifier, onApp
         }
     }
     val invalid = input.isNotBlank() && changes == null
-    SystemProfileSelection(changes, modifier, onApply) {
+    SystemProfileSelection(changes, modifier, { selected -> changes?.let { onApply(it.selection(selected)) } }) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             OutlinedTextField(
                 value = input,

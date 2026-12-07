@@ -157,7 +157,7 @@ private fun BasicTextReviseEditor(
     @Composable
     fun ProfilesSuggestRepo.Random<*>.Content() {
         val getter = { generate(6).toList() }
-        var suggests by remember {
+        var suggests by remember(this) {
             mutableStateOf(getter.invoke())
         }
 
@@ -218,12 +218,13 @@ fun ProfileReviseEditor.Text.EditorContent(
     placeholders: Profiles,
 ) {
     val profiles by state.profilesState
+    val suggestions = remember(this, profiles) { suggestRepo(profiles) }
     BasicTextReviseEditor(
         value = value.invoke(profiles),
         onDone = { state.updateAndDone(onValueChange.invoke(profiles, it)) },
         label = stringResource(title),
         placeholder = value(placeholders)?.let(display).orEmpty(),
-        suggestRepo = suggestRepo,
+        suggestRepo = suggestions,
         validator = validator,
         multiline = multiline
     )
