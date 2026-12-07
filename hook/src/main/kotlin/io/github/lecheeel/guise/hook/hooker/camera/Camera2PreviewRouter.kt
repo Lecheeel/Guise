@@ -1,5 +1,6 @@
 package io.github.lecheeel.guise.hook.hooker.camera
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraDevice
@@ -15,6 +16,8 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 import java.util.function.Function
 
+// The caller enables this optional route only if these platform members are accessible.
+@SuppressLint("SoonBlockedPrivateApi")
 internal class Camera2PreviewRouter(
     private val runtime: HookRuntime,
     private val enabled: Boolean,
@@ -180,7 +183,9 @@ internal class Camera2PreviewRouter(
         val delta = runCatching {
             method.parameterTypes.single().getDeclaredField("sessionConfigurationDelta").apply { isAccessible = true }
         }.getOrNull() ?: return
-        val outputs = SessionConfiguration::class.java.getDeclaredField("mOutputConfigurations").apply { isAccessible = true }
+        val outputs = runCatching {
+            SessionConfiguration::class.java.getDeclaredField("mOutputConfigurations").apply { isAccessible = true }
+        }.getOrNull() ?: return
         runtime.around(method) { chain ->
             val session = configuring.get() ?: return@around chain.proceed()
             val batch = chain.args[0] ?: return@around chain.proceed()
