@@ -40,8 +40,9 @@ internal class RootCameraBackend(context: Context) {
     private var operation: Operation? = null
     private val mutableStatus = MutableStateFlow<Status?>(null)
     val status = mutableStatus.asStateFlow()
-    val available = Build.FINGERPRINT == SUPPORTED_FINGERPRINT &&
+    val available = Build.FINGERPRINT in SUPPORTED_FIRMWARE &&
         context.assets.list(ASSET_DIRECTORY).orEmpty().toSet().containsAll(ASSETS)
+    val usesMediaTekIsp = Build.FINGERPRINT == K50_FIRMWARE
 
     suspend fun start(session: VirtualCameraSession, uid: Int, media: File?, options: CameraSystemOptions) {
         check(available) { "This firmware does not have a system camera backend" }
@@ -154,7 +155,11 @@ internal class RootCameraBackend(context: Context) {
     private companion object {
         const val TAG = "GuiseRootCamera"
         const val ASSET_DIRECTORY = "root-camera"
-        const val SUPPORTED_FINGERPRINT = "Redmi/rubens/rubens:14/UP1A.231005.007/OS2.0.10.0.ULNCNXM:user/release-keys"
+        const val K50_FIRMWARE = "Redmi/rubens/rubens:14/UP1A.231005.007/OS2.0.10.0.ULNCNXM:user/release-keys"
+        val SUPPORTED_FIRMWARE = setOf(
+            K50_FIRMWARE,
+            "Xiaomi/star/star:14/UKQ1.240624.001/OS2.0.7.0.UKACNXM:user/release-keys",
+        )
         val ASSETS = listOf(
             "libguise_camera_diag.so", "libguise_camera_isp.so",
             "camera-service-probe-launcher", "run-session.sh",

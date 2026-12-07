@@ -311,8 +311,11 @@ internal fun VirtualCameraRoute() {
             if (systemBackend) {
                 Text(
                     stringResource(
-                        if (global || target == "com.android.camera") R.string.virtual_camera_capabilities_miui
-                        else R.string.virtual_camera_capabilities_system,
+                        when {
+                            !settings.systemUsesMediaTekIsp -> R.string.virtual_camera_capabilities_star
+                            global || target == "com.android.camera" -> R.string.virtual_camera_capabilities_miui
+                            else -> R.string.virtual_camera_capabilities_system
+                        },
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )

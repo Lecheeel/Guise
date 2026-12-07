@@ -206,13 +206,13 @@ static void terminate_camera(pid_t child) {
     while (waitpid(child, NULL, 0) < 0 && errno == EINTR) {}
 }
 
-static int camera_ready(void) {
+static int camera_ready(const char* expected) {
     FILE* status = popen("/system/bin/dumpsys -t 1 media.camera", "r");
     if (status == NULL) return 0;
     char line[128];
     int ready = 0;
     while (fgets(line, sizeof(line), status) != NULL) {
-        if (strcmp(line, "Number of camera devices: 5\n") == 0) ready = 1;
+        if (strcmp(line, expected) == 0) ready = 1;
     }
     pclose(status);
     return ready;
@@ -231,7 +231,7 @@ static pid_t start_service(int (*launch)(pid_t)) {
     _exit(launch(parent));
 }
 
-static int supervise(int media, int video, int with_vendor) {
+static int supervise(int media, int video, int with_vendor, const char* expected_cameras) {
     struct GuiseLiveFrameHeader header = {};
     size_t header_bytes = 0;
     size_t size = 0;
@@ -288,7 +288,7 @@ static int supervise(int media, int video, int with_vendor) {
             result = EXIT_FAILURE;
             break;
         }
-        if (camera != 0 && !announced && camera_ready()) {
+        if (camera != 0 && !announced && camera_ready(expected_cameras)) {
             if (printf("CAMERA_PID=%d\n", camera) < 0 || fflush(stdout) != 0) break;
             announced = 1;
         }
@@ -356,7 +356,7 @@ static int supervise(int media, int video, int with_vendor) {
 }
 
 int main(int argc, char** argv) {
-    const int session = argc == 9 && strcmp(argv[1], "--session") == 0;
+    const int session = argc == 10 && strcmp(argv[1], "--session") == 0;
     const int probe = argc == 2 &&
             (strcmp(argv[1], "--check-mount") == 0 || strcmp(argv[1], "--camera") == 0);
     if (geteuid() != 0 || (!session && !probe)) return EXIT_FAILURE;
@@ -370,7 +370,11 @@ int main(int argc, char** argv) {
         if (publish_target(argv[3], argv[4], video ? 2 : media, argv[8]) != 0) {
             return report("configure camera target");
         }
-        return supervise(media, video, vendor);
+        char expected_cameras[64];
+        const int length = snprintf(expected_cameras, sizeof(expected_cameras),
+                                    "Number of camera devices: %s\n", argv[9]);
+        if (length < 0 || (size_t)length >= sizeof(expected_cameras)) return EXIT_FAILURE;
+        return supervise(media, video, vendor, expected_cameras);
     }
     if (strcmp(argv[1], "--check-mount") == 0) {
         execl("/system/bin/true", "true", (char*)NULL);

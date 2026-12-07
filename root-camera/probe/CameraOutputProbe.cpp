@@ -2,6 +2,7 @@
 #include "LiveFrames.h"
 
 #include <android/log.h>
+#include <hardware/gralloc.h>
 #include <system/camera_metadata.h>
 #include <system/graphics.h>
 #include <sys/system_properties.h>
@@ -29,6 +30,8 @@
 #define DEVICE_CREATE "_ZN7android13Camera3Device12createStreamERKNSt3__16vectorINS_2spINS_7SurfaceEEENS1_9allocatorIS5_EEEEbjji19android_dataspace_tNS_7camera322camera_stream_rotationEPiRKNS_7String8ERKNS1_13unordered_setIiNS1_4hashIiEENS1_8equal_toIiEENS6_IiEEEEPNS2_IiSN_EEibbmlliiib"
 #define STREAM_CTOR "_ZN7android7camera313Camera3StreamC2EiNS0_18camera_stream_typeEjjmi19android_dataspace_tNS0_22camera_stream_rotationERKNS_7String8ERKNSt3__113unordered_setIiNS8_4hashIiEENS8_8equal_toIiEENS8_9allocatorIiEEEEibllbii"
 #define STREAM_DTOR "_ZN7android7camera313Camera3StreamD2Ev"
+#define GET_STREAM_USAGE "_ZNK7android7camera313Camera3Stream8getUsageEv"
+#define SET_STREAM_USAGE "_ZN7android7camera313Camera3Stream8setUsageEm"
 #define RETURN_OUTPUT "_ZN7android7camera319Camera3OutputStream25returnBufferCheckedLockedERKNS0_20camera_stream_bufferEllbiRKNSt3__16vectorImNS5_9allocatorImEEEEPNS_2spINS_5FenceEEE"
 
 namespace {
@@ -44,6 +47,7 @@ constexpr const char* kTag = "GuiseRootCamProbe";
 constexpr char16_t kPackage[] = u"com.android.camera";
 constexpr const char* kEnable = "debug.guise.camera.root_probe";
 constexpr char kFingerprint[] = "Redmi/rubens/rubens:14/UP1A.231005.007/OS2.0.10.0.ULNCNXM:user/release-keys";
+constexpr char kStarFingerprint[] = "Xiaomi/star/star:14/UKQ1.240624.001/OS2.0.7.0.UKACNXM:user/release-keys";
 constexpr const char* kGetPackage = "_ZNK7android13CameraService11BasicClient14getPackageNameEv";
 constexpr const char* kGetUid = "_ZNK7android13CameraService11BasicClient12getClientUidEv";
 constexpr const char* kGetId = "_ZNK7android13Camera3Device5getIdEv";
@@ -96,6 +100,8 @@ Function next(const char* name) {
 }
 
 bool enabled() {
+    static const bool localSession = access(GUISE_TARGET_PATH, R_OK) == 0;
+    if (localSession) return true;
     static const bool supported = [] {
         const auto* fingerprint = __system_property_find("ro.build.fingerprint");
         if (fingerprint == nullptr) return false;
@@ -107,8 +113,6 @@ bool enabled() {
         return matches;
     }();
     if (!supported) return false;
-    static const bool localSession = access(GUISE_TARGET_PATH, R_OK) == 0;
-    if (localSession) return true;
     const auto* property = __system_property_find(kEnable);
     if (property == nullptr) return false;
     bool active = false;
@@ -117,6 +121,19 @@ bool enabled() {
         *static_cast<bool*>(cookie) = value[0] == '1' && value[1] == '\0';
     }, &active);
     return active;
+}
+
+bool starFirmware() {
+    static const bool matches = [] {
+        const auto* fingerprint = __system_property_find("ro.build.fingerprint");
+        if (fingerprint == nullptr) return false;
+        bool matches = false;
+        __system_property_read_callback(fingerprint, [](void* cookie, const char*, const char* value, uint32_t) {
+            *static_cast<bool*>(cookie) = std::strcmp(value, kStarFingerprint) == 0;
+        }, &matches);
+        return matches;
+    }();
+    return matches;
 }
 
 bool matchesTarget(const String16& package, const void* client) {
@@ -330,6 +347,32 @@ void destroyStream(void* self, const void* vtt) {
         streams.erase(self);
     }
     original(self, vtt);
+}
+
+static bool needsLinearPreview(void* self, uint64_t usage) {
+    if ((usage & GRALLOC_USAGE_HW_VIDEO_ENCODER) != 0 || !starFirmware() || !enabled()) return false;
+    std::lock_guard lock(trackingLock);
+    const auto stream = streams.find(self);
+    return stream != streams.end() && stream->second.format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED;
+}
+
+static constexpr uint64_t kQualcommAllocateUbwc = 1ULL << 28;
+
+extern "C" uint64_t getStreamUsage(void* self) asm(GET_STREAM_USAGE);
+uint64_t getStreamUsage(void* self) {
+    static const auto original = next<decltype(&getStreamUsage)>(GET_STREAM_USAGE);
+    const auto usage = original(self);
+    // The consumer read flag requests a CPU-readable preview layout from CamX.
+    return needsLinearPreview(self, usage) ? usage | GRALLOC_USAGE_SW_READ_OFTEN : usage;
+}
+
+extern "C" void setStreamUsage(void* self, uint64_t usage) asm(SET_STREAM_USAGE);
+void setStreamUsage(void* self, uint64_t usage) {
+    static const auto original = next<decltype(&setStreamUsage)>(SET_STREAM_USAGE);
+    if (needsLinearPreview(self, usage)) {
+        usage = (usage & ~kQualcommAllocateUbwc) | GRALLOC_USAGE_SW_WRITE_OFTEN;
+    }
+    original(self, usage);
 }
 
 extern "C" int returnOutput(void* self, const StreamBuffer& buffer, int64_t timestamp,

@@ -74,6 +74,7 @@ internal class VirtualCameraSettings(
     ))
     val selection = state.asStateFlow()
     val systemBackendAvailable get() = root.available
+    val systemUsesMediaTekIsp get() = root.usesMediaTekIsp
     val systemStatus = root.status
 
     suspend fun selectBackend(backend: CameraBackend) = edit {

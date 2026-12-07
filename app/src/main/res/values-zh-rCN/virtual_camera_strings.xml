@@ -57,4 +57,5 @@
     <string name="virtual_camera_firmware_unsupported">此固件无法使用系统后端。</string>
     <string name="virtual_camera_capabilities_system">系统后端支持预览、录像和标准 JPEG。</string>
     <string name="virtual_camera_capabilities_miui">系统后端支持预览、录像和标准 JPEG，并为原厂相机提供 MediaTek ISP 成片支持。</string>
+    <string name="virtual_camera_capabilities_star">支持预览和标准 JPEG。此固件的原厂相机录像文件可能保存实拍画面。</string>
 </resources>

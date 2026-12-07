@@ -1,6 +1,9 @@
-# K50 系统虚拟相机
+# 系统虚拟相机
 
-在 K50 `OS2.0.10.0.ULNCNXM` 上，打开 Guise 的「虚拟相机」，选择目标应用和素材，从系统后端启动。Guise App 需要在设备的 root 管理器中获得超级用户授权。启动时 CameraService 必须空闲。选择 MIUI 原厂相机时，Guise 同时启用 MediaTek ISP 成片处理。停用后恢复由 init 管理的相机服务，目标应用可重新打开相机获取实拍画面。
+打开 Guise 的「虚拟相机」，选择目标应用和素材，从系统后端启动。Guise App 需要在设备的 root 管理器中获得超级用户授权。启动时 CameraService 必须空闲。停用后恢复由 init 管理的相机服务，目标应用可重新打开相机获取实拍画面。
+
+- K50 `OS2.0.10.0.ULNCNXM` 支持原厂相机的预览、拍照和录像。选择原厂相机或全局时启用 MediaTek ISP 成片处理。
+- 小米 11 Ultra `OS2.0.7.0.UKACNXM` 复用 CameraService 后端，支持原厂预览和标准 JPEG。录像预览可以显示替换画面，原厂编码器仍可能保存实拍。该固件的编码器使用高通 UBWC 压缩缓冲，现有 CPU 写入路径无法替换其中的图像。
 
 APK 构建用 NDK `30.0.16248370` 从固定的 Android 14 平台快照编译系统后端。相机服务保留系统 UID 和 SELinux 域，按 CameraService 认证的包名和 UID 关联合格的 Camera1 或 Camera2 客户端与其相机设备。异步创建的输出流沿用该设备的作用域。独立媒体进程提供图片和循环视频。CameraService 与 ISP 在私有挂载命名空间读取同一份素材，按捕获时间戳选帧。MediaTek 扩展在 RAW 重处理阶段为当前客户端的拍照请求选帧，在最终 JPEG 交付时沿用该帧。
 
