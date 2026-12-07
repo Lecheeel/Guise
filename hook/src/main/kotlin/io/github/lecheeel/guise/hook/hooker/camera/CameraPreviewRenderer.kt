@@ -112,10 +112,10 @@ internal class CameraPreviewRenderer(
         if (replacement != null) {
             val bitmap = replacement.first
             if (!replacement.second) {
-                val rect = fitCameraFrame(bitmap.width, bitmap.height, width, height)
-                glClearColor(0f, 0f, 0f, 1f)
-                glClear(GL_COLOR_BUFFER_BIT)
-                glViewport(rect.left, height - rect.bottom, rect.width(), rect.height())
+                val scale = maxOf(width.toDouble() / bitmap.width, height.toDouble() / bitmap.height)
+                val contentWidth = kotlin.math.ceil(bitmap.width * scale).toInt()
+                val contentHeight = kotlin.math.ceil(bitmap.height * scale).toInt()
+                glViewport((width - contentWidth) / 2, (height - contentHeight) / 2, contentWidth, contentHeight)
             }
             glBindTexture(GL_TEXTURE_2D, synthetic)
             if (bitmap !== uploaded) {

@@ -14,7 +14,6 @@ import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.roundToInt
 
 internal class CameraFrames(
     private val source: Bitmap? = null,
@@ -162,7 +161,8 @@ internal class CameraFrames(
             } else {
                 canvas.drawColor(Color.BLACK)
                 canvas.drawBitmap(
-                    picture, null, fitCameraFrame(picture.width, picture.height, width, height), Paint(Paint.FILTER_BITMAP_FLAG),
+                    picture, cropCameraFrame(picture.width, picture.height, width, height),
+                    Rect(0, 0, width, height), Paint(Paint.FILTER_BITMAP_FLAG),
                 )
             }
             return encode(bitmap)
@@ -187,11 +187,12 @@ internal class CameraFrames(
     }
 }
 
-internal fun fitCameraFrame(sourceWidth: Int, sourceHeight: Int, width: Int, height: Int, alignment: Int = 1): Rect {
-    val scale = minOf(width.toFloat() / sourceWidth, height.toFloat() / sourceHeight)
-    val drawnWidth = ((sourceWidth * scale).roundToInt().coerceIn(alignment, width) / alignment) * alignment
-    val drawnHeight = ((sourceHeight * scale).roundToInt().coerceIn(alignment, height) / alignment) * alignment
-    val left = (width - drawnWidth) / 2 / alignment * alignment
-    val top = (height - drawnHeight) / 2 / alignment * alignment
-    return Rect(left, top, left + drawnWidth, top + drawnHeight)
+internal fun cropCameraFrame(sourceWidth: Int, sourceHeight: Int, width: Int, height: Int, alignment: Int = 1): Rect {
+    val cropWidth = (sourceHeight.toLong() * width / height).coerceIn(alignment.toLong(), sourceWidth.toLong())
+        .toInt() / alignment * alignment
+    val cropHeight = (sourceWidth.toLong() * height / width).coerceIn(alignment.toLong(), sourceHeight.toLong())
+        .toInt() / alignment * alignment
+    val left = (sourceWidth - cropWidth) / 2 / alignment * alignment
+    val top = (sourceHeight - cropHeight) / 2 / alignment * alignment
+    return Rect(left, top, left + cropWidth, top + cropHeight)
 }

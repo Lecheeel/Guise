@@ -42,13 +42,30 @@ std::vector<uint8_t> encodeJpeg(FrameView frame, uint32_t width, uint32_t height
     jpeg.image_width = width;
     jpeg.image_height = height;
     jpeg.input_components = 3;
-    jpeg.in_color_space = JCS_RGB;
+    jpeg.in_color_space = frame.nv21 ? JCS_YCbCr : JCS_RGB;
     jpeg_set_defaults(&jpeg);
     jpeg_set_quality(&jpeg, 92, TRUE);
     jpeg_start_compress(&jpeg, TRUE);
     while (jpeg.next_scanline < jpeg.image_height) {
+        if (source != nullptr && jpeg.next_scanline > 0 &&
+                source->sameSourceRow(jpeg.next_scanline, jpeg.next_scanline - 1)) {
+            auto* row = scanline.data();
+            jpeg_write_scanlines(&jpeg, &row, 1);
+            continue;
+        }
         for (size_t column = 0; column < width; ++column) {
-            if (source != nullptr) {
+            if (source != nullptr && column > 0 && source->sameSourceColumn(column, column - 1)) {
+                std::copy_n(scanline.data() + (column - 1) * 3, 3, scanline.data() + column * 3);
+                continue;
+            }
+            if (source != nullptr && frame.nv21) {
+                const auto yuv = source->nv21(column, jpeg.next_scanline);
+                scanline[column * 3] = std::clamp(((yuv[0] - 16) * 255 + 109) / 219, 0, 255);
+                for (size_t channel = 1; channel < 3; ++channel) {
+                    scanline[column * 3 + channel] =
+                        std::clamp(((yuv[channel] - 16) * 255 + 112) / 224, 0, 255);
+                }
+            } else if (source != nullptr) {
                 const auto rgb = source->rgb(column, jpeg.next_scanline);
                 std::copy(rgb.begin(), rgb.end(), scanline.data() + column * 3);
             } else {

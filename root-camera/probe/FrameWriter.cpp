@@ -34,12 +34,12 @@ static FrameRotation sensorRotation(FrameView frame, uint32_t width, uint32_t he
 
 void writeSourceYuv(const FrameSampler& source, bool nv21, size_t width, size_t height,
                     const android_ycbcr& planes) {
-    for (size_t row = 0; row < height; ++row) {
-        auto* y = static_cast<uint8_t*>(planes.y) + row * planes.ystride;
-        for (size_t col = 0; col < width; ++col) {
-            if (nv21) {
-                y[col] = source.nv21(col, row)[0];
-            } else {
+    if (nv21) {
+        source.writeNv21Luma(static_cast<uint8_t*>(planes.y), width, height, planes.ystride);
+    } else {
+        for (size_t row = 0; row < height; ++row) {
+            auto* y = static_cast<uint8_t*>(planes.y) + row * planes.ystride;
+            for (size_t col = 0; col < width; ++col) {
                 const auto rgb = source.rgb(col, row);
                 y[col] = ((66 * rgb[0] + 129 * rgb[1] + 25 * rgb[2] + 128) >> 8) + 16;
             }
@@ -142,13 +142,27 @@ bool drawRaw(buffer_handle_t handle, uint32_t width, uint32_t height,
     const auto& pattern = order[calibration.cfa];
     if (frame.data != nullptr) {
         const FrameSampler source(frame, width, height, sensorRotation(frame, width, height, sensorOrientation));
+        std::array<std::array<uint16_t, 256>, 4> levels;
+        for (size_t phase = 0; phase < levels.size(); ++phase) {
+            const int black = calibration.black[phase];
+            for (int color = 0; color < 256; ++color) {
+                levels[phase][color] = static_cast<uint16_t>(black + color * (calibration.white - black) / 255);
+            }
+        }
+        std::vector<uint8_t> repeated(width);
+        for (uint32_t col = 1; col < width; ++col) repeated[col] = source.sameSourceColumn(col, col - 1);
         for (uint32_t row = 0; row < height; ++row) {
             auto* out = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(pixels) + row * rowBytes);
+            // Bayer rows of the same parity can share a previously rendered source row.
+            if (row >= 2 && source.sameSourceRow(row, row - 2)) {
+                std::memcpy(out, reinterpret_cast<uint8_t*>(out) - 2 * rowBytes, width * sizeof(uint16_t));
+                continue;
+            }
+            std::array<int, 3> rgb{};
             for (uint32_t col = 0; col < width; ++col) {
                 const size_t position = ((row & 1) << 1) | (col & 1);
-                const int color = source.rgb(col, row)[pattern[position]];
-                const int black = calibration.black[position];
-                out[col] = static_cast<uint16_t>(black + color * (calibration.white - black) / 255);
+                if (!repeated[col]) rgb = source.rgb(col, row);
+                out[col] = levels[position][rgb[pattern[position]]];
             }
         }
         return mapper.unlock(handle) == 0;

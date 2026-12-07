@@ -30,6 +30,7 @@ internal class CameraVideoSource(
     private val reportFailure: (Exception) -> Unit,
     private val cache: CameraFrames.Cache,
     inherited: Array<*>?,
+    private val decoded: ((CameraVideoFrame) -> Unit)? = null,
 ) {
     private class Decoded(val frame: CameraVideoFrame, val ptsUs: Long, cache: CameraFrames.Cache) {
         val output = CameraFrames(video = frame, cache = cache)
@@ -112,7 +113,8 @@ internal class CameraVideoSource(
         var inputEnded = false
         var firstPtsUs = Long.MIN_VALUE
         var startMs = 0L
-        var nextFrameMs = 0L
+        var lastTimeMs = -1L
+        var frameDurationMs = 1_000L / format.getIntegerOrDefault(MediaFormat.KEY_FRAME_RATE, 30).coerceAtLeast(1)
         var minimumPtsUs = resumeUs ?: Long.MIN_VALUE
         var colorStandard = format.getIntegerOrDefault(MediaFormat.KEY_COLOR_STANDARD, 0)
         var fullRange = format.getIntegerOrDefault(MediaFormat.KEY_COLOR_RANGE, 0) == MediaFormat.COLOR_RANGE_FULL
@@ -140,6 +142,8 @@ internal class CameraVideoSource(
                 ) == MediaFormat.COLOR_RANGE_FULL
             }
             if (output < 0) continue
+            var frame: CameraVideoFrame? = null
+            var dueMs = 0L
             try {
                 if (info.size > 0 && info.presentationTimeUs >= minimumPtsUs) {
                     if (firstPtsUs == Long.MIN_VALUE) {
@@ -147,31 +151,40 @@ internal class CameraVideoSource(
                         startMs = SystemClock.elapsedRealtime()
                     }
                     val timeMs = (info.presentationTimeUs - firstPtsUs).coerceAtLeast(0) / 1_000
-                    while (inUse()) {
-                        val remaining = startMs + timeMs - SystemClock.elapsedRealtime()
-                        if (remaining <= 0) break
-                        Thread.sleep(minOf(remaining, 50))
+                    if (lastTimeMs >= 0 && timeMs > lastTimeMs) {
+                        frameDurationMs = (timeMs - lastTimeMs).coerceIn(1, 1_000)
                     }
-                    if (inUse() && timeMs >= nextFrameMs) {
-                        val frame = checkNotNull(codec.getOutputImage(output)) { "Video decoder returned no image" }.use {
-                            CameraVideoFrame.from(it, rotation, colorStandard, fullRange)
+                    lastTimeMs = timeMs
+                    dueMs = startMs + timeMs
+                    if (inUse() && (latest == null || SystemClock.elapsedRealtime() <= dueMs + 50)) {
+                        frame = checkNotNull(codec.getOutputImage(output)) { "Video decoder returned no image" }.use {
+                            CameraVideoFrame.from(it, rotation, colorStandard, fullRange, if (decoded == null) 640 else 1280)
                         }
-                        latest = Decoded(frame, info.presentationTimeUs, cache)
-                        nextFrameMs = timeMs + FRAME_INTERVAL_MS
                     }
                 }
             } finally {
                 codec.releaseOutputBuffer(output, false)
             }
+            if (frame != null) {
+                while (inUse()) {
+                    val remaining = dueMs - SystemClock.elapsedRealtime()
+                    if (remaining <= 0) break
+                    Thread.sleep(minOf(remaining, 50))
+                }
+                if (inUse()) {
+                    latest = Decoded(frame, info.presentationTimeUs, cache)
+                    decoded?.invoke(frame)
+                }
+            }
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
                 check(firstPtsUs != Long.MIN_VALUE || resumeUs != null) { "Camera video has no decodable frames" }
-                val delay = startMs + nextFrameMs - SystemClock.elapsedRealtime()
-                if (delay in 1..FRAME_INTERVAL_MS) Thread.sleep(delay)
                 extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
                 codec.flush()
+                val delay = startMs + lastTimeMs + frameDurationMs - SystemClock.elapsedRealtime()
+                if (lastTimeMs >= 0 && delay > 0) Thread.sleep(delay)
                 inputEnded = false
                 firstPtsUs = Long.MIN_VALUE
-                nextFrameMs = 0L
+                lastTimeMs = -1L
                 minimumPtsUs = Long.MIN_VALUE
             }
         }
@@ -184,7 +197,6 @@ internal class CameraVideoSource(
 
     private companion object {
         const val TIMEOUT_US = 5_000L
-        const val FRAME_INTERVAL_MS = 60L
         const val IDLE_MS = 4_000L
     }
 }

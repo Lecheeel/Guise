@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstring>
 #include <utility>
 #include <vector>
 
@@ -25,18 +27,47 @@ public:
                                  rotation == FrameRotation::CounterClockwise;
         const uint32_t sourceWidth = quarterTurn ? frame.height : frame.width;
         const uint32_t sourceHeight = quarterTurn ? frame.width : frame.height;
-        const bool useWidth = width * sourceHeight <= height * sourceWidth;
-        const uint32_t fittedWidth = useWidth ? width : height * sourceWidth / sourceHeight;
-        const uint32_t fittedHeight = useWidth ? width * sourceHeight / sourceWidth : height;
-        if (fittedWidth == 0 || fittedHeight == 0) return;
-        const uint32_t left = (width - fittedWidth) / 2;
-        const uint32_t top = (height - fittedHeight) / 2;
-        for (uint32_t i = 0; i < fittedWidth; ++i) {
-            const uint32_t x = i * sourceWidth / fittedWidth;
-            columns_[left + i] = mirror ? sourceWidth - 1 - x : x;
+        const bool cropWidth = width * sourceHeight < height * sourceWidth;
+        const uint32_t cropWidthPixels = cropWidth ? std::max(1u, width * sourceHeight / height) : sourceWidth;
+        const uint32_t cropHeightPixels = cropWidth ? sourceHeight : std::max(1u, height * sourceWidth / width);
+        const uint32_t left = (sourceWidth - cropWidthPixels) / 2;
+        const uint32_t top = (sourceHeight - cropHeightPixels) / 2;
+        for (uint32_t i = 0; i < width; ++i) {
+            const uint32_t x = left + i * cropWidthPixels / width;
+            columns_[i] = mirror ? sourceWidth - 1 - x : x;
         }
-        for (uint32_t i = 0; i < fittedHeight; ++i) rows_[top + i] = i * sourceHeight / fittedHeight;
+        for (uint32_t i = 0; i < height; ++i) rows_[i] = top + i * cropHeightPixels / height;
     }
+
+    void writeNv21Luma(uint8_t* output, size_t width, size_t height, size_t stride) const {
+        const auto [x0, y0] = coordinates(0, 0);
+        const auto [xn, yn] = coordinates(width - 1, 0);
+        const bool transposed = rotation_ == FrameRotation::Clockwise || rotation_ == FrameRotation::CounterClockwise;
+        std::vector<ptrdiff_t> offsets(width);
+        for (size_t column = 0; column < width; ++column) {
+            const auto [x, y] = coordinates(column, 0);
+            offsets[column] = static_cast<ptrdiff_t>(y - y0) * frame_.width + (x - x0);
+        }
+        const bool contiguous = !transposed && yn == y0 && xn - x0 == static_cast<ptrdiff_t>(width) - 1;
+        for (size_t row = 0; row < height; ++row) {
+            auto* pixels = output + row * stride;
+            if (row != 0 && rows_[row] == rows_[row - 1]) {
+                std::memcpy(pixels, pixels - stride, width);
+                continue;
+            }
+            const auto [x, y] = coordinates(0, row);
+            const size_t origin = static_cast<size_t>(y) * frame_.width + x;
+            const auto* input = frame_.data + origin;
+            if (contiguous) {
+                std::memcpy(pixels, input, width);
+            } else {
+                for (size_t column = 0; column < width; ++column) pixels[column] = input[offsets[column]];
+            }
+        }
+    }
+
+    bool sameSourceRow(size_t first, size_t second) const { return rows_[first] == rows_[second]; }
+    bool sameSourceColumn(size_t first, size_t second) const { return columns_[first] == columns_[second]; }
 
     std::array<int, 3> rgb(size_t column, size_t row) const {
         if (frame_.nv21) {

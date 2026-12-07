@@ -49,7 +49,7 @@ static int prepare_namespace(const char* source, int probe) {
     const char* platform_library = "/system/lib64/drm/libfwdlockengine.so";
     const int platform_fd = open(platform_library, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (platform_fd < 0) return report("open platform DRM library");
-    if (mount("tmpfs", directory, "tmpfs", MS_NOSUID | MS_NODEV, "size=160m,mode=0755") != 0) {
+    if (mount("tmpfs", directory, "tmpfs", MS_NOSUID | MS_NODEV, "size=384m,mode=0755") != 0) {
         return report("mount private probe files");
     }
     if (setxattr(directory, "security.selinux", library_label, sizeof(library_label), 0) != 0) {
@@ -147,18 +147,39 @@ static int write_all(int fd, const void* data, size_t size) {
     return 0;
 }
 
+#define FRAME_HISTORY_BYTES (320U * 1024U * 1024U)
+
+struct FrameHistory {
+    int64_t slots[GUISE_FRAME_HISTORY_SLOTS];
+    size_t sizes[GUISE_FRAME_HISTORY_SLOTS];
+    size_t bytes;
+    unsigned first;
+    unsigned count;
+};
+
 static int publish_frame(const struct GuiseLiveFrameHeader* header, const void* data, size_t size,
-                         int video, int64_t* last_slot) {
+                         int video, struct FrameHistory* history) {
     struct GuisePublishedFrameHeader packet = {.frame = *header};
     const char* destination = GUISE_LIVE_FRAME_PATH;
     char path[64];
+    int64_t slot = 0;
+    const size_t storage = size + sizeof(packet);
     if (video) {
         struct timespec now;
         if (clock_gettime(CLOCK_BOOTTIME, &now) != 0) return -1;
         packet.published_ns = (int64_t)now.tv_sec * 1000000000LL + now.tv_nsec;
-        const int64_t slot = packet.published_ns / GUISE_FRAME_INTERVAL_NS;
-        if (slot == *last_slot) return 0;
-        *last_slot = slot;
+        slot = packet.published_ns / GUISE_FRAME_INTERVAL_NS;
+        if (history->count != 0 &&
+                slot == history->slots[(history->first + history->count - 1) % GUISE_FRAME_HISTORY_SLOTS]) return 0;
+        // Keep delayed ISP requests addressable and leave room for mappings retained by readers.
+        while (history->count != 0 && (history->bytes + storage > FRAME_HISTORY_BYTES ||
+                slot - history->slots[history->first] >= GUISE_FRAME_HISTORY_SLOTS)) {
+            guise_history_path(path, sizeof(path), history->slots[history->first]);
+            if (unlink(path) != 0 && errno != ENOENT) return -1;
+            history->bytes -= history->sizes[history->first];
+            history->first = (history->first + 1) % GUISE_FRAME_HISTORY_SLOTS;
+            --history->count;
+        }
         guise_history_path(path, sizeof(path), slot);
         destination = path;
     }
@@ -171,6 +192,13 @@ static int publish_frame(const struct GuiseLiveFrameHeader* header, const void* 
     close(fd);
     if (status == 0) status = rename(GUISE_LIVE_FRAME_NEXT, destination);
     if (status != 0) unlink(GUISE_LIVE_FRAME_NEXT);
+    if (status == 0 && video) {
+        const unsigned index = (history->first + history->count) % GUISE_FRAME_HISTORY_SLOTS;
+        history->slots[index] = slot;
+        history->sizes[index] = storage;
+        history->bytes += storage;
+        ++history->count;
+    }
     return status;
 }
 
@@ -223,6 +251,7 @@ static int supervise(int media, int video, int with_vendor) {
     struct GuiseLiveFrameHeader header = {};
     size_t header_bytes = 0;
     size_t size = 0;
+    size_t capacity = 0;
     char* frame = NULL;
     int input_fd = media ? 3 : -1;
     struct sigaction action = {.sa_handler = stop_session};
@@ -234,13 +263,13 @@ static int supervise(int media, int video, int with_vendor) {
 
     pid_t camera = 0;
     pid_t vendor = 0;
-    int64_t last_slot = -1;
+    struct FrameHistory history = {};
     int announced = 0;
     size_t received = 0;
     int result = EXIT_SUCCESS;
     while (!stop_requested) {
         if (camera == 0 && (!media || (size != 0 && received == size))) {
-            if (size != 0 && publish_frame(&header, frame, size, video, &last_slot) != 0) {
+            if (size != 0 && publish_frame(&header, frame, size, video, &history) != 0) {
                 result = report("publish initial camera frame");
                 break;
             }
@@ -254,6 +283,8 @@ static int supervise(int media, int video, int with_vendor) {
                 break;
             }
             unsetenv("LD_PRELOAD");
+            header_bytes = 0;
+            size = 0;
             received = 0;
         }
         if (vendor > 0 && waitpid(vendor, NULL, WNOHANG) == vendor) {
@@ -306,19 +337,25 @@ static int supervise(int media, int video, int with_vendor) {
                 break;
             }
             size = (size_t)header.width * header.height * 3 / 2;
-            frame = malloc(size);
-            if (frame == NULL) {
-                result = report("allocate camera frame");
-                break;
+            if (size > capacity) {
+                char* resized = realloc(frame, size);
+                if (resized == NULL) {
+                    result = report("allocate camera frame");
+                    break;
+                }
+                frame = resized;
+                capacity = size;
             }
             continue;
         }
         received += (size_t)length;
         if (camera > 0 && received == size) {
-            if (publish_frame(&header, frame, size, video, &last_slot) != 0) {
+            if (publish_frame(&header, frame, size, video, &history) != 0) {
                 result = report("publish camera frame");
                 break;
             }
+            header_bytes = 0;
+            size = 0;
             received = 0;
         }
     }

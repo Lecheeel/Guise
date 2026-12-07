@@ -14,6 +14,8 @@ internal class CameraVideoFrame(
 ) {
     fun snapshot(ptsUs: Long): Array<Any> = arrayOf(width, height, data, ptsUs)
 
+    fun pixels(): ByteArray = data
+
     fun jpegNv21(width: Int, height: Int): ByteArray {
         val limited = nv21(width, height)
         val ySize = width * height
@@ -47,24 +49,24 @@ internal class CameraVideoFrame(
     fun nv21(outputWidth: Int, outputHeight: Int): ByteArray {
         if (width == outputWidth && height == outputHeight) return data
         val size = outputWidth * outputHeight
-        val rect = fitCameraFrame(width, height, outputWidth, outputHeight, alignment = 2)
+        val rect = cropCameraFrame(width, height, outputWidth, outputHeight, alignment = 2)
         val result = ByteArray(size + size / 2)
-        result.fill(16, 0, size)
-        result.fill(128.toByte(), size)
-        val sourceColumns = IntArray(rect.width()) { it * width / rect.width() }
-        for (row in 0 until rect.height()) {
-            val destination = (rect.top + row) * outputWidth + rect.left
-            val source = row * height / rect.height() * width
-            if (row > 0 && source == (row - 1) * height / rect.height() * width) {
-                result.copyInto(result, destination, destination - outputWidth, destination - outputWidth + rect.width())
+        val sourceColumns = IntArray(outputWidth) { rect.left + it * rect.width() / outputWidth }
+        var previous = -1
+        for (row in 0 until outputHeight) {
+            val destination = row * outputWidth
+            val source = (rect.top + row * rect.height() / outputHeight) * width
+            if (source == previous) {
+                result.copyInto(result, destination, destination - outputWidth, destination)
             } else {
                 sourceColumns.forEachIndexed { col, x -> result[destination + col] = data[source + x] }
             }
+            previous = source
         }
-        val chromaColumns = IntArray(rect.width() / 2) { it * (width / 2) / (rect.width() / 2) * 2 }
-        for (row in 0 until rect.height() / 2) {
-            val destination = size + (rect.top / 2 + row) * outputWidth + rect.left
-            val source = width * height + (row * (height / 2) / (rect.height() / 2)) * width
+        val chromaColumns = IntArray(outputWidth / 2) { rect.left + (it * rect.width() / outputWidth) * 2 }
+        for (row in 0 until outputHeight / 2) {
+            val destination = size + row * outputWidth
+            val source = width * height + (rect.top / 2 + row * rect.height() / outputHeight) * width
             chromaColumns.forEachIndexed { column, x ->
                 result[destination + column * 2] = data[source + x]
                 result[destination + column * 2 + 1] = data[source + x + 1]
@@ -85,15 +87,14 @@ internal class CameraVideoFrame(
     }
 
     companion object {
-        private const val DECODED_SIDE = 640
         private val FULL_LUMA = ByteArray(256) { (((it - 16) * 255 + 109) / 219).coerceIn(0, 255).toByte() }
         private val FULL_CHROMA = ByteArray(256) { (((it - 16) * 255 + 112) / 224).coerceIn(0, 255).toByte() }
 
-        fun from(image: Image, rotation: Int, colorStandard: Int, fullRange: Boolean): CameraVideoFrame {
+        fun from(image: Image, rotation: Int, colorStandard: Int, fullRange: Boolean, maxSide: Int): CameraVideoFrame {
             check(image.format == ImageFormat.YUV_420_888)
             val crop = image.cropRect
             check(crop.width() >= 2 && crop.height() >= 2)
-            val scale = minOf(1.0, DECODED_SIDE.toDouble() / maxOf(crop.width(), crop.height()))
+            val scale = minOf(1.0, maxSide.toDouble() / maxOf(crop.width(), crop.height()))
             val width = (crop.width() * scale).toInt().coerceAtLeast(2) and -2
             val height = (crop.height() * scale).toInt().coerceAtLeast(2) and -2
             val rotated = rotation == 90 || rotation == 270
