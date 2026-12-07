@@ -31,7 +31,10 @@ internal data class CameraSelection(
     val mediaName: String?,
     val mediaType: CameraMediaType,
     val systemOptions: CameraSystemOptions,
+    val backend: CameraBackend,
 )
+
+internal enum class CameraBackend { AUTO, SYSTEM, FRAMEWORK }
 
 internal data class CameraSystemOptions(
     val global: Boolean = false,
@@ -67,10 +70,16 @@ internal class VirtualCameraSettings(
             prefs.getBoolean("fit", false),
             prefs.getInt("video_size", 1280),
         ),
+        CameraBackend.entries.firstOrNull { it.name == prefs.getString(BACKEND, null) } ?: CameraBackend.AUTO,
     ))
     val selection = state.asStateFlow()
     val systemBackendAvailable get() = root.available
     val systemStatus = root.status
+
+    suspend fun selectBackend(backend: CameraBackend) = edit {
+        check(backend != CameraBackend.SYSTEM || root.available)
+        save(state.value.copy(backend = backend))
+    }
 
     suspend fun updateSystemOptions(change: (CameraSystemOptions) -> CameraSystemOptions) = edit {
         check(root.available)
@@ -109,7 +118,9 @@ internal class VirtualCameraSettings(
     suspend fun start() = withContext(Dispatchers.IO) {
         mutex.withLock {
             val selection = state.value
-            val global = root.available && selection.systemOptions.global
+            check(selection.backend != CameraBackend.SYSTEM || root.available) { "System camera backend unavailable" }
+            val useSystem = root.available && selection.backend != CameraBackend.FRAMEWORK
+            val global = useSystem && selection.systemOptions.global
             val target = if (global) "com.android.camera" else
                 checkNotNull(selection.packageName) { "Choose a camera target first" }
             val uid = context.packageManager.getPackageUid(target, 0)
@@ -118,11 +129,11 @@ internal class VirtualCameraSettings(
             check(store.configuration.value.virtualCamera == null && root.status.value == null) {
                 "The virtual camera is already running"
             }
-            if (prefs.getBoolean(VirtualCameraSession.SYSTEM_BACKEND, false) != root.available) {
-                val previous = !root.available
-                check(prefs.edit().putBoolean(VirtualCameraSession.SYSTEM_BACKEND, root.available).commit())
+            if (prefs.getBoolean(VirtualCameraSession.SYSTEM_BACKEND, false) != useSystem) {
+                val previous = !useSystem
+                check(prefs.edit().putBoolean(VirtualCameraSession.SYSTEM_BACKEND, useSystem).commit())
                 val published = FrameworkClient.syncCameraSelection(store, context.packageManager)
-                if (root.available && ModuleStatus.service != null) {
+                if (useSystem && ModuleStatus.service != null) {
                     if (published == ProfileApplyStatus.WAITING_FOR_FRAMEWORK ||
                         published == ProfileApplyStatus.RELOAD_CONFIRMATION_FAILED
                     ) {
@@ -131,7 +142,7 @@ internal class VirtualCameraSettings(
                     }
                 }
             }
-            if (root.available) {
+            if (useSystem) {
                 root.start(session, uid, media, selection.systemOptions)
                 return@withLock ProfileApplyStatus.SAVED
             }
@@ -173,6 +184,7 @@ internal class VirtualCameraSettings(
     private fun save(next: CameraSelection) {
         val options = next.systemOptions
         check(prefs.edit().putString(VirtualCameraSession.SELECTION_TARGET, next.packageName).putString(MEDIA_ID, next.mediaId)
+            .putString(BACKEND, next.backend.name)
             .putString(MEDIA_NAME, next.mediaName).putBoolean(VIDEO, next.mediaType == CameraMediaType.VIDEO)
             .putBoolean("global", options.global).putInt("quarter_turns", options.quarterTurns)
             .putBoolean("mirror", options.mirror).putBoolean("flip_vertical", options.flipVertical)
@@ -243,6 +255,7 @@ internal class VirtualCameraSettings(
     }
 
     private companion object {
+        const val BACKEND = "preferred_backend"
         const val MEDIA_ID = "media_id"
         const val MEDIA_NAME = "media_name"
         const val VIDEO = "video"

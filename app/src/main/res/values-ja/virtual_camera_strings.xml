@@ -40,7 +40,6 @@
     <string name="virtual_camera_mirror">左右反転</string>
     <string name="virtual_camera_flip_vertical">上下反転</string>
     <string name="virtual_camera_rotation">時計回りに回転</string>
-    <string name="virtual_camera_hide_advanced">詳細設定を閉じる</string>
     <string name="virtual_camera_advanced">詳細設定</string>
     <string name="virtual_camera_framing">表示方法</string>
     <string name="virtual_camera_fill">画面いっぱいに表示</string>
@@ -48,4 +47,9 @@
     <string name="virtual_camera_resolution">動画素材の長辺（ピクセル）</string>
     <string name="virtual_camera_starting">起動中…</string>
     <string name="virtual_camera_stopping">停止処理中…</string>
+    <string name="virtual_camera_picture_settings">画面設定</string>
+    <string name="virtual_camera_backend">カメラバックエンド</string>
+    <string name="virtual_camera_backend_auto">自動選択</string>
+    <string name="virtual_camera_backend_framework">アプリ側（Xposed）</string>
+    <string name="virtual_camera_backend_auto_detail">この端末では自動選択で%1$sを使用します。</string>
 </resources>

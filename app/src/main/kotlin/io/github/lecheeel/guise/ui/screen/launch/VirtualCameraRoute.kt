@@ -33,6 +33,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
@@ -59,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.lecheeel.guise.R
 import io.github.lecheeel.guise.client.FrameworkClient
 import io.github.lecheeel.guise.client.FrameworkReloadDetail
+import io.github.lecheeel.guise.data.camera.CameraBackend
 import io.github.lecheeel.guise.data.camera.VirtualCameraSettings
 import io.github.lecheeel.guise.hook.ModuleStatus
 import io.github.lecheeel.guise.hook.profile.AppScope
@@ -88,7 +90,8 @@ internal fun VirtualCameraRoute() {
     val service by ModuleStatus.serviceState.collectAsStateWithLifecycle()
     val system by settings.systemStatus.collectAsStateWithLifecycle()
     val session = system?.session ?: configuration.virtualCamera
-    val systemBackend = settings.systemBackendAvailable && configuration.virtualCamera == null
+    val systemBackend = system != null || (configuration.virtualCamera == null &&
+        settings.systemBackendAvailable && selection.backend != CameraBackend.FRAMEWORK)
     val target = selection.packageName
     val options = selection.systemOptions
     val global = systemBackend && options.global
@@ -97,7 +100,6 @@ internal fun VirtualCameraRoute() {
     var busy by remember { mutableStateOf(false) }
     var transition by remember { mutableStateOf<CameraAction?>(null) }
     var choosingTarget by rememberSaveable { mutableStateOf(false) }
-    var advanced by rememberSaveable { mutableStateOf(false) }
     var outputs by remember(session, target) { mutableStateOf<List<FrameworkReloadDetail>?>(null) }
 
     fun runAction(pending: CameraAction? = null, action: suspend () -> Unit) {
@@ -154,7 +156,7 @@ internal fun VirtualCameraRoute() {
                 ) { Text(stringResource(R.string.virtual_camera_approve_target)) }
             } else {
                 val canStart = if (systemBackend) global || target != null
-                else service != null && target != null && target in approved.orEmpty()
+                else selection.backend != CameraBackend.SYSTEM && service != null && target != null && target in approved.orEmpty()
                 CameraSessionButton(
                     action = transition ?: if (session != null) CameraAction.STOP else CameraAction.START,
                     enabled = !busy && (session != null || canStart),
@@ -223,7 +225,11 @@ internal fun VirtualCameraRoute() {
                 }
             }
             if (systemBackend) {
-                Text(stringResource(R.string.virtual_camera_system), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.virtual_camera_picture_settings),
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 val editable = !busy && session == null && selection.mediaId != null
                 if (selection.mediaId == null) {
                     Text(stringResource(R.string.virtual_camera_geometry_media), style = MaterialTheme.typography.bodyMedium)
@@ -244,26 +250,52 @@ internal fun VirtualCameraRoute() {
                         editable,
                     ) { index -> runAction { settings.updateSystemOptions { it.copy(quarterTurns = index) } } }
                 }
-                OutlinedButton(onClick = { advanced = !advanced }) {
-                    Text(stringResource(if (advanced) R.string.virtual_camera_hide_advanced else R.string.virtual_camera_advanced))
+                val resolutions = listOf(640, 960, 1280)
+                SettingGroup {
+                    CameraChoices(
+                        stringResource(R.string.virtual_camera_framing),
+                        listOf(stringResource(R.string.virtual_camera_fill), stringResource(R.string.virtual_camera_fit)),
+                        if (options.fit) 1 else 0, editable,
+                    ) { index -> runAction { settings.updateSystemOptions { it.copy(fit = index == 1) } } }
+                    SettingDivider()
+                    CameraChoices(
+                        stringResource(R.string.virtual_camera_resolution),
+                        resolutions.map { it.toString() }, resolutions.indexOf(options.videoSize),
+                        !busy && session == null,
+                    ) { index -> runAction { settings.updateSystemOptions { it.copy(videoSize = resolutions[index]) } } }
                 }
-                if (advanced) {
-                    val resolutions = listOf(640, 960, 1280)
-                    SettingGroup {
-                        CameraChoices(
-                            stringResource(R.string.virtual_camera_framing),
-                            listOf(stringResource(R.string.virtual_camera_fill), stringResource(R.string.virtual_camera_fit)),
-                            if (options.fit) 1 else 0, editable,
-                        ) { index -> runAction { settings.updateSystemOptions { it.copy(fit = index == 1) } } }
-                        SettingDivider()
-                        CameraChoices(
-                            stringResource(R.string.virtual_camera_resolution),
-                            resolutions.map { it.toString() }, resolutions.indexOf(options.videoSize),
-                            !busy && session == null,
-                        ) { index -> runAction { settings.updateSystemOptions { it.copy(videoSize = resolutions[index]) } } }
-                    }
-                }
-            } else if (service == null) {
+            }
+            HorizontalDivider()
+            Text(
+                stringResource(R.string.virtual_camera_advanced),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            val backends = if (settings.systemBackendAvailable) CameraBackend.entries
+                else CameraBackend.entries.filter { it != CameraBackend.SYSTEM }
+            SettingGroup {
+                CameraChoices(
+                    stringResource(R.string.virtual_camera_backend),
+                    backends.map {
+                        stringResource(when (it) {
+                            CameraBackend.AUTO -> R.string.virtual_camera_backend_auto
+                            CameraBackend.SYSTEM -> R.string.virtual_camera_system
+                            CameraBackend.FRAMEWORK -> R.string.virtual_camera_backend_framework
+                        })
+                    },
+                    backends.indexOf(selection.backend), !busy && session == null,
+                ) { index -> runAction { settings.selectBackend(backends[index]) } }
+            }
+            if (selection.backend == CameraBackend.AUTO) {
+                Text(
+                    stringResource(
+                        R.string.virtual_camera_backend_auto_detail,
+                        stringResource(if (systemBackend) R.string.virtual_camera_system else R.string.virtual_camera_backend_framework),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (!systemBackend && service == null) {
                 Text(stringResource(R.string.framework_unavailable), style = MaterialTheme.typography.bodyMedium)
             }
             if (!systemBackend && service != null && (session?.packageName ?: target) in approved.orEmpty()) {

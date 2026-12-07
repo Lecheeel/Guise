@@ -40,12 +40,16 @@
     <string name="virtual_camera_mirror">左右镜像</string>
     <string name="virtual_camera_flip_vertical">上下翻转</string>
     <string name="virtual_camera_rotation">顺时针旋转</string>
-    <string name="virtual_camera_hide_advanced">收起进阶设置</string>
-    <string name="virtual_camera_advanced">进阶设置</string>
+    <string name="virtual_camera_advanced">高级设置</string>
     <string name="virtual_camera_framing">画面构图</string>
     <string name="virtual_camera_fill">裁切铺满</string>
     <string name="virtual_camera_fit">保留完整画面</string>
     <string name="virtual_camera_resolution">视频素材最长边（像素）</string>
     <string name="virtual_camera_starting">正在启动…</string>
     <string name="virtual_camera_stopping">正在停止…</string>
+    <string name="virtual_camera_picture_settings">画面设置</string>
+    <string name="virtual_camera_backend">相机后端</string>
+    <string name="virtual_camera_backend_auto">自动选择</string>
+    <string name="virtual_camera_backend_framework">应用侧（Xposed）</string>
+    <string name="virtual_camera_backend_auto_detail">自动选择会在此设备上使用%1$s。</string>
 </resources>
