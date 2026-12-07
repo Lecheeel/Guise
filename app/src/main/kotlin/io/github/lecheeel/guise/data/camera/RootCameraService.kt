@@ -33,7 +33,7 @@ internal class RootCameraService : Service() {
         )
         startForeground(NOTIFICATION_ID, NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle(label)
+            .setContentTitle(getString(R.string.virtual_camera_notification_title))
             .setContentIntent(openGuise)
             .setOngoing(true)
             .build())
