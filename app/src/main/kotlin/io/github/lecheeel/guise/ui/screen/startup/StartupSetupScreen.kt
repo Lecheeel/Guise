@@ -54,7 +54,8 @@ internal fun StartupSetupScreen(
         StartupStep.FRAMEWORK -> 1
         StartupStep.ROOT -> 2
         StartupStep.PERMISSIONS, StartupStep.APP_LIST, StartupStep.UPDATES -> 3
-        StartupStep.READY -> 4
+        StartupStep.BATTERY_EXEMPTION, StartupStep.BACKGROUND_RESTRICTION -> 4
+        StartupStep.READY -> 5
     }
     val detail = when (step) {
         StartupStep.WELCOME -> R.string.startup_intro
@@ -63,6 +64,8 @@ internal fun StartupSetupScreen(
         StartupStep.PERMISSIONS -> R.string.startup_permission_help
         StartupStep.APP_LIST -> R.string.startup_app_list_help
         StartupStep.UPDATES -> R.string.startup_updates_help
+        StartupStep.BATTERY_EXEMPTION -> R.string.startup_battery_help
+        StartupStep.BACKGROUND_RESTRICTION -> R.string.startup_background_help
         StartupStep.READY -> R.string.startup_ready
     }
 
@@ -75,7 +78,7 @@ internal fun StartupSetupScreen(
                 ) {
                     StartupHero()
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        repeat(3) { index ->
+                        repeat(4) { index ->
                             Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(
                                 if (index + 1 <= stage) colors.primary else colors.surfaceContainerHigh,
                             ))
@@ -85,6 +88,7 @@ internal fun StartupSetupScreen(
                         StartupStage(R.string.startup_framework, R.drawable.startup_framework, 1, stage)
                         StartupStage(R.string.startup_root, R.drawable.startup_root, 2, stage)
                         StartupStage(R.string.startup_permissions, R.drawable.startup_permissions, 3, stage)
+                        StartupStage(R.string.startup_battery, R.drawable.startup_battery, 4, stage)
                     }
                     Text(stringResource(if (settingsFailed) R.string.startup_settings_failed else detail),
                         style = MaterialTheme.typography.bodyMedium,

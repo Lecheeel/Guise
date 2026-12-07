@@ -7,7 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 
-internal enum class StartupStep { WELCOME, FRAMEWORK, ROOT, PERMISSIONS, APP_LIST, UPDATES, READY }
+internal enum class StartupStep {
+    WELCOME, FRAMEWORK, ROOT, PERMISSIONS, APP_LIST, UPDATES, BATTERY_EXEMPTION, BACKGROUND_RESTRICTION, READY,
+}
 
 internal class StartupSetupModel(private val access: StartupAccess) : ViewModel() {
     val frameworkActive = access.frameworkActive
@@ -34,6 +36,8 @@ internal class StartupSetupModel(private val access: StartupAccess) : ViewModel(
         permissions.missing.isNotEmpty() -> StartupStep.PERMISSIONS
         root == StartupRoot.APP_LIST_BLOCKED -> StartupStep.APP_LIST
         !permissions.canInstallUpdates -> StartupStep.UPDATES
+        !permissions.batteryExempt -> StartupStep.BATTERY_EXEMPTION
+        permissions.backgroundRestricted -> StartupStep.BACKGROUND_RESTRICTION
         else -> StartupStep.READY
     }
 

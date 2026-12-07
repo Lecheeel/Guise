@@ -1,8 +1,10 @@
 package io.github.lecheeel.guise.ui.screen.startup
 
 import android.Manifest.permission
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.os.Process
 import androidx.core.content.edit
 import io.github.lecheeel.guise.BuildConfig
@@ -23,7 +25,12 @@ internal interface StartupAccess {
     fun markCompleted()
 }
 
-internal data class StartupPermissions(val missing: List<String>, val canInstallUpdates: Boolean)
+internal data class StartupPermissions(
+    val missing: List<String>,
+    val canInstallUpdates: Boolean,
+    val batteryExempt: Boolean,
+    val backgroundRestricted: Boolean,
+)
 
 internal enum class StartupRoot { UNCHECKED, DENIED, VERIFIED, APP_LIST_BLOCKED }
 
@@ -41,6 +48,9 @@ internal class AndroidStartupAccess(private val context: Context) : StartupAcces
     override fun permissions() = StartupPermissions(
         missing = runtimePermissions.filterNot(context::hasPermission),
         canInstallUpdates = BuildConfig.DEBUG || context.packageManager.canRequestPackageInstalls(),
+        batteryExempt = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
+        backgroundRestricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            context.getSystemService(ActivityManager::class.java).isBackgroundRestricted,
     )
 
     override fun markCompleted() {
@@ -56,8 +66,15 @@ internal class AndroidStartupAccess(private val context: Context) : StartupAcces
             appendLine("[ \"\$(id -u)\" = 0 ] || exit 1")
             appendLine("echo guise-root-verified")
             if (grantPermissions) {
-                for (missing in permissions().missing) {
+                val pending = permissions()
+                for (missing in pending.missing) {
                     appendLine("pm grant --user $userId $packageName $missing >/dev/null 2>&1")
+                }
+                if (!pending.batteryExempt) {
+                    appendLine("cmd deviceidle whitelist +$packageName >/dev/null 2>&1")
+                }
+                if (pending.backgroundRestricted) {
+                    appendLine("cmd appops set --user $userId $packageName RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1")
                 }
             }
             // Only use the OEM app-list operation on MIUI/HyperOS when the ROM recognizes it.

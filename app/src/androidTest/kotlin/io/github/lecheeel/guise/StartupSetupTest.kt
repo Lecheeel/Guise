@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
-import io.github.lecheeel.guise.ui.screen.startup.StartupPermissions
 import io.github.lecheeel.guise.ui.screen.startup.StartupRoot
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,21 +44,46 @@ class StartupSetupTest {
 
     @Test
     fun returningFromSettingsRechecksPermissionsBeforeEntering() {
-        startup.access.permissionResult = StartupPermissions(emptyList(), canInstallUpdates = false)
+        val granted = startup.access.permissionResult
+        startup.access.permissionResult = granted.copy(canInstallUpdates = false)
         compose.onNodeWithText(label(R.string.startup_begin)).performClick()
         compose.onNodeWithText(label(R.string.startup_updates_help)).assertIsDisplayed()
         mainSettings().assertDoesNotExist()
 
         val scenario = compose.activityRule.scenario
         scenario.moveToState(Lifecycle.State.CREATED)
-        startup.access.permissionResult = StartupPermissions(listOf(Manifest.permission.CAMERA), canInstallUpdates = true)
+        startup.access.permissionResult = granted.copy(missing = listOf(Manifest.permission.CAMERA))
         scenario.moveToState(Lifecycle.State.RESUMED)
         val permissions = compose.onNodeWithText(label(R.string.startup_permission_help))
         compose.waitUntil(5_000) { permissions.isDisplayed() }
         mainSettings().assertDoesNotExist()
 
         scenario.moveToState(Lifecycle.State.CREATED)
-        startup.access.permissionResult = StartupPermissions(emptyList(), canInstallUpdates = true)
+        startup.access.permissionResult = granted
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(5_000) { mainSettings().isDisplayed() }
+    }
+
+    @Test
+    fun batteryExemptionAloneDoesNotClearTheBackgroundRestriction() {
+        val granted = startup.access.permissionResult
+        startup.access.permissionResult = granted.copy(batteryExempt = false, backgroundRestricted = true)
+
+        compose.onNodeWithText(label(R.string.startup_begin)).performClick()
+        val exemption = compose.onNodeWithText(label(R.string.startup_battery_request))
+        compose.waitUntil(5_000) { exemption.isDisplayed() }
+        mainSettings().assertDoesNotExist()
+
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        startup.access.permissionResult = granted.copy(backgroundRestricted = true)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        val restriction = compose.onNodeWithText(label(R.string.startup_background_help))
+        compose.waitUntil(5_000) { restriction.isDisplayed() }
+        mainSettings().assertDoesNotExist()
+
+        scenario.moveToState(Lifecycle.State.CREATED)
+        startup.access.permissionResult = granted
         scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitUntil(5_000) { mainSettings().isDisplayed() }
     }

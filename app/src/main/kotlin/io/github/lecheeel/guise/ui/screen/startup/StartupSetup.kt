@@ -3,8 +3,10 @@ package io.github.lecheeel.guise.ui.screen.startup
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,18 +49,38 @@ internal fun StartupSetup(activity: ComponentActivity, model: StartupSetupModel)
         model.refreshPermissions()
     }
 
-    fun openSettings(action: String) {
+    val packageUri = Uri.fromParts("package", activity.packageName, null)
+    val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+
+    fun openSettings(vararg intents: Intent) {
         settingsFailed = false
-        val packageUri = Uri.fromParts("package", activity.packageName, null)
-        try {
-            recheckAppList = step == StartupStep.APP_LIST
-            settingsLauncher.launch(Intent(action, packageUri))
-        } catch (_: ActivityNotFoundException) {
-            recheckAppList = false
-            settingsFailed = true
-        } catch (_: SecurityException) {
-            recheckAppList = false
-            settingsFailed = true
+        recheckAppList = step == StartupStep.APP_LIST
+        for (intent in intents) {
+            try {
+                settingsLauncher.launch(intent)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Some vendors omit the standard page or the vendor-specific component.
+            } catch (_: SecurityException) {
+                // Some versions expose the page only to the vendor's applications.
+            }
+        }
+        recheckAppList = false
+        settingsFailed = true
+    }
+
+    fun openBackgroundSettings() {
+        val xiaomi = listOf(Build.MANUFACTURER, Build.BRAND).any { brand ->
+            listOf("xiaomi", "redmi", "poco").any { it.equals(brand, ignoreCase = true) }
+        }
+        if (xiaomi) {
+            val powerKeeper = Intent().setComponent(
+                ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"),
+            ).putExtra("package_name", activity.packageName)
+                .putExtra("package_label", activity.applicationInfo.loadLabel(activity.packageManager).toString())
+            openSettings(powerKeeper, appDetails)
+        } else {
+            openSettings(appDetails)
         }
     }
 
@@ -74,7 +96,7 @@ internal fun StartupSetup(activity: ComponentActivity, model: StartupSetupModel)
             requesting = true
             permissionLauncher.launch(batch.toTypedArray())
         } else if (useSettingsIfBlocked) {
-            openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            openSettings(appDetails)
         }
     }
 
@@ -109,6 +131,8 @@ internal fun StartupSetup(activity: ComponentActivity, model: StartupSetupModel)
             R.string.startup_open_settings
         } else R.string.startup_permission_action
         StartupStep.APP_LIST -> if (model.grantAttempted) R.string.startup_open_settings else R.string.startup_permission_action
+        StartupStep.BATTERY_EXEMPTION -> R.string.startup_battery_request
+        StartupStep.BACKGROUND_RESTRICTION -> if (model.grantAttempted) R.string.startup_open_settings else R.string.startup_battery_run
         StartupStep.UPDATES -> R.string.startup_open_settings
         StartupStep.READY -> R.string.startup_checking
     }
@@ -132,11 +156,25 @@ internal fun StartupSetup(activity: ComponentActivity, model: StartupSetupModel)
                         model.checkRoot(grantPermissions = true)
                     }
                     StartupStep.APP_LIST -> if (model.grantAttempted) {
-                        openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        openSettings(appDetails)
                     } else {
                         model.checkRoot(grantPermissions = true)
                     }
-                    StartupStep.UPDATES -> openSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                    StartupStep.BATTERY_EXEMPTION -> if (model.grantAttempted) {
+                        openSettings(
+                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri),
+                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                            appDetails,
+                        )
+                    } else {
+                        model.checkRoot(grantPermissions = true)
+                    }
+                    StartupStep.BACKGROUND_RESTRICTION -> if (model.grantAttempted) {
+                        openBackgroundSettings()
+                    } else {
+                        model.checkRoot(grantPermissions = true)
+                    }
+                    StartupStep.UPDATES -> openSettings(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri))
                     StartupStep.READY -> Unit
                 }
             },

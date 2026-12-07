@@ -9,6 +9,9 @@
     <string name="startup_framework">Xposed 激活</string>
     <string name="startup_root">root 授权</string>
     <string name="startup_permissions">应用权限</string>
+    <string name="startup_battery">电池与后台</string>
+    <string name="startup_battery_request">申请电池豁免</string>
+    <string name="startup_battery_run">允许后台运行</string>
     <string name="startup_completed">已完成</string>
     <string name="startup_intro">启用 Xposed 并确认 root 授权后，Guise 会自动处理所需权限，并打开剩余的系统授权弹窗。</string>
     <string name="startup_framework_help">请在支持 API 102 的 Xposed 管理器中启用 Guise，再返回此页。如果仍未连接，请彻底关闭并重新打开 Guise。</string>
@@ -17,6 +20,8 @@
     <string name="startup_permission_help">请按系统提示允许精确位置、附近设备、电话、相机和通知。它们用于环境采集、扫码导入和虚拟相机通知。</string>
     <string name="startup_app_list_help">请在 Guise 的应用权限中允许获取已安装应用列表。</string>
     <string name="startup_updates_help">请在系统设置中允许 Guise 安装应用，以便安装自身更新。</string>
+    <string name="startup_battery_help">请允许 Guise 忽略电池优化，以便虚拟相机在后台继续运行。</string>
+    <string name="startup_background_help">请在 Guise 的电池设置中选择「无限制」或允许后台运行。</string>
     <string name="startup_ready">设置完成。</string>
     <string name="startup_settings_failed">无法打开此页面。请从系统设置进入 Guise 的权限页面。</string>
 </resources>

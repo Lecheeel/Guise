@@ -26,7 +26,9 @@ internal class TestStartupAccess(completed: Boolean) : StartupAccess {
     override val frameworkActive = MutableStateFlow(true)
     @Volatile override var previouslyCompleted = completed
     @Volatile var rootResult = StartupRoot.VERIFIED
-    @Volatile var permissionResult = StartupPermissions(emptyList(), canInstallUpdates = true)
+    @Volatile var permissionResult = StartupPermissions(
+        emptyList(), canInstallUpdates = true, batteryExempt = true, backgroundRestricted = false,
+    )
     @Volatile var grantedWithRoot = false
 
     override fun permissions() = permissionResult

@@ -9,6 +9,9 @@
     <string name="startup_framework">Xposed の有効化</string>
     <string name="startup_root">root 権限</string>
     <string name="startup_permissions">アプリの権限</string>
+    <string name="startup_battery">バッテリーとバックグラウンド</string>
+    <string name="startup_battery_request">バッテリー最適化の除外を申請</string>
+    <string name="startup_battery_run">バックグラウンド動作を許可</string>
     <string name="startup_completed">完了</string>
     <string name="startup_intro">Xposed で Guise を有効にし、root 権限を許可してください。必要な権限は自動で付与され、残りは Android の画面で確認できます。</string>
     <string name="startup_framework_help">API 102 対応の Xposed マネージャーで Guise を有効にしてから戻ってください。接続されない場合は、Guise を完全に終了して開き直してください。</string>
@@ -17,6 +20,8 @@
     <string name="startup_permission_help">Android の案内に従って、正確な位置情報、付近のデバイス、電話、カメラ、通知を許可してください。環境の記録、QR コードの読み取り、仮想カメラの通知に使用します。</string>
     <string name="startup_app_list_help">Guise のアプリ権限で、インストール済みアプリ一覧へのアクセスを許可してください。</string>
     <string name="startup_updates_help">Guise の更新をインストールできるよう、システム設定で Guise からのアプリのインストールを許可してください。</string>
+    <string name="startup_battery_help">仮想カメラをバックグラウンドで使用できるよう、Guise をバッテリー最適化の対象から除外してください。</string>
+    <string name="startup_background_help">Guise のバッテリー設定で「制限なし」を選ぶか、バックグラウンドでの使用を許可してください。</string>
     <string name="startup_ready">設定が完了しました。</string>
     <string name="startup_settings_failed">設定画面を開けませんでした。システム設定から Guise の権限を開いてください。</string>
 </resources>
