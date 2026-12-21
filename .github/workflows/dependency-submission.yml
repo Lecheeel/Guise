@@ -42,7 +42,7 @@ jobs:
           chmod +x ./gradlew
 
       - name: Generate and upload resolved dependency graph
-        uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
           validate-wrappers: true
@@ -59,7 +59,7 @@ jobs:
       # This job only submits the graph; it does not check out or execute
       # project build code with its write token.
       - name: Submit dependency graph to GitHub
-        uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
           cache-disabled: true
